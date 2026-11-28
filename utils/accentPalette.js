@@ -31,3 +31,46 @@ export const accentSolid = (id, dark) => {
   const accent = ACCENT_SWATCHES.find((item) => item.id === id) || ACCENT_SWATCHES[0]
   return dark ? (accent.solidDark || accent.dark) : (accent.solidLight || accent.light)
 }
+
+// Full brand palette per accent, mirroring the `:root[data-accent=…]` blocks
+// in assets/css/main.css. Used where ONE page wears an accent of its own (the
+// book detail page's "Change Accent Colour"): those vars are set inline on the
+// page root, so everything inside it recolours while the app keeps its accent.
+const ACCENT_PALETTES = Object.freeze({
+  purple: { light: ['#8a2be2', '#6a0dad', '#590a96', '#f3e8ff'], dark: ['#a855f7', '#c084fc', '#7e22ce', 'color-mix(in srgb, #a855f7 22%, #141317)'] },
+  'pastel-purple': { light: ['#a685e2', '#9370d6', '#7f5cc4', '#f3edfc'], dark: ['#c9b3f5', '#d9c9f8', '#b49ae8', '#2a2236'] },
+  'pastel-blue': { light: ['#5f9fd8', '#4c8bc4', '#3d78ae', '#eaf3fb'], dark: ['#a9cdf0', '#c1dbf4', '#8fbbe6', '#1d2a36'] },
+  'pastel-pink': { light: ['#e2789f', '#cc5f88', '#b54d75', '#fdeef4'], dark: ['#f4a7c4', '#f8c2d6', '#e38bae', '#3a2430'] },
+  'pastel-yellow': { light: ['#d4b13e', '#bf9d31', '#a68826', '#fbf5dd'], dark: ['#f3df8f', '#f7e8ad', '#e6cd70', '#343020'] },
+  burgundy: { light: ['#8c1c3a', '#741630', '#5e1127', '#f7e6eb'], dark: ['#c94b64', '#d66d82', '#ad3b52', '#351820'] },
+  sage: { light: ['#6f8f6a', '#5d7b58', '#4c6748', '#eef3ec'], dark: ['#9cb897', '#b5ccb1', '#839f7e', '#222b21'] },
+  green: { light: ['#2ea44f', '#258a42', '#1d7036', '#e6f6ea'], dark: ['#30d158', '#5fdd7e', '#24b548', '#11301a'] },
+  'pastel-green': { light: ['#5fb87e', '#4ea06b', '#3f8a5a', '#eaf7ee'], dark: ['#98e0ad', '#b3e9c3', '#7dcf95', '#1c3324'] },
+  mono: { light: ['#1c1c1e', '#000000', '#000000', '#ececf0'], dark: ['#f2f2f7', '#ffffff', '#d1d1d6', '#2c2c2e'] },
+})
+
+export const isAccentId = (id) => Object.prototype.hasOwnProperty.call(ACCENT_PALETTES, id)
+
+// CSS custom properties that make a subtree wear `id`. Black & White keeps its
+// selective rules: white progress and play fills with black ink on them.
+export const accentScopeVars = (id, dark) => {
+  if (!isAccentId(id)) return {}
+  const [primary, hover, pressed, soft] = ACCENT_PALETTES[id][dark ? 'dark' : 'light']
+  const mono = id === 'mono'
+  const onBrand = mono && dark ? '#000000' : '#ffffff'
+  const progress = mono ? '#ffffff' : primary
+  return {
+    '--color-brand-primary': primary,
+    '--color-brand-primary-hover': hover,
+    '--color-brand-primary-pressed': pressed,
+    '--color-brand-primary-soft': soft,
+    '--color-brand-primary-faint': `color-mix(in srgb, ${primary} ${dark ? 14 : 10}%, transparent)`,
+    '--color-brand-primary-muted': `color-mix(in srgb, ${primary} ${dark ? 24 : 25}%, transparent)`,
+    '--color-text-on-brand': onBrand,
+    '--color-book-progress': progress,
+    '--gradient-library-progress': progress,
+    '--color-play-fill': mono ? '#ffffff' : primary,
+    '--color-play-ink': mono ? '#000000' : onBrand,
+    '--color-progress-ink': mono ? '#000000' : onBrand,
+  }
+}

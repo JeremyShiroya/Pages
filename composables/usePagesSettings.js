@@ -10,6 +10,7 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   highlightColor: 'accent',        // reading highlights: 'accent' (follow accentColor) or an accent id
   launcherIcon: 'accent',          // home-screen launcher icon only: 'accent' or an accent id
   navAccent: 'accent',             // bottom navigation colour: 'accent' or an accent id
+  bookDetailAccent: 'accent',      // every book detail page: 'accent' (follow accentColor) or an accent id
   readerZoom: 1.0,
   libraryView: 'table',
   groupDetailView: 'table',
@@ -226,6 +227,9 @@ export function normalizePagesSettings(value) {
     launcherIcon: ACCENT_COLOR_OPTIONS.includes(source.launcherIcon)
       ? source.launcherIcon
       : DEFAULT_PAGES_SETTINGS.launcherIcon,
+    bookDetailAccent: ACCENT_COLOR_OPTIONS.includes(source.bookDetailAccent)
+      ? source.bookDetailAccent
+      : DEFAULT_PAGES_SETTINGS.bookDetailAccent,
     navAccent: ACCENT_COLOR_OPTIONS.includes(source.navAccent)
       ? source.navAccent
       : DEFAULT_PAGES_SETTINGS.navAccent,

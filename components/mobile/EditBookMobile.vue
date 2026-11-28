@@ -152,7 +152,7 @@
               <span class="info-label">Library</span>
               <span class="info-value">Not in your library</span>
             </div>
-            <div class="info-item">
+            <div v-if="!isAuthorSuggestion" class="info-item">
               <span class="info-label">Series</span>
               <span class="info-value">#{{ suggestionInstallment }}</span>
             </div>
@@ -280,7 +280,7 @@
             </div>
           </div>
 
-          <small v-if="isSuggestion" class="suggestion-series-note">Series and number come from the series this book belongs to.</small>
+          <small v-if="isSuggestion && !isAuthorSuggestion" class="suggestion-series-note">Series and number come from the series this book belongs to.</small>
 
           <div v-if="!isSuggestion" class="form-row">
             <div class="form-group">
@@ -326,7 +326,7 @@
 <script setup>
 import { seriesMembership, applySeriesChoice } from '~/utils/bookSeriesState'
 import { computed, ref, onMounted, watch } from 'vue'
-import { readSuggestion, saveSuggestionEdits, suggestionAsBook, suggestionPath } from '~/composables/useSeriesSuggestions'
+import { isAuthorGroup, readSuggestion, saveSuggestionEdits, suggestionAsBook, suggestionPath } from '~/composables/useSeriesSuggestions'
 import { useRouter } from 'vue-router'
 import { reconcileStatusProgress, useBooks } from '~/composables/useBooks'
 import { useToast } from '~/composables/useToast'
@@ -361,6 +361,8 @@ const props = defineProps({
   suggestionInstallment: { type: [String, Number], default: '' },
 })
 const isSuggestion = computed(() => Boolean(props.suggestionSeries))
+// A book from an author's "More by" row: standalone, so no series to show.
+const isAuthorSuggestion = computed(() => isAuthorGroup(props.suggestionSeries))
 
 const router = useRouter()
 const { returnFromEditor } = useBookEditReturn()
@@ -490,7 +492,7 @@ const loadSuggestion = () => {
     coverSource: entry?.cover || '',
     publishYear: asBook.publishYear || null,
   }
-  bookKind.value = 'series'
+  bookKind.value = isAuthorSuggestion.value ? 'standalone' : 'series'
 }
 
 onMounted(async () => {

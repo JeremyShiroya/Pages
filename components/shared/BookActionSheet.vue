@@ -83,6 +83,8 @@ const props = defineProps({
   coverUrl: { type: String, default: '' },
   inPlaylist: { type: Boolean, default: false },
   shareable: { type: Boolean, default: true },
+  // The book detail page offers an accent of its own for all book pages.
+  accentOption: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'action', 'cover-error'])
 
@@ -117,6 +119,7 @@ const groups = computed(() => [
     items: [
       { action: 'edit', icon: 'ri-edit-line', label: 'Edit Book' },
       { action: 'analytics', icon: 'ri-bar-chart-2-line', label: 'View Analytics' },
+      ...(props.accentOption ? [{ action: 'accent', icon: 'ri-palette-line', label: 'Change Accent Colour' }] : []),
     ],
   },
   ...(props.shareable ? [{

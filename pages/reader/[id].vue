@@ -361,6 +361,7 @@ import { createMobileReaderDomState } from '~/architectures/mobile/readerDomStat
 import { createTabletReaderDomState } from '~/architectures/tablet/readerDomState'
 import { useBooks } from '~/composables/useBooks'
 import { isRenderableSection, buildReadableChunks, buildReadableSectionChunks, useTTS } from '~/composables/useTTS'
+import { extractSectionTitle } from '~/composables/useBookChapters'
 import { useBookStorage } from '~/composables/useBookStorage'
 import { recordBookActivity } from '~/composables/useBookAnalytics'
 import { usePagesSettings } from '~/composables/usePagesSettings'
@@ -656,27 +657,7 @@ useHead(() => ({
     : [],
 }))
 
-function extractTitle(html, index) {
-  const headingMatch = html.match(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/i)
-  if (headingMatch) {
-    const title = headingMatch[2].replace(/<[^>]+>/g, '').trim()
-    if (title.length > 0 && title.length <= 120) return title
-  }
-
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  const patterns = [
-    /^(Chapter\s+(?:\d+|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|\w+)(?:\s*[:-]\s*.{0,60})?)/i,
-    /^(Part\s+(?:\d+|One|Two|Three|Four|Five|\w+)(?:\s*[:-]\s*.{0,60})?)/i,
-    /^(Prologue|Epilogue|Introduction|Preface|Foreword|Afterword|Acknowledgements?|About the Author|Author'?s? Note|Dedication)/i,
-  ]
-
-  for (const pattern of patterns) {
-    const match = text.match(pattern)
-    if (match) return match[1].slice(0, 80)
-  }
-
-  return `Page ${index + 1}`
-}
+const extractTitle = extractSectionTitle
 
 function parseChapters(content) {
   if (!content || !readsAsEpub.value) return []

@@ -1170,11 +1170,59 @@ export const readSuggestion = (seriesName, installment) => (
   readCacheRaw(seriesName)?.[String(installment)] || null
 )
 
+// ── Author groups ───────────────────────────────────────────────────────────
+// A standalone book's "More by <author>" row lists the author's other books.
+// Those the library doesn't have are stored here exactly like a series' missing
+// installments — same store, same on-device covers, same detail and edit pages —
+// under the group name "author:<name>", keyed by a slug of the title instead of
+// an installment number.
+export const AUTHOR_GROUP_PREFIX = 'author:'
+export const authorGroupName = (author) => `${AUTHOR_GROUP_PREFIX}${String(author || '').trim()}`
+export const isAuthorGroup = (name) => String(name || '').startsWith(AUTHOR_GROUP_PREFIX)
+export const authorFromGroup = (name) => (isAuthorGroup(name) ? String(name).slice(AUTHOR_GROUP_PREFIX.length) : '')
+
+// Merge freshly fetched works into the author's group. Stored entries keep
+// everything already learned about them (details, edits, the local cover); only
+// the rank and any empty display fields are refreshed. Then the covers are
+// copied onto the device, as for a series.
+export const saveAuthorGroup = (author, works = []) => {
+  const group = authorGroupName(author)
+  const current = readCacheRaw(group) || {}
+  const next = { ...current }
+  works.forEach((work, rank) => {
+    if (!work?.slug || !work.title) return
+    const existing = next[work.slug] || {}
+    next[work.slug] = {
+      ...existing,
+      rank,
+      title: existing.title || work.title,
+      author: existing.author || author,
+      cover: existing.cover || work.cover || null,
+      year: existing.year || work.year || null,
+    }
+  })
+  patchCache(group, next)
+  const store = useSuggestionsStore()
+  store.value = { ...store.value, [normalizeSeriesKey(group)]: next }
+  localizeSuggestionCovers(group).catch(() => {})
+  return next
+}
+
 // A suggestion dressed as a book object, so the shared detail/edit UI and the
 // rating display can treat it like any library book.
 export const suggestionAsBook = (seriesName, installment, entry) => {
   if (!entry) return null
   const number = Number(installment)
+  if (isAuthorGroup(seriesName)) {
+    return {
+      ...suggestionAsBook('', installment, entry),
+      id: `suggestion:${normalizeSeriesKey(seriesName)}:${installment}`,
+      author: entry.author || authorFromGroup(seriesName),
+      series: '',
+      seriesInstallment: null,
+      seriesTotal: null,
+    }
+  }
   return {
     id: `suggestion:${normalizeSeriesKey(seriesName)}:${installment}`,
     suggestion: true,
