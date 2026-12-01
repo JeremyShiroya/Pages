@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { cleanRosterTitle, indexRoster, missingSeriesInstallments } from './useSeriesSuggestions'
+import { computed, ref } from 'vue'
+import { cleanRosterTitle, indexRoster, missingSeriesInstallments, saveAuthorGroup, useSeriesSuggestions } from './useSeriesSuggestions'
 
 describe('roster hygiene', () => {
   test('leftover series parentheticals are cleaned from titles', () => {
@@ -34,5 +35,16 @@ describe('choosing a roster', () => {
     const map = indexRoster(roster('Red Rising Saga', [[1, 'Amanecer rojo'], [1, 'Red Rising'], [2, 'Golden Son'], [3, 'Morning Star']]), 'Red Rising')
     expect(map[2].title).toBe('Golden Son')
     expect(Object.keys(map)).toEqual(['1', '2', '3'])
+  })
+})
+
+describe('the live store', () => {
+  // A write that fails (it once called a helper that did not exist) still
+  // reaches localStorage, so only the page — not the stored data — shows it.
+  test("an author's books reach the page, not just localStorage", () => {
+    const group = ref('author:Test Writer')
+    const { installments } = useSeriesSuggestions(group)
+    expect(() => saveAuthorGroup('Test Writer', [{ slug: 'first-book', title: 'First Book' }])).not.toThrow()
+    expect(computed(() => installments.value['first-book']?.title).value).toBe('First Book')
   })
 })

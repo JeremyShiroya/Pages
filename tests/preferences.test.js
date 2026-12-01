@@ -212,7 +212,8 @@ describe('appearance preferences', () => {
     const books = read('components/mobile/BooksMobile.vue')
     const prefs = read('components/mobile/PreferencesMobile.vue')
     expect(books).toContain('settings.value.enabledFormats')
-    expect(books).toContain('formatFilters.length > 1')
+    expect(books).toContain(':formats="formatFilters"')
+    expect(read('components/shared/LibraryFilterSheet.vue')).toContain('props.formats.length > 1')
     expect(books).toContain(':collapse-actions="collapseBookActions"')
     expect(books).toContain('isPhone.value || settings.value.bookActionDisplay === "minimal"')
     // Book actions is a tablet-only choice inside Appearance.

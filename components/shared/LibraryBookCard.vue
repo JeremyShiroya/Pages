@@ -1,5 +1,45 @@
 <template>
+  <!-- Minimal (Preferences → Books → Grid style): a plain row with the cover,
+       the title, the author and a more button that opens the book's usual
+       options sheet. -->
   <article
+    v-if="variant === 'minimal'"
+    class="minimal-book-row"
+    :class="{ selectable, selected, unavailable }"
+    :aria-label="unavailable ? `${book.title}, not in your library` : undefined"
+    @click="onCardClick"
+  >
+    <span class="minimal-cover">
+      <img :src="coverUrl" alt="" loading="lazy" @error="handleCoverError" />
+      <i v-if="selectable" class="minimal-check" :class="selected ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'" aria-hidden="true"></i>
+    </span>
+    <span class="minimal-text">
+      <span class="minimal-title">{{ book.title }}</span>
+      <span class="minimal-author">{{ book.author || 'Unknown author' }}</span>
+    </span>
+    <button
+      v-if="!selectable && !unavailable && !restoreOnly"
+      type="button"
+      class="minimal-more"
+      :aria-label="`Options for ${book.title}`"
+      @click.stop="openSheet"
+    >
+      <i class="ri-more-2-fill" aria-hidden="true"></i>
+    </button>
+    <BookActionSheet
+      v-if="sheetMounted"
+      :open="sheetOpen"
+      :book="book"
+      :cover-url="coverUrl"
+      :in-playlist="inPlaylist"
+      :shareable="shareable"
+      @close="sheetOpen = false"
+      @action="runMenuAction"
+      @cover-error="handleCoverError"
+    />
+  </article>
+  <article
+    v-else
     ref="cardElement"
     class="library-book-card"
     :class="{ 'no-backdrop': cardBackground === 'blank', selectable, selected, unavailable, 'tablet-card': isTablet, 'compact-actions': effectiveCollapseActions && !restoreOnly }"
@@ -225,6 +265,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // 'card' (default) or 'minimal': a cover + title + author row.
+  variant: {
+    type: String,
+    default: 'card',
+  },
 })
 
 const emit = defineEmits([
@@ -264,6 +309,11 @@ const showActionMenu = computed(() => effectiveCollapseActions.value && !props.r
 const sheetOpen = ref(false)
 // Mounted on first use only, so a long list doesn't carry a sheet per card.
 const sheetMounted = ref(false)
+
+const openSheet = () => {
+  sheetMounted.value = true
+  sheetOpen.value = true
+}
 
 const toggleMenu = async () => {
   if (!isTablet.value) {
@@ -376,6 +426,109 @@ const truncateWords = (value, limit) => {
 </script>
 
 <style scoped>
+/* ── Minimal row ─────────────────────────────────────────────────────── */
+.minimal-book-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 10px 0;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+/* Hairline under each row, starting at the text like an iOS list. */
+.minimal-book-row::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 76px;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+  content: "";
+}
+
+.minimal-cover {
+  position: relative;
+  flex: 0 0 60px;
+  width: 60px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-settings-group);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.minimal-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.minimal-check {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  color: #fff;
+  font-size: 20px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.minimal-book-row.selected .minimal-check {
+  color: var(--color-brand-primary);
+  text-shadow: none;
+}
+
+.minimal-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+
+.minimal-title,
+.minimal-author {
+  overflow: hidden;
+  font-weight: 400 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.minimal-title {
+  color: var(--color-text-primary);
+  font-size: 1.12rem;
+  line-height: 1.25;
+}
+
+.minimal-author {
+  color: var(--color-text-muted);
+  font-size: 0.98rem;
+}
+
+.minimal-more {
+  display: grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  margin-right: -8px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 1.3rem;
+}
+
+.minimal-more:active {
+  background: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+}
+
+.minimal-book-row.unavailable .minimal-cover {
+  opacity: 0.55;
+}
+
 .library-book-card {
   position: relative;
   z-index: 1;
@@ -881,6 +1034,16 @@ const truncateWords = (value, limit) => {
 
   .card-author {
     margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--mobile-tiny-size);
+    line-height: 1.2;
+    text-shadow: none;
+  }
+
+  /* On the phone the card has no cover backdrop behind its text, so the
+     "on image" colour (near-white) vanished on a light page. */
+  .card-unavailable {
+    margin: 2px 0 0;
     color: var(--color-text-muted);
     font-size: var(--mobile-tiny-size);
     line-height: 1.2;

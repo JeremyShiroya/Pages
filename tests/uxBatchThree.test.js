@@ -38,10 +38,12 @@ describe('books sort filter', () => {
   const books = read('components/mobile/BooksMobile.vue')
 
   test('date-added and name sort options exist', () => {
-    expect(books).toContain('Date added')
-    expect(books).toContain('Newest first')
-    expect(books).toContain('Oldest first')
-    expect(books).toContain('setSort')
+    // The choices live in the Filter & Sort sheet.
+    const sheet = read('components/shared/LibraryFilterSheet.vue')
+    expect(sheet).toContain('Newest added')
+    expect(sheet).toContain('Oldest added')
+    expect(sheet).toContain("field: 'added'")
+    expect(books).toContain('@sort="setSort"')
     // Date added sorts on createdAt.
     expect(books).toContain("sortBy.value === \"added\"")
   })

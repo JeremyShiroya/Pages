@@ -28,115 +28,67 @@
           class="view-container"
           :class="{ 'is-card': viewMode === 'table', 'is-selecting': selectionMode }"
         >
-          <!-- Controls Row (chips + filters on left, add book + view toggle on right) -->
+          <!-- Search across the library, with Filter & Sort beside it (a round
+               button that opens the filter sheet; its dot means the list is
+               not in its default order or scope). Hidden while selecting. -->
+          <div v-if="!selectionMode" class="books-search-row in-container">
+            <label class="books-search-bar">
+              <i class="ri-search-line" aria-hidden="true"></i>
+              <input
+                :value="librarySearch"
+                type="search"
+                placeholder="Search books, authors, series"
+                aria-label="Search books, authors and series"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                @input="librarySearch = $event.target.value"
+              />
+              <button
+                v-if="librarySearch"
+                type="button"
+                class="books-search-clear"
+                aria-label="Clear search"
+                @click="librarySearch = ''"
+              >
+                <i class="ri-close-circle-fill" aria-hidden="true"></i>
+              </button>
+            </label>
+            <button
+              type="button"
+              class="books-filter-button"
+              :class="{ active: hasActiveFilter }"
+              aria-label="Filter and sort"
+              @click="filterOpen = true"
+            >
+              <i class="ri-filter-3-line" aria-hidden="true"></i>
+              <span v-if="hasActiveFilter" class="filter-active-dot" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <!-- Controls Row: reading status on the left, the view toggle on the right -->
           <div class="controls-row in-container" :class="{ 'selection-toolbar': selectionMode }">
             <div class="controls-left">
-              <!-- Reading-status filter dropdown -->
-              <div class="filter-dropdown" ref="filterRef">
+              <div v-if="!selectionMode" class="status-segments" role="tablist" aria-label="Reading status">
                 <button
                   type="button"
-                  class="filter-button"
-                  :class="{ open: filterOpen }"
-                  @click="filterOpen = !filterOpen"
-                >
-                  <i class="ri-filter-3-line"></i>
-                  <span class="filter-label-text">Filter</span>
-                  <span v-if="hasActiveFilter" class="filter-active-dot"></span>
-                  <i class="ri-arrow-down-s-line dropdown-arrow" :class="{ rotated: filterOpen }"></i>
-                </button>
-
-                <div v-show="filterOpen" class="dropdown-menu filter-panel">
-                  <div class="sfp-section">
-                    <div class="sfp-section-header">
-                      <i class="ri-bookmark-line"></i>
-                      Status
-                    </div>
-                    <div class="sfp-pills">
-                      <button
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: selectedStatus === 'all' }"
-                        @click="setStatus('all')"
-                      >All</button>
-                      <button
-                        v-for="status in readingStatuses"
-                        :key="status"
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: selectedStatus === status }"
-                        @click="setStatus(status)"
-                      >{{ status }}</button>
-                    </div>
-                  </div>
-
-                  <div class="sfp-section">
-                    <div class="sfp-section-header"><i class="ri-file-user-line"></i> File type</div>
-                    <div class="sfp-pills">
-                      <button v-for="type in documentTypeFilters" :key="type.value" type="button" class="sfp-pill"
-                        :class="{ active: selectedDocumentType === type.value }" @click="setDocumentType(type.value)">{{ type.label }}</button>
-                    </div>
-                  </div>
-
-                  <!-- Nothing to choose between once the app handles one format. -->
-                  <div v-if="formatFilters.length > 1" class="sfp-section">
-                    <div class="sfp-section-header">
-                      <i class="ri-file-list-2-line"></i>
-                      Format
-                    </div>
-                    <div class="sfp-pills">
-                      <button
-                        v-for="format in formatFilters"
-                        :key="format.value"
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: selectedFormat === format.value }"
-                        @click="setFormat(format.value)"
-                      >{{ format.label }}</button>
-                    </div>
-                  </div>
-
-                  <div class="sfp-section">
-                    <div class="sfp-section-header">
-                      <i class="ri-calendar-line"></i>
-                      Date added
-                    </div>
-                    <div class="sfp-pills">
-                      <button
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: sortBy === 'added' && sortDirection === 'desc' }"
-                        @click="setSort('added', 'desc')"
-                      >Newest first</button>
-                      <button
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: sortBy === 'added' && sortDirection === 'asc' }"
-                        @click="setSort('added', 'asc')"
-                      >Oldest first</button>
-                    </div>
-                  </div>
-
-                  <div class="sfp-section">
-                    <div class="sfp-section-header">
-                      <i class="ri-sort-alphabet-asc"></i>
-                      Name
-                    </div>
-                    <div class="sfp-pills">
-                      <button
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: sortBy === 'name' && sortDirection === 'asc' }"
-                        @click="setSort('name', 'asc')"
-                      >A &ndash; Z</button>
-                      <button
-                        type="button"
-                        class="sfp-pill"
-                        :class="{ active: sortBy === 'name' && sortDirection === 'desc' }"
-                        @click="setSort('name', 'desc')"
-                      >Z &ndash; A</button>
-                    </div>
-                  </div>
-                </div>
+                  class="status-segment"
+                  role="tab"
+                  :aria-selected="selectedStatus === 'all'"
+                  :class="{ active: selectedStatus === 'all' }"
+                  @click="setStatus('all')"
+                >All</button>
+                <button
+                  v-for="status in readingStatuses"
+                  :key="status"
+                  type="button"
+                  class="status-segment"
+                  role="tab"
+                  :aria-selected="selectedStatus === status"
+                  :class="{ active: selectedStatus === status }"
+                  @click="setStatus(status)"
+                >{{ status }}</button>
               </div>
             </div>
 
@@ -197,8 +149,35 @@
             <button type="button" @click="router.push('/review-documents')">Review</button>
           </div>
 
+        <!-- List View, Minimal style (Preferences → Books Page): one row per
+             book with its cover, title, author and a more button. -->
+        <div v-if="viewMode !== 'grid' && settings.libraryListStyle === 'minimal'" class="books-minimal-list">
+          <LibraryBookCard
+            v-for="book in displayedBooks"
+            :key="book.id"
+            variant="minimal"
+            :book="book"
+            shareable
+            :selectable="selectionMode"
+            :selected="isSelected(book.id)"
+            @toggle-select="toggleSelected"
+            @pointerdown="(event) => onPointerDown(event, book)"
+            @pointermove="onPointerMove"
+            @pointerup="onPointerUp"
+            @pointercancel="onPointerUp"
+            @open="openBook(book)"
+            @play="handlePlay"
+            @favourite="toggleFavourite(book.id)"
+            @playlist="selectedPlaylistBook = book"
+            @edit="openBookEditor(book)"
+            @hide="handleHideBook"
+            @share="handleShareBook"
+            @delete="openDeleteModal(book)"
+          />
+        </div>
+
         <!-- Grid View -->
-        <div v-if="viewMode === 'grid'" class="books-grid">
+        <div v-else-if="viewMode === 'grid'" class="books-grid">
           <LibraryBookCard
             v-for="book in displayedBooks"
             :key="book.id"
@@ -271,6 +250,22 @@
     </div>
 
 
+    <LibraryFilterSheet
+      :open="filterOpen"
+      :document-type="selectedDocumentType"
+      :document-types="documentTypeFilters"
+      :format="selectedFormat"
+      :formats="formatFilters"
+      :sort-by="sortBy"
+      :sort-direction="sortDirection"
+      :active="hasActiveFilter"
+      @close="filterOpen = false"
+      @reset="resetFilters"
+      @document-type="setDocumentType"
+      @format="setFormat"
+      @sort="setSort"
+    />
+
     <AddToPlaylistModal
       v-if="selectedPlaylistBook || bulkPlaylistBooks"
       :book="selectedPlaylistBook"
@@ -315,6 +310,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
 import DeleteConfirmModal from "../shared/DeleteConfirmModal.vue";
 import LibraryBookCard from "../shared/LibraryBookCard.vue";
+import LibraryFilterSheet from "../shared/LibraryFilterSheet.vue";
 import AddToPlaylistModal from "../shared/AddToPlaylistModal.vue";
 import SelectionActionsBar from "../shared/SelectionActionsBar.vue";
 import MobileBottomNav from "./MobileBottomNav.vue";
@@ -329,6 +325,7 @@ import {
   usePagesSettings,
 } from "~/composables/usePagesSettings";
 import { useLibraryFilters } from "~/composables/useLibraryFilters";
+import { searchLibrary } from "~/composables/useLibrarySearch";
 import { useToast } from "~/composables/useToast";
 import { useShareBook } from "~/composables/useShareBook";
 import { useLongPress, useMultiSelect } from "~/composables/useMultiSelect";
@@ -519,8 +516,16 @@ const confirmBulkDelete = async () => {
 watch(books, () => retainSelection(books.value.map((book) => book.id)));
 
 // Computed filtered books
+// The search box above the list (moved here from Home). Bound by @input, not
+// v-model: v-model holds input events back while an IME composes, and Gboard
+// treats each word as a composition.
+const librarySearch = ref("");
+
 const filteredBooks = computed(() => {
   let filtered = books.value.filter((book) => matches(book));
+  // While searching, the matches come best first (title, then author, series).
+  const query = librarySearch.value.trim();
+  if (query) return searchLibrary(filtered, query, Infinity);
 
   // Sort books
   filtered.sort((a, b) => {
@@ -570,7 +575,6 @@ const libraryMetricsText = computed(() => {
 });
 
 // Reading-status filter dropdown (open/close + outside-click dismissal)
-const filterRef = ref(null);
 const filterOpen = ref(false);
 
 // Sliding pill for view-mode chips (Grid / Table)
@@ -645,8 +649,7 @@ watch([loading, displayedBooks], restoreEditScroll, { flush: 'post' });
 // The dot means "this list is not in its default order or scope" — default is
 // name A–Z, all statuses, all formats.
 const hasActiveFilter = computed(() => (
-  selectedStatus.value !== "all"
-  || selectedFormat.value !== "all"
+  selectedFormat.value !== "all"
   || selectedDocumentType.value !== "all"
   || sortBy.value !== "name"
   || sortDirection.value !== "asc"
@@ -656,29 +659,28 @@ const setSort = (field, direction) => {
   sortBy.value = field;
   sortDirection.value = direction;
   updateSettings({ librarySort: field, librarySortDirection: direction });
-  filterOpen.value = false;
 };
 
 // Methods
 const setStatus = (value) => {
   setFilter("status", value);
-  filterOpen.value = false;
 };
 
 const setFormat = (value) => {
   setFilter("format", value);
-  filterOpen.value = false;
 };
 const setDocumentType = (value) => {
   setFilter('documentType', value);
-  filterOpen.value = false;
 };
 
-const handleClickOutside = (event) => {
-  if (!event.target.closest(".filter-dropdown")) {
-    filterOpen.value = false;
-  }
+// Back to the defaults: name A–Z, every type and format (status is untouched;
+// it is chosen on the page).
+const resetFilters = () => {
+  setFormat("all");
+  setDocumentType("all");
+  setSort("name", "asc");
 };
+
 
 
 const setViewMode = (mode) => {
@@ -737,13 +739,11 @@ onMounted(() => {
     updateViewHighlight();
   }, 100);
   window.addEventListener("resize", handleResize);
-  document.addEventListener("click", handleClickOutside);
 });
 
 onUnmounted(() => {
   if (renderFrame !== null) cancelAnimationFrame(renderFrame);
   window.removeEventListener("resize", handleResize);
-  document.removeEventListener("click", handleClickOutside);
 });
 </script>
 
@@ -1965,4 +1965,158 @@ onUnmounted(() => {
     opacity: 1;
   }
 
+
+/* ── Minimal grid style ───────────────────────────────────────────────── */
+.books-minimal-list {
+  display: grid;
+  padding: 0 var(--mobile-page-padding-inline);
+}
+
+/* ── Search + Filter & Sort (top of the page) ─────────────────────────── */
+.books-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--mobile-page-padding-inline) 14px;
+}
+
+/* The filled field Home used: no outline, a shade darker than the page. */
+.books-search-bar {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--mobile-control-radius);
+  background: var(--color-settings-group);
+  color: var(--color-text-muted);
+}
+
+.books-search-bar > i {
+  flex: 0 0 auto;
+  font-size: 20px;
+}
+
+.books-search-bar input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--mobile-subtext-size);
+}
+
+.books-search-bar input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* type="search" draws its own clear button on Blink; ours is the only one. */
+.books-search-bar input::-webkit-search-cancel-button,
+.books-search-bar input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.books-search-clear {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 18px;
+}
+
+/* Round icon button; the dot marks a non-default filter or sort. */
+.books-filter-button {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-settings-group);
+  color: var(--color-text-primary);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.books-filter-button.active {
+  color: var(--color-brand-primary);
+}
+
+.books-filter-button .filter-active-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--color-settings-group);
+  box-sizing: content-box;
+}
+
+/* ── Reading status: separate capsules ────────────────────────────────── */
+/* Grey pills; the chosen one is white and lifted with a soft shadow. Scrolls
+   sideways rather than squeezing if a narrow phone cannot fit all four. */
+.status-segments {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  /* A scrolling box clips everything outside it, vertically too, which cut
+     the chosen pill's shadow off above and below. The padding gives the
+     shadow room; the negative margin keeps the row where it was. */
+  margin: -6px -4px;
+  padding: 6px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.status-segments::-webkit-scrollbar {
+  display: none;
+}
+
+.status-segment {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--mobile-caption-size);
+  font-weight: 400 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.status-segment.active {
+  background: #fff;
+  color: #000;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+
+:global(html[data-theme="dark"] .status-segment) {
+  background: rgba(118, 118, 128, 0.24);
+}
+
+:global(html[data-theme="dark"] .status-segment.active) {
+  background: rgba(255, 255, 255, 0.92);
+  color: #000;
+  box-shadow: none;
+}
 </style>

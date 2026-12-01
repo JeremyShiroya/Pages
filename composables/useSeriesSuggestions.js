@@ -158,7 +158,31 @@ const incompleteTtl = (misses = 1) => Math.min(
 
 // Shared reactive store: { [seriesKey]: { [installment]: { title, author, cover, year } } }.
 // The detail page renders from this, so background resolutions appear live.
-const useSuggestionsStore = () => useState('series-suggestions-store', () => ({}))
+// Kept once obtained: most writes happen after a network await (the author's
+// books, a roster, a downloaded cover), where useState can no longer find the
+// Nuxt app — it threw there, so the data reached localStorage but never the
+// page, which only showed it after a restart. The app is client-only
+// (ssr: false), so one store for the session is exactly right.
+let suggestionsStoreRef = null
+const useSuggestionsStore = () => {
+  if (suggestionsStoreRef) return suggestionsStoreRef
+  const store = useState('series-suggestions-store', () => ({}))
+  if (import.meta.client) suggestionsStoreRef = store
+  return store
+}
+
+// Every write of a series' (or author's) entry goes through here. A write whose
+// content is already there is skipped: the detail pages watch the entry, and
+// handing them an equal-but-new object re-ran their lookup, which wrote it
+// again — an endless loop that froze the page and then crashed the app.
+const setStoreEntry = (key, installments) => {
+  const store = useSuggestionsStore()
+  const next = installments || {}
+  const current = store.value[key]
+  if (current === next) return
+  if (current && JSON.stringify(current) === JSON.stringify(next)) return
+  store.value = { ...store.value, [key]: next }
+}
 
 const readCache = (seriesName, neededInstallments = []) => {
   if (typeof localStorage === 'undefined') return null

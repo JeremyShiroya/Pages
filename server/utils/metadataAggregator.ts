@@ -418,15 +418,15 @@ export function buildMetadataResults(
       const canUseSearchedGoodreads = !targetAuthor || scoreSource(targetTitle, targetAuthor, primary) >= 90;
       const goodreads = primary.source === 'goodreads'
         ? primary
-        : (matchSource(primary, sources.goodreadsSources) ?? (canUseSearchedGoodreads && metadataCandidateMatches(primary, targetGoodreads) ? targetGoodreads : null));
-      const googleBooks = primary.source === 'googleBooks' ? primary : matchSource(primary, sources.googleBooksSources);
-      const openLibrary = primary.source === 'openLibrary' ? primary : matchSource(primary, sources.openLibrarySources);
+        : (matchSource(primary, goodreadsSources) ?? (canUseSearchedGoodreads && metadataCandidateMatches(primary, targetGoodreads) ? targetGoodreads : null));
+      const googleBooks = primary.source === 'googleBooks' ? primary : matchSource(primary, googleBooksSources);
+      const openLibrary = primary.source === 'openLibrary' ? primary : matchSource(primary, openLibrarySources);
       const hardcover = primary.source === 'hardcover' ? primary : matchSource(primary, hardcoverSources);
       const wikidata = primary.source === 'wikidata' ? primary : matchSource(primary, wikidataSources);
       const openAlex = primary.source === 'openAlex' ? primary : matchSource(primary, openAlexSources);
       const libraryOfCongress = primary.source === 'libraryOfCongress' ? primary : matchSource(primary, libraryOfCongressSources);
-      const internetArchive = primary.source === 'internetArchive' ? primary : matchSource(primary, sources.internetArchiveSources);
-      const kobo = primary.source === 'kobo' ? primary : matchSource(primary, sources.koboSources);
+      const internetArchive = primary.source === 'internetArchive' ? primary : matchSource(primary, internetArchiveSources);
+      const kobo = primary.source === 'kobo' ? primary : matchSource(primary, koboSources);
       const publisher = primary.source === 'publisher' ? primary : matchSource(primary, publisherSources);
 
       const merged = mergeMetadata(primary, [hardcover, googleBooks, openLibrary, wikidata, openAlex, libraryOfCongress, goodreads, internetArchive, kobo, publisher].filter(Boolean) as MetadataSource[], goodreads);
@@ -434,11 +434,11 @@ export function buildMetadataResults(
       if (!merged.series) {
         const seriesFallback = [
           ...hardcoverSources,
-          ...sources.goodreadsSources,
+          ...goodreadsSources,
           ...wikidataSources,
-          ...sources.koboSources,
-          ...sources.openLibrarySources,
-          ...sources.googleBooksSources,
+          ...koboSources,
+          ...openLibrarySources,
+          ...googleBooksSources,
         ].find((candidate) => (
           candidate?.series
           && metadataCandidateMatches(primary, candidate)

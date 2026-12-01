@@ -77,13 +77,15 @@ describe('settings pages wiring', () => {
     expect(read('components/mobile/BooksMobile.vue')).not.toContain('pagination')
   })
 
-  test('mobile books page filters reading status via a Filter dropdown (All default)', () => {
+  test('mobile books page: status segments on the page, the rest in a Filter & Sort sheet (All default)', () => {
     const books = read('components/mobile/BooksMobile.vue')
 
-    // Reading status is chosen from a Filter dropdown (styled after the desktop
-    // Filter panel), replacing the old inline status chips.
-    expect(books).toContain('filter-dropdown')
-    expect(books).toContain('filter-panel')
+    // Reading status is an iOS segmented control (All / Unread / Reading /
+    // Read) on the page; type, format and sort live in the filter sheet that
+    // the round filter-2 button beside the search opens.
+    expect(books).toContain('status-segments')
+    expect(books).toContain('ri-filter-3-line')
+    expect(books).toContain('LibraryFilterSheet')
     expect(books).toContain("setStatus('all')")
     expect(books).toContain('readingStatuses')
     // All is the default, and the choice is scoped to this page and persisted

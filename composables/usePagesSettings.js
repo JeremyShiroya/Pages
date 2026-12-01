@@ -13,6 +13,8 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   bookDetailAccent: 'accent',      // every book detail page: 'accent' (follow accentColor) or an accent id
   readerZoom: 1.0,
   libraryView: 'table',
+  // Books page list view: 'standard' cards, or 'minimal' cover + title rows.
+  libraryListStyle: 'standard',
   groupDetailView: 'table',
   librarySort: 'name',
   librarySortDirection: 'asc',
@@ -242,6 +244,9 @@ export function normalizePagesSettings(value) {
     libraryView: ['grid', 'table'].includes(source.libraryView)
       ? source.libraryView
       : DEFAULT_PAGES_SETTINGS.libraryView,
+    libraryListStyle: ['standard', 'minimal'].includes(source.libraryListStyle)
+      ? source.libraryListStyle
+      : DEFAULT_PAGES_SETTINGS.libraryListStyle,
     groupDetailView: ['grid', 'table'].includes(source.groupDetailView)
       ? source.groupDetailView
       : DEFAULT_PAGES_SETTINGS.groupDetailView,

@@ -12,11 +12,11 @@ describe('mobile UX batch', () => {
     expect(books).toContain('class="add-book-fab"')
     expect(books).toMatch(/\.add-book-fab\s*\{[^}]*position:\s*fixed/)
     expect(books).not.toContain('mobile-add-book-btn"')
-    // The reading-status Filter dropdown lives on the left; the view toggle is
+    // The reading-status segments live on the left; the view toggle is
     // pinned to the right end.
     const controlsLeft = books.slice(books.indexOf('class="controls-left"'), books.indexOf('class="controls-right"'))
     const controlsRight = books.slice(books.indexOf('class="controls-right"'), books.indexOf('Grid View'))
-    expect(controlsLeft).toContain('filter-dropdown')
+    expect(controlsLeft).toContain('status-segments')
     expect(controlsLeft).not.toContain('view-chips')
     expect(controlsRight).toContain('view-chips')
   })
@@ -219,12 +219,19 @@ describe('mobile UX batch', () => {
     expect(home).toContain('empty-series-card')
   })
 
-  test('home search results come straight off the bound input', () => {
-    const home = read('components/mobile/HomeMobile.vue')
+  test('library search (on the Books page) filters straight off the bound input', () => {
+    const books = read('components/mobile/BooksMobile.vue')
     // No submit handler and no debounce: the computed re-runs on every
     // keystroke. Deliberately NOT v-model — it suppresses input events while an
     // IME composes, and Gboard treats each word as a composition, so results
     // only appeared once a word was committed with a space.
+    expect(books).toContain('@input="librarySearch = $event.target.value"')
+    expect(books).toContain('searchLibrary(filtered, query, Infinity)')
+  })
+
+  test('home search results come straight off the bound input', () => {
+    const home = read('components/mobile/HomeMobile.vue')
+    // Home keeps its own search (books and playlists) beside the Books page's.
     expect(home).toContain('@input="homeSearch = $event.target.value"')
     expect(home).toContain('searchLibrary(books.value, homeSearch.value)')
     expect(home).not.toContain('setTimeout')
@@ -457,11 +464,18 @@ describe('mobile UX batch', () => {
 
   test('home search bar shows exactly one clear affordance', () => {
     const home = read('components/mobile/HomeMobile.vue')
-    // Blink's native search clear button is suppressed…
     expect(home).toContain('::-webkit-search-cancel-button')
-    // …and ours is a bare icon, with no circular chip behind it.
     expect(home).toMatch(/\.mobile-search-clear\s*\{[^}]*background:\s*transparent/)
     expect(home).not.toMatch(/\.mobile-search-clear\s*\{[^}]*border-radius:\s*50%/)
+  })
+
+  test('library search bar shows exactly one clear affordance', () => {
+    const books = read('components/mobile/BooksMobile.vue')
+    // Blink's native search clear button is suppressed…
+    expect(books).toContain('::-webkit-search-cancel-button')
+    // …and ours is a bare icon, with no circular chip behind it.
+    expect(books).toMatch(/\.books-search-clear\s*\{[^}]*background:\s*transparent/)
+    expect(books).not.toMatch(/\.books-search-clear\s*\{[^}]*border-radius:\s*50%/)
   })
 
   test('the Currently Reading card blurs the real cover, like the series card', () => {

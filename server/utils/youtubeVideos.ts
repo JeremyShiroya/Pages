@@ -97,31 +97,47 @@ export function shortDuration(seconds: number) {
 const runsText = (value: any) => (value?.simpleText ?? (value?.runs || []).map((run: any) => run?.text || '').join('')) || '';
 
 // The video list out of a results page.
-export function parseYoutubeSearch(html: string): RawVideo[] {
-  const match = String(html || '').match(/var ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/)
-    || String(html || '').match(/ytInitialData"\]\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
-  if (!match) return [];
-  let data: any;
-  try {
-    data = JSON.parse(match[1]);
-  } catch {
-    return [];
+// The page's data. The desktop page embeds it as an object literal; the mobile
+// page (m.youtube.com — where a phone's request is redirected, whatever the
+// app asks for) embeds it as a JS string with \xNN escapes.
+function initialData(html: string): any {
+  const text = String(html || '');
+  const literal = text.match(/var ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/)
+    || text.match(/ytInitialData"\]\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+  if (literal) {
+    try { return JSON.parse(literal[1]); } catch {}
   }
+  const quoted = text.match(/var ytInitialData\s*=\s*'((?:[^'\\]|\\.)*)'/);
+  if (quoted) {
+    const json = quoted[1]
+      .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\(.)/g, '$1');
+    try { return JSON.parse(json); } catch {}
+  }
+  return null;
+}
+
+export function parseYoutubeSearch(html: string): RawVideo[] {
+  const data = initialData(html);
+  if (!data) return [];
   const videos: RawVideo[] = [];
   const seen = new Set<string>();
   const walk = (node: any, depth = 0) => {
     if (!node || typeof node !== 'object' || depth > 40) return;
-    const renderer = node.videoRenderer;
+    // Desktop results use videoRenderer, mobile ones videoWithContextRenderer
+    // (headline / shortBylineText / shortViewCountText).
+    const renderer = node.videoRenderer || node.videoWithContextRenderer;
     if (renderer?.videoId) {
       if (!seen.has(renderer.videoId)) {
         seen.add(renderer.videoId);
         const thumbs = renderer.thumbnail?.thumbnails || [];
         videos.push({
           id: renderer.videoId,
-          title: runsText(renderer.title),
-          channel: runsText(renderer.ownerText) || runsText(renderer.longBylineText),
+          title: runsText(renderer.title) || runsText(renderer.headline),
+          channel: runsText(renderer.ownerText) || runsText(renderer.longBylineText) || runsText(renderer.shortBylineText),
           durationSeconds: durationSeconds(runsText(renderer.lengthText)),
-          views: viewCount(runsText(renderer.viewCountText)),
+          views: viewCount(runsText(renderer.viewCountText) || runsText(renderer.shortViewCountText)),
           published: runsText(renderer.publishedTimeText),
           snippet: (renderer.detailedMetadataSnippets || [])
             .map((item: any) => runsText(item?.snippetText)).join(' '),
@@ -204,7 +220,9 @@ export function rankBookVideos(videos: RawVideo[], book: { title: string; author
 }
 
 async function searchYoutube(query: string): Promise<RawVideo[]> {
-  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=US`;
+  // The mobile results page: a phone is redirected there anyway, and it is
+  // about a third of the desktop page's size. parseYoutubeSearch reads both.
+  const url = `https://m.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=US`;
   try {
     const response = await fetch(url, { headers: HEADERS });
     if (!response.ok) return [];
@@ -223,8 +241,15 @@ export async function searchBookVideos(title: string, author?: string | null, li
     `${cleanTitle}${by} book explained analysis`,
     `${cleanTitle}${by} book review summary`,
   ];
-  const results = await Promise.all(queries.map(searchYoutube));
+  // One at a time, stopping once the row is full: on a phone every results
+  // page is a large download through the native bridge, and three at once
+  // starved the page's other lookups (the author's books went missing).
   const byId = new Map<string, RawVideo>();
-  for (const list of results) for (const video of list) if (!byId.has(video.id)) byId.set(video.id, video);
-  return rankBookVideos([...byId.values()], { title: cleanTitle, author }, limit);
+  let ranked: BookVideo[] = [];
+  for (const query of queries) {
+    for (const video of await searchYoutube(query)) if (!byId.has(video.id)) byId.set(video.id, video);
+    ranked = rankBookVideos([...byId.values()], { title: cleanTitle, author }, limit);
+    if (ranked.length >= limit) break;
+  }
+  return ranked;
 }

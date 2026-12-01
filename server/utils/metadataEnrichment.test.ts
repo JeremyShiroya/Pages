@@ -20,6 +20,15 @@ describe('books metadata enrichment', () => {
     } as any)).toEqual([])
   })
 
+  it('a provider that was not asked at all (no list) does not crash the merge', () => {
+    // "sources.goodreadsSources is not iterable" broke metadata lookups for
+    // any book whose lookup skipped Goodreads.
+    const results = buildMetadataResults('The Long River', 'Test Author', {
+      googleBooksSources: [{ id: 'g1', source: 'googleBooks', title: 'The Long River', author: 'Test Author' }],
+    } as any)
+    expect(results[0]).toMatchObject({ title: 'The Long River' })
+  })
+
   it('keeps exact Open Library matches even when scraping providers return nothing', () => {
     const results = buildMetadataResults('Broken', 'Karin Slaughter', {
       goodreadsSources: [],

@@ -68,6 +68,12 @@
           <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
         </NuxtLink>
 
+        <NuxtLink class="pref-link" to="/settings/preferences/books-page">
+          <span class="pref-link-label">Books Page</span>
+          <span class="pref-link-value">{{ settings.libraryListStyle === 'minimal' ? 'Minimal' : 'Standard' }}</span>
+          <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+        </NuxtLink>
+
         <NuxtLink class="pref-link" to="/settings/preferences/ratings">
           <span class="pref-link-label">Rating Source</span>
           <span class="pref-link-value">

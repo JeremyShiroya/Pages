@@ -9,9 +9,10 @@ import { ref, watch } from 'vue'
 import { useApiEndpoint } from '~/composables/useApiEndpoint'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 
-const CACHE_PREFIX = 'bookish:book-videos:v1:'
+const CACHE_PREFIX = 'bookish:book-videos:v2:'
 const FOUND_TTL_MS = 1000 * 60 * 60 * 24 * 14
 const EMPTY_TTL_MS = 1000 * 60 * 60 * 24
+const SEARCH_DELAY_MS = 1800
 
 export const videoCacheKey = (title, author) => `${CACHE_PREFIX}${String(title || '').toLowerCase().trim()}|${String(author || '').toLowerCase().trim()}`
 
@@ -63,16 +64,24 @@ export function useBookVideos(source) {
   const loading = ref(false)
   const { apiUrl, apiBaseUrl } = useApiEndpoint()
 
-  watch(source, async (book) => {
+  // Keyed on title + author: the book object is rebuilt on every save
+  // (reading progress, metadata), which must not restart the search.
+  const sourceKey = () => (source.value?.title ? videoCacheKey(source.value.title, source.value.author) : '')
+  watch(sourceKey, async (key) => {
+    const book = source.value
     const title = book?.title
-    if (!title || !import.meta.client) { videos.value = []; return }
-    const key = videoCacheKey(title, book.author)
+    if (!key || !import.meta.client) { videos.value = []; return }
     const cached = readCache(key)
     if (cached) videos.value = Array.isArray(cached.videos) ? cached.videos : []
     else videos.value = []
     const ttl = cached?.videos?.length ? FOUND_TTL_MS : EMPTY_TTL_MS
     if (cached && Date.now() - (cached.savedAt || 0) < ttl) return
     if (navigator.onLine === false) return
+
+    // After the page's own lookups (the series, the author's books): the
+    // video search is the least important thing on the page.
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DELAY_MS))
+    if (sourceKey() !== key) return
 
     loading.value = true
     try {
@@ -82,7 +91,7 @@ export function useBookVideos(source) {
       const found = await inFlight.get(key)
       writeCache(key, found)
       // Still the same book?
-      if (source.value?.title === title) videos.value = found
+      if (sourceKey() === key) videos.value = found
     } catch (error) {
       console.warn('[book videos] Search failed:', error)
     } finally {

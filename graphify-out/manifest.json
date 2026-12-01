@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1796116854.7791107,
-    "seen": 1796116898.2931252,
+    "mtime": 1796141135.0719082,
+    "seen": 1796141199.8304138,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1796116854.7791107,
-    "seen": 1796116898.2996376,
+    "mtime": 1796141135.0709043,
+    "seen": 1796141199.8390856,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "components/mobile/BooksMobile.vue": {
-    "mtime": 1795740452.6879847,
-    "seen": 1795740636.4795153,
-    "ast_hash": "09d0e14fc84ba0023969ae047cc04866",
+    "mtime": 1796141016.8123941,
+    "seen": 1796141199.8442209,
+    "ast_hash": "e782decf5218fa27b77bac38e42b762f",
     "semantic_hash": ""
   },
   "components/mobile/EditBookMobile.vue": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "components/mobile/HomeMobile.vue": {
-    "mtime": 1795739673.0248468,
-    "seen": 1795740636.4810734,
-    "ast_hash": "ff4cc55888de4b6c2af933febbd4e97c",
+    "mtime": 1796140665.9389133,
+    "seen": 1796141199.8461623,
+    "ast_hash": "06a523fdf4e5b4f2d5fd1a9cd2b20662",
     "semantic_hash": ""
   },
   "components/mobile/MobileBottomNav.vue": {
@@ -210,9 +210,9 @@
     "semantic_hash": "08d9ed05478623c19186d1cb0c36fff0"
   },
   "components/mobile/PreferencesMobile.vue": {
-    "mtime": 1795738580.642811,
-    "seen": 1795739309.582509,
-    "ast_hash": "04ea20e716debc3832186c5b4c59e659",
+    "mtime": 1796140697.3124692,
+    "seen": 1796141199.8497643,
+    "ast_hash": "e6261af4161c0d146f271d00aff96275",
     "semantic_hash": ""
   },
   "components/mobile/ProfileMobile.vue": {
@@ -414,9 +414,9 @@
     "semantic_hash": "c31ca18fb8a369d60046f3d48c933878"
   },
   "components/shared/LibraryBookCard.vue": {
-    "mtime": 1795738814.7663255,
-    "seen": 1795739309.6066504,
-    "ast_hash": "ca9011b5bfe9f4549c59d308ee0cab57",
+    "mtime": 1796122716.8454185,
+    "seen": 1796123926.2706451,
+    "ast_hash": "642aca48fedee8620f3a25df535ecc7d",
     "semantic_hash": ""
   },
   "components/shared/LibraryControlsRow.vue": {
@@ -978,9 +978,9 @@
     "semantic_hash": ""
   },
   "composables/useSeriesSuggestions.js": {
-    "mtime": 1796115336.2982035,
-    "seen": 1796116898.3895164,
-    "ast_hash": "17c69fc2ea52903fe8e1b73b8f9a5e9f",
+    "mtime": 1796124596.5295718,
+    "seen": 1796125070.9633613,
+    "ast_hash": "6e2ff409758491c6ea6c79747a81e00b",
     "semantic_hash": ""
   },
   "composables/useShareApp.js": {
@@ -1062,9 +1062,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1795907092.3573134,
-    "seen": 1795907139.233713,
-    "ast_hash": "5fc178acbd5152e8368c1349edc01fec",
+    "mtime": 1796118186.309585,
+    "seen": 1796118232.0084882,
+    "ast_hash": "c42210a2f812cd7b9938d45e196eafe9",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -1518,15 +1518,15 @@
     "semantic_hash": "85b23a3fea4cd55bf457a2ab1fcaf155"
   },
   "server/utils/metadataAggregator.ts": {
-    "mtime": 1796050390.6758244,
-    "seen": 1796050916.0033755,
-    "ast_hash": "86090b8635c6e48dfa5f768a90ade5f3",
+    "mtime": 1796123382.8915794,
+    "seen": 1796123926.497139,
+    "ast_hash": "0937550d9c3345d08dcf580ad0337271",
     "semantic_hash": ""
   },
   "server/utils/metadataEnrichment.test.ts": {
-    "mtime": 1796050774.9956307,
-    "seen": 1796050916.0033798,
-    "ast_hash": "72918696d9ffe7da8fc84f5925858ca3",
+    "mtime": 1796123697.9631507,
+    "seen": 1796123926.4971435,
+    "ast_hash": "26a154999c4d136562da60a604a11096",
     "semantic_hash": ""
   },
   "server/utils/migrationAuditSchema.ts": {
@@ -1764,9 +1764,9 @@
     "semantic_hash": "1692a7f864acae7dca63882adf4d3410"
   },
   "tests/mobileUxBatch.test.js": {
-    "mtime": 1796116780.7271676,
-    "seen": 1796116898.4683318,
-    "ast_hash": "81d213c8ca1b8049960a62c916c5ab79",
+    "mtime": 1796140681.842276,
+    "seen": 1796141200.047367,
+    "ast_hash": "1b03d1c7824689df237de4dc32990747",
     "semantic_hash": ""
   },
   "tests/nativeApiEndpoint.test.js": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "tests/preferences.test.js": {
-    "mtime": 1795732882.9648116,
-    "seen": 1795733329.144757,
-    "ast_hash": "029c2ea70772ef8dc0902ac474327955",
+    "mtime": 1796123092.95947,
+    "seen": 1796123926.5395217,
+    "ast_hash": "1169bd4bc32f23843fc0a8c4390e05d9",
     "semantic_hash": ""
   },
   "tests/readerChromeAndListen.test.js": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "tests/selectionAndFilters.test.js": {
-    "mtime": 1795714786.4519165,
-    "seen": 1795715149.9862862,
-    "ast_hash": "ee541aeba2dff80cc4b190a9372234b0",
+    "mtime": 1796140681.84428,
+    "seen": 1796141200.0527298,
+    "ast_hash": "f79e86370ccea71a6357555ed61fd74d",
     "semantic_hash": ""
   },
   "tests/series-resolution/adversarialSuite.test.ts": {
@@ -1956,9 +1956,9 @@
     "semantic_hash": ""
   },
   "tests/settingsPages.test.js": {
-    "mtime": 1795714290.039913,
-    "seen": 1795715149.9943612,
-    "ast_hash": "8f6f083189807a409395e1f0983ed327",
+    "mtime": 1796140740.5028913,
+    "seen": 1796141200.0601642,
+    "ast_hash": "1fdb886d99ccbd96ed3cef83fa1f28b0",
     "semantic_hash": ""
   },
   "tests/shareApp.test.js": {
@@ -1998,9 +1998,9 @@
     "semantic_hash": ""
   },
   "tests/uxBatchThree.test.js": {
-    "mtime": 1795422583.1914823,
-    "seen": 1795422593.4094782,
-    "ast_hash": "c9d6d02e59513c0acddeb887065c0575",
+    "mtime": 1796123092.9614904,
+    "seen": 1796123926.5648792,
+    "ast_hash": "97fb5e9a26924f1292a1a0d6e7eb8eed",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -3031,19 +3031,19 @@
   },
   "server/database/migrations/0000_add-pages-column.sql": {
     "mtime": 1778139591.9198406,
-    "seen": 1795907185.9067786,
+    "seen": 1796118232.0455732,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "server/database/migrations/0001_naive_stark_industries.sql": {
     "mtime": 1778224044.757941,
-    "seen": 1795907185.9067898,
+    "seen": 1796118232.0455844,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "server/database/migrations/0002_drop_content_column.sql": {
     "mtime": 1778991194.1574428,
-    "seen": 1795907185.9067974,
+    "seen": 1796118232.045593,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -5803,7 +5803,7 @@
   },
   "supabase/migrations/20261124000000_cloud_backups.sql": {
     "mtime": 1795508661.807664,
-    "seen": 1795907185.9072976,
+    "seen": 1796118232.0912437,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -5826,9 +5826,9 @@
     "semantic_hash": ""
   },
   "composables/usePagesSettings.js": {
-    "mtime": 1795895586.8942597,
-    "seen": 1795896033.7822738,
-    "ast_hash": "3c08fccb9b6bcefd71f4dd44a29f40e6",
+    "mtime": 1796140697.31047,
+    "seen": 1796141199.940845,
+    "ast_hash": "75637de8c85a345981af136f59909d6e",
     "semantic_hash": ""
   },
   "composables/usePagesSettings.test.js": {
@@ -5893,13 +5893,13 @@
   },
   "supabase/migrations/20261124010000_keepalive.sql": {
     "mtime": 1795511034.2257404,
-    "seen": 1795907185.9073033,
+    "seen": 1796118232.0912478,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "supabase/migrations/20261124020000_backup_asset_refs.sql": {
     "mtime": 1795514704.8371067,
-    "seen": 1795907185.9073079,
+    "seen": 1796118232.0912507,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -7620,9 +7620,9 @@
     "semantic_hash": ""
   },
   "composables/useAuthorWorks.js": {
-    "mtime": 1795906933.9341648,
-    "seen": 1795907139.1867347,
-    "ast_hash": "154ee9a52523c100a0549f59d32c0218",
+    "mtime": 1796124394.5188324,
+    "seen": 1796125070.9344583,
+    "ast_hash": "00b92aebe4457c684799da84f4a1b4ef",
     "semantic_hash": ""
   },
   "composables/useAuthorWorks.test.js": {
@@ -7668,15 +7668,15 @@
     "semantic_hash": ""
   },
   "composables/useBookVideos.js": {
-    "mtime": 1796116189.3370996,
-    "seen": 1796116898.365021,
-    "ast_hash": "a8fa7441adfa8ef766f86b3a48e96970",
+    "mtime": 1796122465.8274674,
+    "seen": 1796123926.3460488,
+    "ast_hash": "3b51f0ecf427516e532649067a4c4bd9",
     "semantic_hash": ""
   },
   "composables/useSeriesSuggestions.test.js": {
-    "mtime": 1796114942.528273,
-    "seen": 1796116898.38952,
-    "ast_hash": "5afafcc0ca801c2407047d7b67472191",
+    "mtime": 1796124607.6211429,
+    "seen": 1796125070.9633656,
+    "ast_hash": "aa3018a91da76fbf23bde40c707a1d47",
     "semantic_hash": ""
   },
   "server/api/books/videos.get.ts": {
@@ -7686,15 +7686,33 @@
     "semantic_hash": ""
   },
   "server/utils/youtubeVideos.test.ts": {
-    "mtime": 1796116143.1003435,
-    "seen": 1796116898.4485145,
-    "ast_hash": "338175387ad6ca1ec3e7a6105308499c",
+    "mtime": 1796122386.345513,
+    "seen": 1796123926.5107744,
+    "ast_hash": "abdd2873564f3c175c0b0f96abcd7e21",
     "semantic_hash": ""
   },
   "server/utils/youtubeVideos.ts": {
-    "mtime": 1796116497.4991992,
-    "seen": 1796116898.448519,
-    "ast_hash": "a0b02876728b6658fce5ba16c4dae40a",
+    "mtime": 1796122455.7897162,
+    "seen": 1796123926.5107806,
+    "ast_hash": "2daa3fad610fbb14fd3c1b7c38ca4d45",
+    "semantic_hash": ""
+  },
+  "components/mobile/BooksPagePreferencesMobile.vue": {
+    "mtime": 1796140718.5883706,
+    "seen": 1796141199.844226,
+    "ast_hash": "6ac58ba413085d583802c7fcf8757802",
+    "semantic_hash": ""
+  },
+  "components/shared/LibraryFilterSheet.vue": {
+    "mtime": 1796122555.3700016,
+    "seen": 1796123926.272023,
+    "ast_hash": "2011567bcb4820cb037deef004cda50f",
+    "semantic_hash": ""
+  },
+  "pages/settings/preferences/books-page.vue": {
+    "mtime": 1796122757.6511023,
+    "seen": 1796123926.4435503,
+    "ast_hash": "4e0e29556185c52e29910ce20b3019dc",
     "semantic_hash": ""
   }
 }

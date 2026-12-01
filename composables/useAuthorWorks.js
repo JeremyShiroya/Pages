@@ -96,7 +96,11 @@ export async function fetchAuthorWorks(author, { force = false } = {}) {
       writeFetchedAt(name)
       return true
     })
-    .catch(() => false)
+    .catch((error) => {
+      // Offline or a failed lookup: tried again on the next visit.
+      console.warn('[author works] Lookup failed for', name, error)
+      return false
+    })
     .finally(() => inflight.delete(key))
   inflight.set(key, request)
   return request

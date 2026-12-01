@@ -213,9 +213,15 @@ describe('small fixes', () => {
 
   test('home search updates on every keystroke, not every word', () => {
     const home = read('components/mobile/HomeMobile.vue')
-    // v-model suppresses input events while an IME composes, and Gboard treats
-    // each word as one composition — so results only landed on the space bar.
     expect(home).toContain('@input="homeSearch = $event.target.value"')
     expect(home).not.toMatch(/v-model="homeSearch"/)
+  })
+
+  test('library search updates on every keystroke, not every word', () => {
+    const books = read('components/mobile/BooksMobile.vue')
+    // v-model suppresses input events while an IME composes, and Gboard treats
+    // each word as one composition — so results only landed on the space bar.
+    expect(books).toContain('@input="librarySearch = $event.target.value"')
+    expect(books).not.toMatch(/v-model="librarySearch"/)
   })
 })

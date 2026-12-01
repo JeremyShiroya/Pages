@@ -30,6 +30,21 @@ describe('book videos', () => {
     })])
   })
 
+  it('reads the mobile page a phone is redirected to (escaped string, other shape)', () => {
+    const data = { contents: [{ videoWithContextRenderer: {
+      videoId: 'iDy3emCp2ok',
+      headline: { runs: [{ text: 'A Comprehensive FALLEN Breakdown' }] },
+      shortBylineText: { runs: [{ text: 'FullofLit' }] },
+      lengthText: { runs: [{ text: '52:11' }] },
+      shortViewCountText: { runs: [{ text: '67K views' }] },
+    } }] }
+    const escaped = JSON.stringify(data).replace(/[{}"]/g, (ch) => `\\x${ch.charCodeAt(0).toString(16)}`)
+    const html = `<script>var ytInitialData = '${escaped}';</script>`
+    expect(parseYoutubeSearch(html)).toEqual([expect.objectContaining({
+      id: 'iDy3emCp2ok', title: 'A Comprehensive FALLEN Breakdown', channel: 'FullofLit', durationSeconds: 3131, views: 67000,
+    })])
+  })
+
   it('parses lengths and view counts', () => {
     expect(durationSeconds('1:02:33')).toBe(3753)
     expect(viewCount('1.2M views')).toBe(1200000)
