@@ -45,12 +45,10 @@ const normalize = (value) => String(value ?? '')
   .trim()
 
 export { metadataCandidateMatches as metadataResultMatchesBook } from './metadataPolicy'
-// missing, and pure overhead when they aren't.
-//
-// This is deliberately not "use fewer sources for the same field": every field
-// still being filled is still merged across every source that could supply it,
-// so cross-verification is untouched. It only skips a source that has nothing
-// missing, and pure overhead when they aren't.
+
+// Goodreads is slow (a 25 s search cap plus a scrape per candidate) and is the
+// only source for these fields, so it is consulted only when one of them is
+// missing.
 //
 // This is deliberately not "use fewer sources for the same field": every field
 // still being filled is still merged across every source that could supply it,

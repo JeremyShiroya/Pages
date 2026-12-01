@@ -488,6 +488,26 @@ describe('parseGoodreadsSeriesBooks', () => {
     expect(books[1].installment).toBeNull();
   });
 
+  it('a book in two series takes THIS series\' number, not the other one', () => {
+    const book = (title, n) => component({
+      title: `${title} (Lucas Davenport, #${n})`,
+      bookTitleBare: title,
+      bookUrl: `/book/show/${n}-x`,
+      author: { name: 'John Sandford' },
+    });
+    const html = `${book('Rules of Prey', 1)}${book('Shadow Prey', 2)}${book('Mortal Prey', 13)}
+      ${component({
+        title: 'Ocean Prey (Virgil Flowers, #13; Lucas Davenport, #31)',
+        bookTitleBare: 'Ocean Prey',
+        bookUrl: '/book/show/31-ocean',
+        author: { name: 'John Sandford' },
+      })}`;
+
+    const books = parseGoodreadsSeriesBooks(html);
+    expect(books.find((b) => b.title === 'Ocean Prey')?.installment).toBe('31');
+    expect(books.find((b) => b.title === 'Mortal Prey')?.installment).toBe('13');
+  });
+
   it('falls back to the legacy list markup', () => {
     const html = `
       <div class="listWithDividers__item">

@@ -14,6 +14,7 @@
         <li><i class="ri-smartphone-line" aria-hidden="true"></i><span>Your library stays on your device.</span></li>
         <li><i class="ri-user-line" aria-hidden="true"></i><span>An account is optional, and only for cloud backup.</span></li>
         <li><i class="ri-forbid-line" aria-hidden="true"></i><span>No ads, no trackers, and no selling of your data.</span></li>
+        <li><i class="ri-bar-chart-line" aria-hidden="true"></i><span>One anonymous check-in a day counts active devices. It says nothing about you or your books.</span></li>
         <li><i class="ri-delete-bin-line" aria-hidden="true"></i><span>Export or delete everything at any time.</span></li>
       </ul>
     </section>
@@ -118,7 +119,14 @@
             The hosted web version of Pages may collect anonymous, aggregated page-view analytics
             (via Vercel Web Analytics) to understand overall usage. These analytics do not use cookies,
             do not identify you, and do not include the contents of your library.
-            <strong>The installed mobile app collects no analytics at all.</strong>
+          </p>
+          <p>
+            To know how many devices use Pages, the app (mobile and web) sends one anonymous check-in
+            a day when it is opened: a random ID created on your device the first time Pages runs, the
+            app version, and whether it is the Android app or the website. The date is added when it is
+            received, and if you are signed in, your account ID is included so signed-in users can be
+            counted too. The check-in contains nothing about your library, your reading, or what you
+            search for, and it is only ever used to count active devices and users.
           </p>
       </div>
     </section>
@@ -167,8 +175,8 @@
       <div class="group prose">
         <p>
             Pages does not knowingly collect personal information from anyone, including children.
-            Since no data is transmitted to us, there is nothing for us to collect, retain, or delete
-            on a child's behalf.
+            Apart from the anonymous daily check-in described in section 6, which identifies no one, no
+            data is transmitted to us unless you sign in for cloud backup.
           </p>
       </div>
     </section>
@@ -205,7 +213,7 @@
             <a href="https://github.com/JeremyShiroya/Pages" target="_blank" rel="noopener">github.com/JeremyShiroya/Pages</a>.
           </p>
       </div>
-      <p class="footnote">Effective date: 3 July 2026 · Applies to the Pages web app and the Pages mobile app.</p>
+      <p class="footnote">Effective date: 30 November 2026 · Applies to the Pages web app and the Pages mobile app.</p>
     </section>
   </main>
 </template>

@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "bookish-dev",
+      "name": "pages-dev",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
         "nuxt",
@@ -12,7 +12,7 @@
       "autoPort": true
     },
     {
-      "name": "bookish-static",
+      "name": "pages-static",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
         "nuxt",

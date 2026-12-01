@@ -1,4 +1,4 @@
-import { metadataCandidateMatches } from '../../utils/metadataIdentity'
+import { metadataCandidateMatches } from '~/utils/metadataIdentity'
 export type MetadataSourceName = 'goodreads' | 'googleBooks' | 'openLibrary' | 'internetArchive' | 'kobo' | 'publisher' | 'hardcover' | 'wikidata' | 'openAlex' | 'libraryOfCongress';
 
 export type MetadataSource = {
@@ -179,11 +179,15 @@ function firstValue<T>(...values: Array<T | null | undefined>) {
   return values.find(hasValue) ?? null;
 }
 
-function highestSeriesTotal(...values: Array<string | null | undefined>) {
-  const totals = values
+// The series total from the most trusted source that gives one, in the order
+// passed. Taking the HIGHEST across sources compounded the "N works" overcount
+// (novellas, box sets, announced books), and since a stored total is never
+// lowered, one inflated answer left phantom "Book N" slots forever.
+function preferredSeriesTotal(...values: Array<string | null | undefined>) {
+  const total = values
     .map((value) => Number(value))
-    .filter((value) => Number.isSafeInteger(value) && value > 0);
-  return totals.length ? String(Math.max(...totals)) : null;
+    .find((value) => Number.isSafeInteger(value) && value > 0);
+  return total ? String(total) : null;
 }
 
 function completenessScore(source: MetadataSource) {
@@ -308,7 +312,7 @@ function mergeMetadata(primary: MetadataSource, matches: MetadataSource[], goodr
       ...sources.filter((item) => item.source === 'googleBooks').map((item) => item.seriesInstallment),
       ...sources.filter((item) => item.source === 'internetArchive').map((item) => item.seriesInstallment),
     ),
-    seriesTotal: highestSeriesTotal(
+    seriesTotal: preferredSeriesTotal(
       ...sources.filter((item) => item.source === 'hardcover').map((item) => item.seriesTotal),
       ...sources.filter((item) => item.source === 'goodreads').map((item) => item.seriesTotal),
       ...sources.filter((item) => item.source === 'kobo').map((item) => item.seriesTotal),
@@ -394,7 +398,12 @@ export function buildMetadataResults(
     })
     .map((entry) => entry.source);
 
-  const fallbackPrimaries = primaries.length ? primaries : allSources;
+  // Nothing resembles the title asked for: say so, rather than listing every
+  // unrelated hit as a candidate. An ISBN (or blank) query is the exception —
+  // there the sources ARE the answer and no title can be compared.
+  const identifierQuery = !String(targetTitle || '').trim()
+    || /^(?:97[89])?[\d\s-]{9,}[\dXx]$/.test(String(targetTitle).trim());
+  const fallbackPrimaries = primaries.length ? primaries : (identifierQuery ? allSources : []);
   const targetGoodreads = goodreadsSources
     .map((source) => ({
       source,
@@ -463,11 +472,13 @@ export function sanitizeMetadataResult<T extends { series?: string | null; autho
   if (!series) return item;
 
   const author = (item.author ?? '').toString().trim();
-  const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const norm = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const bogus =
     /^by\b/i.test(series)                          // "By Author Name"
-    || /^(?:list of )?contributors?|authors?|book details|ratings?(?: and | &) reviews?|reviews?|genres?$/i.test(series)
-    || !/[a-z]/i.test(series)                      // digits / punctuation only
+    // Grouped so ^ and $ anchor EVERY option. Ungrouped, "authors?" and
+    // "reviews?" matched anywhere and deleted real series names containing them.
+    || /^(?:(?:list of )?contributors?|authors?|book details|ratings?(?: and | & )reviews?|reviews?|genres?)$/i.test(series)
+    || !/\p{L}/u.test(series)                      // digits / punctuation only (any script counts as letters)
     || (author && norm(series) === norm(author))   // series == author
     || (author && norm(series) === norm(`by${author}`));
 

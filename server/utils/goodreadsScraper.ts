@@ -223,6 +223,9 @@ export function parseGoodreadsSeriesBooks(html: string): GoodreadsSeriesBook[] {
   const books: GoodreadsSeriesBook[] = [];
   const seen = new Set<string>();
 
+  const multiSeries = new Map<number, Array<{ series: string | null; seriesInstallment: string | null }>>();
+  const seriesNameCounts = new Map<string, number>();
+  const seriesKey = (value?: string | null) => compact(value).toLowerCase().replace(/[^a-z0-9]/g, '');
   const push = (entry: GoodreadsSeriesBook) => {
     const key = entry.url || `${entry.title}::${entry.installment}`;
     if (!entry.title || seen.has(key)) return;
@@ -257,18 +260,54 @@ export function parseGoodreadsSeriesBooks(html: string): GoodreadsSeriesBook[] {
       const isRange = /#?\s*[\d.]+\s*-\s*[\d.]+/.test(split.rawSeriesTitle || '');
       const titleInstallment = !isRange && split.seriesInstallment ? split.seriesInstallment : null;
 
+      // The page's own "Book N" heading is this series' numbering. A title's
+      // parenthetical can carry ANOTHER series' number ("Ocean Prey (Virgil
+      // Flowers, #13)") and stole real slots. A heading that is a range or a
+      // part ("Book 3, part 1": split foreign editions) claims no slot at all.
+      const partOrRange = Boolean(headerText) && !headerInstallment;
+      // A book in two series lists both: "(Lucas Davenport, #31; Virgil
+      // Flowers, #13)". Its slot here is the number of THIS page's series,
+      // settled once every book is read (see below).
+      const segments = String(split.rawSeriesTitle || '').includes(';')
+        ? String(split.rawSeriesTitle).split(';').map((part) => parseSeriesFromText(part)).filter((part) => part.series && part.seriesInstallment)
+        : [];
+      const before = books.length;
       push({
-        installment: titleInstallment ?? headerInstallment,
+        installment: partOrRange ? null : (headerInstallment ?? titleInstallment),
         title: compact(book.bookTitleBare) || compact(split.title) || compact(book.title) || null,
         author: compact(book?.author?.name) || null,
         cover: normalizeGoodreadsImage(book.imageUrl) || null,
         year: yearFromPublicationDate(book.publicationDate),
         url: normalizeGoodreadsPageUrl(book.bookUrl),
       });
+      if (books.length > before && segments.length > 1 && !partOrRange && !headerInstallment) multiSeries.set(before, segments);
     }
   });
 
-  if (books.length) return books;
+  if (books.length) {
+    // This page's series is the one most books name.
+    for (const segments of multiSeries.values()) {
+      for (const segment of segments) seriesNameCounts.set(seriesKey(segment.series), 0);
+    }
+    $('[data-react-class="ReactComponents.SeriesList"]').each((_, el) => {
+      try {
+        const props = JSON.parse($(el).attr('data-react-props') || '{}');
+        for (const entry of props?.series || []) {
+          const split = splitGoodreadsTitle(entry?.book?.title);
+          for (const part of String(split.rawSeriesTitle || '').split(';')) {
+            const key = seriesKey(parseSeriesFromText(part).series);
+            if (seriesNameCounts.has(key)) seriesNameCounts.set(key, (seriesNameCounts.get(key) || 0) + 1);
+          }
+        }
+      } catch {}
+    });
+    const pageSeries = [...seriesNameCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    for (const [index, segments] of multiSeries) {
+      const own = segments.find((segment) => seriesKey(segment.series) === pageSeries);
+      if (own && books[index]) books[index].installment = own.seriesInstallment;
+    }
+    return books;
+  }
 
   // Legacy/desktop markup fallback: list items with an h3 "Book N" header, a
   // titled link, and a cover img.

@@ -1,6 +1,12 @@
 import { CapacitorHttp } from '@capacitor/core'
 import { useApiEndpoint } from '~/composables/useApiEndpoint'
-import { assetsAvailable, useDeviceAssets } from '~/composables/useDeviceAssets'
+import { assetWebSrc, assetsAvailable, useDeviceAssets } from '~/composables/useDeviceAssets'
+
+// A real image carried inline as a data: URL (generated SVG placeholders are
+// tiny and stay inline).
+export function isEmbeddedRasterCover(value) {
+  return typeof value === 'string' && value.startsWith('data:image/') && !value.startsWith('data:image/svg')
+}
 
 export function isRemoteCoverUrl(value) {
   return typeof value === 'string'
@@ -92,5 +98,28 @@ export const useCoverImageCache = () => {
     }
   }
 
-  return { cacheCoverImage }
+  // Native: an embedded cover (a data: URL from a book file, a pick from the
+  // gallery, or a cloud restore) moves into a file. Kept inline it sat in the
+  // library list, in every <img> and in every card background — 53 covers came
+  // to ~30 MB of text copied into the page several times over, enough to push
+  // the WebView out of memory. Returns the file URL, or the input unchanged on
+  // the web or when the write fails.
+  const storeEmbeddedCover = async (dataUrl) => {
+    if (!isEmbeddedRasterCover(dataUrl) || !assetsAvailable()) return dataUrl
+    const ext = /^data:image\/(png|webp|gif)/i.exec(dataUrl)?.[1]?.toLowerCase() || 'jpg'
+    const name = `embedded-${coverFileName(dataUrl).replace(/\.[a-z]+$/, '')}.${ext}`
+    try {
+      if (await exists('covers', name)) {
+        const uri = await getUri('covers', name)
+        return assetWebSrc(uri) || dataUrl
+      }
+      const saved = await saveBase64('covers', name, dataUrl)
+      return saved?.webSrc || dataUrl
+    } catch (error) {
+      console.warn('[Pages] Could not store an embedded cover on the device:', error)
+      return dataUrl
+    }
+  }
+
+  return { cacheCoverImage, storeEmbeddedCover }
 }

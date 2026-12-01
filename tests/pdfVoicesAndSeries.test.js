@@ -267,7 +267,8 @@ describe('series suggestions complete themselves over time', () => {
 
   test('the fetch accumulates across seeds instead of stopping at the first', () => {
     const suggestions = read('composables/useSeriesSuggestions.js')
-    expect(suggestions).toContain('mergeInstallments(installments, indexRoster(roster, seriesName))')
+    expect(suggestions).toContain('const indexed = indexRoster(roster, seriesName)')
+    expect(suggestions).toContain('mergeInstallments(installments, indexed)')
     // It starts from whatever is already on disk.
     expect(suggestions).toContain('readCacheRaw(seriesName) || {}')
   })

@@ -33,6 +33,7 @@
           @action="runDetailAction"
           @cover-error="handleCoverError"
         />
+        <VideoActionSheet :video="videoSheet" @close="videoSheet = null" @share="shareVideo" />
       </template>
     </MobileSettingsNav>
 
@@ -176,7 +177,7 @@
             type="button"
             class="chapter-card"
             :class="{ current: chapter.current, read: chapter.read }"
-            :data-current="chapter.current ? 'true' : undefined"
+            :data-here="chapter.here ? 'true' : undefined"
             :aria-label="chapter.ariaLabel"
             @click="openChapter(chapter)"
           >
@@ -230,6 +231,33 @@
             <span class="related-title">{{ item.title }}</span>
             <span class="related-caption">{{ item.owned ? item.caption : 'Not in your library' }}</span>
           </component>
+        </div>
+      </section>
+
+      <!-- Videos about this book on YouTube: essays, breakdowns, reviews,
+           recaps (composables/useBookVideos). Tapping one opens YouTube; the
+           more button offers Share. Hidden when nothing relevant is found. -->
+      <section v-if="bookVideos.length" class="detail-section" aria-labelledby="videos-title">
+        <header class="section-head">
+          <h2 id="videos-title">Videos</h2>
+        </header>
+        <div class="rail video-rail">
+          <article v-for="video in bookVideos" :key="video.id" class="video-card">
+            <button type="button" class="video-open" :aria-label="`Watch ${video.title} on YouTube`" @click="openVideo(video)">
+              <img class="video-thumb" :src="video.thumbnail" alt="" loading="lazy" referrerpolicy="no-referrer" @error="videoThumbError($event, video)" />
+              <span class="video-shade" aria-hidden="true"></span>
+              <span class="video-copy">
+                <span class="video-title">{{ video.title }}</span>
+                <span class="video-meta">
+                  <i class="ri-play-fill" aria-hidden="true"></i>
+                  <span>{{ video.durationText }}</span>
+                </span>
+              </span>
+            </button>
+            <button type="button" class="video-more" :aria-label="`More options for ${video.title}`" @click="videoSheet = video">
+              <i class="ri-more-2-fill" aria-hidden="true"></i>
+            </button>
+          </article>
         </div>
       </section>
 
@@ -306,10 +334,14 @@ import SynopsisModal from "~/components/shared/SynopsisModal.vue";
 import BookAccentSheet from "~/components/shared/BookAccentSheet.vue";
 import MobileSettingsNav from "./MobileSettingsNav.vue";
 import BookActionSheet from "~/components/shared/BookActionSheet.vue";
+import VideoActionSheet from "~/components/shared/VideoActionSheet.vue";
+import { useBookVideos } from "~/composables/useBookVideos";
+import { isNativeCapacitorPlatform } from "~/composables/useNativePlatform";
 import {
   fetchSeriesInstallments,
   fetchSuggestionDetails,
   isAuthorGroup,
+  missingSeriesInstallments,
   normalizeSeriesKey,
   suggestionCover,
   suggestionNeedsFullDetails,
@@ -328,9 +360,10 @@ const props = defineProps({
 
 const route = useRoute();
 const router = useRouter();
-const { books, collections, loading, toggleFavourite, hideBook, deleteBook } = useBooks();
+const { books, seriesList, collections, loading, toggleFavourite, hideBook, deleteBook } = useBooks();
 const { play: playTTS, ttsBook, ttsStatus } = useTTS();
 const { addToast } = useToast();
+
 const { shareBook } = useShareBook();
 const { settings, updateSettings } = usePagesSettings();
 
@@ -397,6 +430,52 @@ const book = computed(() => (
     : books.value.find((b) => String(b.id) === String(route.params.id))
 ));
 
+// ── Videos ───────────────────────────────────────────────────────────────
+// YouTube essays, breakdowns and reviews of this book (missing books too).
+const { videos: bookVideos } = useBookVideos(computed(() => (
+  book.value?.title ? { title: book.value.title, author: book.value.author || "" } : null
+)));
+const videoSheet = ref(null);
+
+// Older or low-resolution videos have no HD frame: fall back to the 16:9 one
+// every video has (never hqdefault, which is letterboxed).
+const videoThumbError = (event, video) => {
+  const fallback = `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`;
+  if (event.target.src !== fallback) event.target.src = fallback;
+};
+
+// In the app, leaving for youtube.com is handed to Android, which opens the
+// YouTube app (or the browser); on the web it opens a new tab.
+const openVideo = (video) => {
+  if (!video?.url) return;
+  if (isNativeCapacitorPlatform()) window.location.href = video.url;
+  else window.open(video.url, "_blank", "noopener");
+};
+
+const shareVideo = async (video) => {
+  videoSheet.value = null;
+  if (!video?.url) return;
+  const text = [video.title, video.url].join("\n");
+  try {
+    if (isNativeCapacitorPlatform()) {
+      const { Capacitor } = await import("@capacitor/core");
+      const plugin = Capacitor.Plugins?.ApkInstaller;
+      if (plugin?.shareText) {
+        await plugin.shareText({ text, subject: video.title, title: "Share video" });
+        return;
+      }
+    }
+    if (navigator.share) {
+      await navigator.share({ title: video.title, url: video.url });
+      return;
+    }
+    await navigator.clipboard?.writeText(video.url);
+    addToast("Video link copied.", "success");
+  } catch (error) {
+    if (error?.name !== "AbortError") addToast("The video could not be shared.", "error");
+  }
+};
+
 // ── The book pages' accent ───────────────────────────────────────────────
 // "Change Accent Colour" in the More sheet sets one accent for EVERY book
 // detail page (Settings `bookDetailAccent`); 'accent' follows the app's.
@@ -430,9 +509,22 @@ const playlistCount = computed(() => {
 const progress = computed(() => Math.max(0, Math.min(100, Math.round(Number(book.value?.progress) || 0))));
 const isListening = computed(() => ttsBook.value?.id === book.value?.id && ttsStatus.value === "playing");
 const listenLabel = computed(() => (isListening.value ? "Pause" : "Listen"));
+// Finished: marked Read (the reader sets that past 95%) or at 100%.
+const isFinished = computed(() => book.value?.status === 'Read' || progress.value >= 100);
+// Started: any saved place past the very beginning. The rounded percentage
+// alone said "Start Reading" for the whole first 1% of a long book.
+const hasStarted = computed(() => {
+  const item = book.value;
+  if (!item) return false;
+  return Number(item.progress) > 0
+    || Number(item.readingChunk) > 0
+    || Number(item.readingPdfPage) > 1
+    || item.status === 'Reading';
+});
 const readLabel = computed(() => {
-  if (book.value?.status === 'Read' || progress.value >= 100) return 'Read Again';
-  return progress.value > 0 ? `Continue Reading · ${progress.value}%` : 'Start Reading';
+  if (isFinished.value) return 'Read Again';
+  if (!hasStarted.value) return 'Start Reading';
+  return progress.value >= 1 ? `Continue Reading · ${progress.value}%` : 'Continue Reading';
 });
 const compactListen = computed(() => readLabel.value.startsWith('Continue'));
 
@@ -520,8 +612,14 @@ const position = computed(() => chapterPosition(chapters.value, book.value));
 
 // Chapters before the current one are read: filled all the way.
 const chapterCards = computed(() => chapters.value.map((chapter, index) => {
-  const current = position.value?.index === index;
-  const read = Boolean(position.value) && index < position.value.index;
+  // Read: every chapter of a finished book, chapters before the current one,
+  // and the current one once its last sentence is reached (a finished book
+  // sits on its final chapter with the ring full — that is a check).
+  const atIndex = position.value?.index === index;
+  const read = isFinished.value
+    || (Boolean(position.value) && index < position.value.index)
+    || (atIndex && position.value.fraction >= 0.999);
+  const current = atIndex && !read;
   const fill = read ? 100 : current ? Math.max(0, Math.min(100, Math.round(position.value.fraction * 100))) : 0;
   const pages = `${chapter.pages} page${chapter.pages === 1 ? '' : 's'}`;
   const meta = read ? `${pages} · Read` : current && fill > 0 ? `${pages} · ${fill}%` : pages;
@@ -532,6 +630,8 @@ const chapterCards = computed(() => chapters.value.map((chapter, index) => {
     meta,
     current,
     read,
+    // Where the saved place is, read or not: the row opens here.
+    here: atIndex,
     fill,
     startChunk: chapter.startChunk,
     ariaLabel: `${chapter.title}, ${meta}${current ? ', current chapter' : ''}`,
@@ -545,7 +645,7 @@ watch(chapterCards, async (cards) => {
   railPlacedFor = chaptersFor;
   await nextTick();
   const rail = chapterRailRef.value;
-  const current = rail?.querySelector('[data-current="true"]');
+  const current = rail?.querySelector('[data-here="true"]');
   if (rail && current) {
     const inset = parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0;
     rail.scrollLeft = Math.max(0, current.offsetLeft - inset);
@@ -556,13 +656,15 @@ const openChapter = (chapter) => {
   if (!book.value) return;
   // The current chapter continues where the reader left off; any other chapter
   // opens at its first sentence.
-  if (chapter.current || !Number.isFinite(chapter.startChunk)) return openReader();
+  if (chapter.here || !Number.isFinite(chapter.startChunk)) return openReader();
   prewarmReaderContent(book.value.id);
   router.push(`/reader/${book.value.id}?mode=read&chunk=${chapter.startChunk}`);
 };
 
 // ── Related: the series, or the author's other books ─────────────────────
-const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Any script: a Latin-only pattern reduced non-Latin author names to "" and
+// hid their "More by" row.
+const normalize = (value) => String(value || '').toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
 // A suggestion from an author's row (group "author:<name>") is a standalone
 // book: it has no series of its own.
 const seriesName = computed(() => (
@@ -571,8 +673,19 @@ const seriesName = computed(() => (
 const { installments: installmentMeta } = useSeriesSuggestions(seriesName);
 
 const libraryBooks = computed(() => books.value.filter((item) => !item.isHidden));
+// The library's series group this book belongs to. Another author's series
+// with the same name is a different group, so its books are not listed here.
+const ownSeriesGroup = computed(() => (
+  isSuggestion.value || !book.value?.id
+    ? null
+    : (seriesList.value || []).find((group) => group.books.some((item) => String(item.id) === String(book.value.id))) || null
+));
 const seriesBooks = computed(() => {
   if (!seriesName.value) return [];
+  if (ownSeriesGroup.value) {
+    const ids = new Set(ownSeriesGroup.value.books.map((item) => String(item.id)));
+    return libraryBooks.value.filter((item) => ids.has(String(item.id)));
+  }
   const key = normalizeSeriesKey(seriesName.value);
   return libraryBooks.value.filter((item) => normalizeSeriesKey(item.series) === key);
 });
@@ -586,17 +699,23 @@ const seriesTotal = computed(() => {
 
 const missingInstallments = computed(() => {
   if (settings.value.seriesSuggestions !== true || !seriesTotal.value) return [];
-  const owned = new Set(seriesBooks.value.map((item) => Number(item.seriesInstallment)));
-  const missing = [];
-  for (let installment = 1; installment <= seriesTotal.value; installment += 1) {
-    if (!owned.has(installment)) missing.push(installment);
-  }
-  return missing;
+  // Suggestions are stored per series name, which two authors share here.
+  if (ownSeriesGroup.value?.sharedName) return [];
+  return missingSeriesInstallments({
+    books: seriesBooks.value,
+    total: seriesTotal.value,
+    installments: installmentMeta.value || {},
+  });
 });
 
 // Same lookup as the series page: details already on the device are used as
 // they are; only installments with nothing stored are looked up.
-watch(missingInstallments, async (missing) => {
+// Keyed on the numbers themselves: the computed hands back a new array every
+// time the stored details change, and reacting to that identity re-ran this
+// lookup forever (the lookup itself refreshes those details).
+const missingInstallmentsKey = computed(() => `${seriesName.value}|${missingInstallments.value.join(',')}`);
+watch(missingInstallmentsKey, async () => {
+  const missing = missingInstallments.value;
   if (!import.meta.client || !missing.length || !seriesName.value) return;
   try {
     await fetchSeriesInstallments(seriesName.value, seriesBooks.value, missing, { preferStored: true });
@@ -700,7 +819,8 @@ const relatedItems = computed(() => (seriesName.value ? seriesItems.value : auth
 const relatedTitle = computed(() => (seriesName.value ? seriesName.value : `More by ${book.value?.author || 'this author'}`));
 const relatedLink = computed(() => {
   // The series links to its page; the author's books are only a title.
-  return seriesName.value ? `/serie/${encodeURIComponent(seriesName.value)}` : '';
+  if (!seriesName.value) return '';
+  return `/serie/${ownSeriesGroup.value?.id || encodeURIComponent(seriesName.value)}`;
 });
 
 const openRelated = (item) => {
@@ -1323,6 +1443,94 @@ watch(
 
 .rail::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Videos ───────────────────────────────────────────────────────────── */
+/* Image cards: the frame fills the card, a soft shade at the foot carries the
+   title and the length, and the more button sits at the bottom right. */
+.video-card {
+  position: relative;
+  flex: 0 0 min(80vw, 330px);
+  aspect-ratio: 7 / 5;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1c1c1e;
+  scroll-snap-align: start;
+}
+
+.video-open {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-shade {
+  position: absolute;
+  inset: 30% 0 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.85));
+}
+
+.video-copy {
+  position: absolute;
+  right: 52px;
+  bottom: 14px;
+  left: 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.video-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1.12rem;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.video-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.95rem;
+}
+
+.video-meta i {
+  font-size: 1.05rem;
+}
+
+.video-more {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-size: 1.35rem;
+}
+
+.video-more:active {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* ── Chapter cards ────────────────────────────────────────────────────── */

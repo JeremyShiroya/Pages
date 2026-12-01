@@ -100,7 +100,7 @@ describe('books metadata enrichment', () => {
     });
   });
 
-  it('uses the highest valid series total from matching metadata sources', () => {
+  it('takes the series total from the most trusted source, not the highest (overcounts stick)', () => {
     const results = buildMetadataResults('Blindsighted', 'Karin Slaughter', {
       goodreadsSources: [{
         id: 'gr:blindsighted',
@@ -135,7 +135,8 @@ describe('books metadata enrichment', () => {
       koboSources: [],
     });
 
-    expect(results[0]?.seriesTotal).toBe('6');
+    // Goodreads outranks Google Books; the larger number is not preferred.
+    expect(results[0]?.seriesTotal).toBe('5');
   });
 
   it('returns non-Goodreads matches when Goodreads fails without inventing a web review', () => {

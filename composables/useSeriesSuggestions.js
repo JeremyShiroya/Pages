@@ -78,7 +78,17 @@ export const SERIES_SWEEP_INTERVAL_MS = 1000 * 60 * 4
 // page the fetch missed, so the claimed total is kept and no real book hides.
 export const TRAILING_PHANTOM_MARGIN = 2
 
+// Letters and digits in ANY script: a Latin-only key turned every Cyrillic,
+// Greek or CJK series name into "", so they all shared one cache entry.
 export const normalizeSeriesKey = (value) => String(value || '')
+  .normalize('NFKD')
+  .replace(/\p{Mark}/gu, '')
+  .toLowerCase()
+  .replace(/[^\p{Letter}\p{Number}]/gu, '')
+
+// The key rosters were saved under before normalizeSeriesKey learned other
+// scripts. Read as a fallback so nothing already stored is lost.
+const legacySeriesKey = (value) => String(value || '')
   .normalize('NFKD')
   .replace(/[̀-ͯ]/g, '')
   .toLowerCase()
@@ -86,12 +96,65 @@ export const normalizeSeriesKey = (value) => String(value || '')
 
 const cacheKey = (seriesName) => `${CACHE_PREFIX}${normalizeSeriesKey(seriesName)}`
 
-const seriesMatches = (a, b) => {
-  const keyA = normalizeSeriesKey(a)
-  const keyB = normalizeSeriesKey(b)
-  if (!keyA || !keyB) return false
-  return keyA === keyB || keyA.includes(keyB) || keyB.includes(keyA)
+// Words that decorate a series name without identifying it: "The Red Rising
+// Saga" and "Red Rising" are one series, as are Goodreads' "(Publication Order)"
+// variants.
+const GENERIC_SERIES_WORDS = new Set([
+  'the', 'a', 'an', 'series', 'saga', 'trilogy', 'duology', 'quartet', 'cycle',
+  'sequence', 'books', 'book', 'novels', 'novel', 'universe', 'collection',
+])
+
+const seriesTokens = (value) => String(value || '')
+  .replace(/\([^)]*\)/g, ' ')
+  .normalize('NFKD')
+  .replace(/\p{Mark}/gu, '')
+  .toLowerCase()
+  .split(/[^\p{Letter}\p{Number}]+/u)
+  .filter((token) => token && !GENERIC_SERIES_WORDS.has(token))
+
+// Same series? Compared on identifying words, not raw substrings: substring
+// matching made "Dune" equal "Prelude to Dune" and let a short name like "Saga"
+// match half the catalog. A shorter name may sit inside a longer one only as
+// whole words, and only when it is at least two words long.
+export const seriesMatches = (a, b) => {
+  const tokensA = seriesTokens(a)
+  const tokensB = seriesTokens(b)
+  if (!tokensA.length || !tokensB.length) {
+    const keyA = normalizeSeriesKey(a)
+    return !!keyA && keyA === normalizeSeriesKey(b)
+  }
+  const joinedA = tokensA.join(' ')
+  const joinedB = tokensB.join(' ')
+  if (joinedA === joinedB) return true
+  const [shorter, longer] = tokensA.length <= tokensB.length ? [tokensA, joinedB] : [tokensB, joinedA]
+  return shorter.length >= 2 && ` ${longer} `.includes(` ${shorter.join(' ')} `)
 }
+
+const readStoredEntry = (seriesName) => {
+  if (typeof localStorage === 'undefined') return null
+  const keys = [cacheKey(seriesName)]
+  const legacy = legacySeriesKey(seriesName)
+  if (legacy && `${CACHE_PREFIX}${legacy}` !== keys[0]) keys.push(`${CACHE_PREFIX}${legacy}`)
+  for (const key of keys) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || 'null')
+      if (parsed && typeof parsed === 'object') return parsed
+    } catch {
+      // Corrupt entry: try the next key.
+    }
+  }
+  return null
+}
+
+// An incomplete roster is retried on a growing interval: 15 min, 30, 60 … up to
+// a day. A flat 15 minutes re-read up to 12 Goodreads pages per owned book, for
+// every series with an unfillable gap, forever — enough to get the device
+// rate-limited, which is what kept the gaps open in the first place.
+const MAX_EMPTY_CACHE_TTL_MS = 1000 * 60 * 60 * 24
+const incompleteTtl = (misses = 1) => Math.min(
+  MAX_EMPTY_CACHE_TTL_MS,
+  EMPTY_CACHE_TTL_MS * 2 ** Math.max(0, (Number(misses) || 1) - 1),
+)
 
 // Shared reactive store: { [seriesKey]: { [installment]: { title, author, cover, year } } }.
 // The detail page renders from this, so background resolutions appear live.
@@ -100,11 +163,11 @@ const useSuggestionsStore = () => useState('series-suggestions-store', () => ({}
 const readCache = (seriesName, neededInstallments = []) => {
   if (typeof localStorage === 'undefined') return null
   try {
-    const raw = localStorage.getItem(cacheKey(seriesName))
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return null
-    const installments = parsed.installments || null
+    const parsed = readStoredEntry(seriesName)
+    if (!parsed) return null
+    // Saved under the old roster rules: due for a fresh fetch.
+    if (!(Number(parsed.v) >= ROSTER_VERSION)) return null
+    const installments = parsed.installments ? sanitizeStoredInstallments(parsed.installments) : null
 
     // A cached result only earns the long TTL if it actually answers the
     // question being asked — it must resolve at least one of the installments
@@ -119,7 +182,7 @@ const readCache = (seriesName, neededInstallments = []) => {
       && Object.keys(installments).length
       && (!needed.length || needed.every((installment) => installments[installment]))
 
-    const ttl = complete ? CACHE_TTL_MS : EMPTY_CACHE_TTL_MS
+    const ttl = complete ? CACHE_TTL_MS : incompleteTtl(parsed.misses)
     if (Date.now() - (parsed.savedAt || 0) > ttl) return null
     return installments
   } catch {
@@ -134,20 +197,49 @@ const readCache = (seriesName, neededInstallments = []) => {
 // change, so a month-old answer is still the right thing to paint. The TTLs only
 // decide when the background sweep may ask the network again (readCache).
 const readCacheRaw = (seriesName) => {
-  if (typeof localStorage === 'undefined') return null
-  try {
-    const parsed = JSON.parse(localStorage.getItem(cacheKey(seriesName)) || 'null')
-    if (!parsed?.installments) return null
-    return parsed.installments
-  } catch {
-    return null
-  }
+  const installments = readStoredEntry(seriesName)?.installments
+  return installments ? sanitizeStoredInstallments(installments) : null
 }
 
-const writeCache = (seriesName, installments) => {
+// Rosters saved before ROSTER_VERSION could hold another series' books in a
+// slot (crossover numbering), foreign split editions, or a "universe" listing's
+// mixed numbering. They are re-fetched from scratch (see fetchSeriesInstallments)
+// and, until then, cleaned on read.
+const ROSTER_VERSION = 2
+const storedRosterIsCurrent = (seriesName) => Number(readStoredEntry(seriesName)?.v) >= ROSTER_VERSION
+
+// Numbered slots only (author groups are keyed by slug and left alone): titles
+// lose a leftover "(Series, #n)", and a non-Latin title in a Latin-script
+// roster is dropped. Entries the reader edited are never touched.
+function sanitizeStoredInstallments(installments) {
+  if (!installments || typeof installments !== 'object') return installments
+  const numbered = Object.keys(installments).filter((key) => /^\d+(?:\.\d+)?$/.test(key))
+  if (!numbered.length) return installments
+  const latin = numbered.some((key) => hasLatinLetters(installments[key]?.title))
+  let changed = false
+  const next = { ...installments }
+  for (const key of numbered) {
+    const entry = next[key]
+    if (!entry || entry.userEdited || !entry.title) continue
+    if (latin && !hasLatinLetters(entry.title)) { delete next[key]; changed = true; continue }
+    const title = cleanRosterTitle(entry.title)
+    if (title && title !== entry.title) { next[key] = { ...entry, title }; changed = true }
+  }
+  return changed ? next : installments
+}
+
+// `misses` counts consecutive fetches that left a needed installment unnamed;
+// it sets the retry interval (incompleteTtl).
+const writeCache = (seriesName, installments, { misses } = {}) => {
   if (typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(cacheKey(seriesName), JSON.stringify({ savedAt: Date.now(), installments }))
+    const previous = readStoredEntry(seriesName) || {}
+    localStorage.setItem(cacheKey(seriesName), JSON.stringify({
+      savedAt: Date.now(),
+      misses: misses ?? previous.misses ?? 0,
+      v: ROSTER_VERSION,
+      installments,
+    }))
   } catch {
     // Quota/private-mode — the suggestions just re-fetch next time.
   }
@@ -161,9 +253,11 @@ const writeCache = (seriesName, installments) => {
 const patchCache = (seriesName, installments) => {
   if (typeof localStorage === 'undefined') return
   try {
-    const parsed = JSON.parse(localStorage.getItem(cacheKey(seriesName)) || 'null') || {}
+    const parsed = readStoredEntry(seriesName) || {}
     localStorage.setItem(cacheKey(seriesName), JSON.stringify({
       savedAt: parsed.savedAt || Date.now(),
+      misses: parsed.misses || 0,
+      ...(parsed.v ? { v: parsed.v } : {}),
       installments,
     }))
   } catch {
@@ -208,8 +302,7 @@ export const localizeSuggestionCovers = async (seriesName) => {
       saved += 1
     }
     if (saved) {
-      const store = useSuggestionsStore()
-      store.value = { ...store.value, [key]: readCacheRaw(seriesName) || {} }
+      setStoreEntry(key, readCacheRaw(seriesName) || {})
     }
     return saved
   } finally {
@@ -435,6 +528,18 @@ export const yearFitsBetweenAnchors = ({ installment, year, anchors = {} } = {})
 // single book and Goodreads was unreachable — which is most of them.
 const MIN_AI_ANCHORS = 1
 
+// The year test only proves something when the slot is BRACKETED by dated
+// books. With dates on one side only ("owns #16 from 2007"), any later book by
+// the same author fits every later slot — including books from the author's
+// other series. Unbracketed slots are left to the stated-placement route.
+export const hasAnchorsOnBothSides = (installment, anchors = {}) => {
+  const slot = Number(installment)
+  const dated = Object.entries(anchors || {})
+    .filter(([, entry]) => Number(entry?.year) > 1400)
+    .map(([number]) => Number(number))
+  return dated.some((number) => number < slot) && dated.some((number) => number > slot)
+}
+
 // A 40-book roster would make an unwieldy URL and a needlessly expensive prompt,
 // so the model gets an evenly-spread SAMPLE of the confirmed books. Spread
 // rather than the first N, because early books alone would not catch a model
@@ -512,9 +617,12 @@ export const resolveGapsWithAi = async ({
 
   // Titles already placed somewhere in the series — a proposal that repeats one
   // is the model shuffling a book it knows into a slot it does not.
-  const placed = new Set(
-    Object.values(cached).map((entry) => normalizeSeriesKey(entry?.title)).filter(Boolean),
-  )
+  // The reader's own books count too: a model re-offering a book they already
+  // own must not land it in a second slot.
+  const placed = new Set([
+    ...Object.values(cached).map((entry) => normalizeSeriesKey(entry?.title)),
+    ...(seedBooks || []).map((book) => normalizeSeriesKey(book?.title)),
+  ].filter(Boolean))
 
   const wanted = new Set(gaps.map(Number))
   const resolved = {}
@@ -548,10 +656,20 @@ export const resolveGapsWithAi = async ({
         const found = bestResultForInstallment({ title: proposal.title, author }, results)
         const providerYear = Number(found?.publishYear)
         const candidate = Number(proposal.installment)
+        // A provider that files this title under ANOTHER series has answered
+        // the question: it is not ours. (An author's other series is exactly
+        // what the same-author check cannot tell apart.)
+        const filedElsewhere = (results || []).some((result) => (
+          result?.series
+          && installmentMatchesBook({ title: proposal.title, author }, result)
+          && !seriesMatches(result.series, seriesName)
+        ))
         if (
           found
+          && !filedElsewhere
           && Number.isFinite(providerYear)
           && wanted.has(candidate)
+          && hasAnchorsOnBothSides(candidate, dateAnchors)
           && yearFitsBetweenAnchors({ installment: candidate, year: providerYear, anchors: dateAnchors })
         ) {
           match = found
@@ -591,27 +709,67 @@ export const resolveGapsWithAi = async ({
 // Roster payload → the { [installment]: { title, author, cover, year } } map
 // the detail page indexes into. Rejects a roster whose series name is clearly a
 // different series (a seed like "The Girl…" matches many unrelated books).
-const indexRoster = (payload, seriesName) => {
+export const indexRoster = (payload, seriesName) => {
   const installments = {}
   const books = Array.isArray(payload?.books) ? payload.books : []
 
   const rosterSeries = normalizeSeriesKey(payload?.series)
   const target = normalizeSeriesKey(seriesName)
-  if (rosterSeries && target && !seriesMatches(rosterSeries, target)) return installments
+  if (rosterSeries && target && !seriesMatches(payload.series, seriesName)) return installments
 
+  // Every candidate per number, then one choice each.
+  const latinSeries = hasLatinLetters(seriesName || payload?.series)
+  const byNumber = new Map()
   for (const book of books) {
     const installment = Number(book?.installment)
     if (!Number.isSafeInteger(installment) || installment < 1) continue
-    if (installments[installment] || !book?.title) continue
+    const title = cleanRosterTitle(book?.title)
+    if (!title) continue
+    // A Japanese split edition of an English series is not an installment.
+    if (latinSeries && !hasLatinLetters(title)) continue
+    if (!byNumber.has(installment)) byNumber.set(installment, [])
+    byNumber.get(installment).push({ ...book, title })
+  }
+
+  // A "universe" listing (Revelation Space) numbers several sub-series 1, 2, 3
+  // at once: most of its numbers are claimed by different books, so none of
+  // them means anything. One stray duplicate (a translation) is tolerated.
+  const conflicted = [...byNumber.values()].filter((candidates) => (
+    new Set(candidates.map((candidate) => normalizeTitleKey(candidate.title))).size > 1
+  )).length
+  if (conflicted >= 3 && conflicted / Math.max(1, byNumber.size) >= 0.3) return installments
+
+  for (const [installment, candidates] of byNumber) {
+    // Listed first is Goodreads' primary edition; among duplicates, prefer the
+    // title written most like the series name (plain Latin over accented).
+    const pick = [...candidates].sort((a, b) => foreignScore(a.title) - foreignScore(b.title))[0]
     installments[installment] = {
-      title: book.title || null,
-      author: book.author || null,
-      cover: book.cover || null,
-      year: Number(book.year) || null,
+      title: pick.title || null,
+      author: pick.author || null,
+      cover: pick.cover || null,
+      year: Number(pick.year) || null,
     }
   }
   return installments
 }
+
+const hasLatinLetters = (value) => /[A-Za-z]/.test(String(value || ''))
+const normalizeTitleKey = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '')
+// Accented or non-Latin letters: higher means less like an English title.
+const foreignScore = (title) => {
+  const text = String(title || '')
+  const letters = text.replace(/[^\p{L}]/gu, '')
+  if (!letters) return 1
+  const plain = letters.replace(/[^A-Za-z]/g, '').length
+  return 1 - plain / letters.length
+}
+// Goodreads titles can still carry their series parenthetical, sometimes cut
+// short: "Hidden Prey (Lucas Davenport, #15)", "Hidden Prey (Lucas Davenport".
+export const cleanRosterTitle = (value) => String(value || '')
+  .replace(/\s*\([^()]*#\s*[\d.]+[^()]*\)\s*$/, '')
+  .replace(/\s*\([^()]*$/, '')
+  .replace(/\s+/g, ' ')
+  .trim()
 
 // Union of two installment maps: existing entries win on a field-by-field
 // basis, so a later thinner roster tops up gaps without ever removing detail.
@@ -679,7 +837,7 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   if (preferStored && !forceRefresh) {
     const stored = readCacheRaw(seriesName)
     if (stored && Object.keys(stored).length) {
-      store.value = { ...store.value, [key]: stored }
+      setStoreEntry(key, stored)
       // Rosters saved before covers were kept on the device get their copies
       // now, in the background — the cards already show the remote images.
       localizeSuggestionCovers(seriesName).catch(() => {})
@@ -692,13 +850,22 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   // and fetch the rest.
   const cached = forceRefresh ? null : readCache(seriesName, neededInstallments)
   if (cached) {
-    store.value = { ...store.value, [key]: cached }
+    setStoreEntry(key, cached)
     return cached
   }
 
   // Start from whatever is already on disk: a fetch that comes back thinner
   // than last time must never erase installments already resolved.
+  // A roster saved under the old rules starts over (keeping only what the
+  // reader edited), because merging keeps existing entries and would preserve
+  // its wrong slots forever.
   let installments = { ...(readCacheRaw(seriesName) || {}) }
+  const previousRoster = installments
+  const rebuilding = !storedRosterIsCurrent(seriesName)
+  let fetchedAny = false
+  if (rebuilding) {
+    installments = Object.fromEntries(Object.entries(installments).filter(([, entry]) => entry?.userEdited))
+  }
 
   // Every seed gets a turn, and the results are merged. Stopping at the first
   // seed that returned anything meant a thin roster won over a fuller one that
@@ -710,7 +877,9 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   for (const seed of seeds) {
     try {
       const roster = await fetchRoster(seed.title, seed.author || undefined, seriesName)
-      installments = mergeInstallments(installments, indexRoster(roster, seriesName))
+      const indexed = indexRoster(roster, seriesName)
+      if (Object.keys(indexed).length) fetchedAny = true
+      installments = mergeInstallments(installments, indexed)
     } catch {
       // Try the next owned book before giving up.
     }
@@ -721,7 +890,11 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   // If gaps remain unfilled after standard roster lookups, automatically
   // run AI gap resolution so missing books populate without manual clicks.
   const remainingGaps = needed.filter((n) => !installments[n])
-  if (remainingGaps.length > 0) {
+  // The AI ordering is a paid call, so this path asks at most once a day per
+  // series — the same limit the rest of the sweep keeps. Only an explicit
+  // refresh may ask again sooner.
+  if (remainingGaps.length > 0 && (forceRefresh || !aiAttemptedRecently(seriesName))) {
+    markAiAttempt(seriesName)
     try {
       const aiResolved = await resolveGapsWithAi({
         seriesName,
@@ -738,8 +911,17 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   }
 
   bumpAttemptCount(seriesName)
-  writeCache(seriesName, installments)
-  store.value = { ...store.value, [key]: installments }
+  const previousMisses = Number(readStoredEntry(seriesName)?.misses) || 0
+  // Rebuilding an old roster and no source answered (offline, throttled): keep
+  // what was there — a failed fetch must never wipe a series' suggestions. It
+  // stays on the old version, so the next sweep tries again.
+  if (rebuilding && !fetchedAny) {
+    setStoreEntry(key, previousRoster)
+    return previousRoster
+  }
+  const answered = !needed.length || needed.every((n) => installments[n])
+  writeCache(seriesName, installments, { misses: answered ? 0 : previousMisses + 1 })
+  setStoreEntry(key, installments)
   return installments
 }
 
@@ -762,7 +944,7 @@ export const hydrateSeriesSuggestions = () => {
       const parsed = JSON.parse(localStorage.getItem(key) || 'null')
       if (!parsed?.installments) continue
       // No age check: stored details are always worth painting immediately.
-      next[key.slice(CACHE_PREFIX.length)] = parsed.installments
+      next[key.slice(CACHE_PREFIX.length)] = sanitizeStoredInstallments(parsed.installments)
       loaded += 1
     } catch {
       // Corrupt entry — skip it; the sweep will rebuild that series.
@@ -843,6 +1025,51 @@ export const reconcileEffectiveTotal = ({ contiguous = false, rosterMax = 0, cla
   return Math.max(rosterMax, claimed)
 }
 
+// Installment numbers past the end of a complete roster. The stored total is
+// never lowered (above), but when the named books run 1..max with no holes and
+// the claimed total is only a book or two beyond that, those trailing numbers
+// are the "N works" count's novellas and box sets, not books. They can never be
+// named, so they are neither shown as cards nor searched for.
+export const trailingPhantomInstallments = ({ total = 0, installments = {}, owned = [] } = {}) => {
+  const claimed = Number(total) || 0
+  const named = Object.entries(installments || {})
+    .filter(([, entry]) => entry?.title)
+    .map(([number]) => Number(number))
+  if (!named.length) return []
+  const known = {}
+  for (const number of [...named, ...(owned || []).map(Number)]) known[number] = true
+  const coverage = rosterCoverage(known)
+  if (!coverage.contiguous || claimed <= coverage.max) return []
+  if (claimed - coverage.max > TRAILING_PHANTOM_MARGIN) return []
+  const phantoms = []
+  for (let n = coverage.max + 1; n <= claimed; n += 1) phantoms.push(n)
+  return phantoms
+}
+
+// The installments a series is really missing: every number up to the known
+// total that is not owned, minus trailing phantoms. With no total, only the
+// holes below the highest owned book — never speculative numbers past it,
+// which no roster can fill and which kept the sweep retrying forever.
+export const missingSeriesInstallments = ({ books = [], total = null, installments = {} } = {}) => {
+  const owned = (books || [])
+    .map((book) => Number(book?.seriesInstallment))
+    .filter((n) => Number.isSafeInteger(n) && n >= 1)
+  const ownedSet = new Set(owned)
+  // No owned book has a number and no roster names any slot: the series has no
+  // usable numbering (a "universe" grouping, an anthology), so "Book 1 … Book
+  // N" placeholders would be invented, not missing.
+  const named = Object.keys(installments || {}).some((key) => /^\d+$/.test(key) && installments[key]?.title)
+  if (!owned.length && !named) return []
+  const claimed = Number(total)
+  const limit = Number.isSafeInteger(claimed) && claimed > 0 ? claimed : Math.max(0, ...owned)
+  const phantoms = new Set(trailingPhantomInstallments({ total: limit, installments, owned }))
+  const missing = []
+  for (let n = 1; n <= limit; n += 1) {
+    if (!ownedSet.has(n) && !phantoms.has(n)) missing.push(n)
+  }
+  return missing
+}
+
 // PHASE 1 — the visible sweep. Re-fetch the roster in full (paginated), then for
 // every missing installment fill any blank cover / title / author / year from
 // the cross-checked metadata engine, reporting progress so the page can show a
@@ -870,16 +1097,10 @@ export const fillMissingInstallmentDetails = async ({
   const key = normalizeSeriesKey(seriesName)
   const cached = { ...(readCacheRaw(seriesName) || {}) }
 
-  // The roster is the authoritative length when it runs 1..max with no gaps;
-  // then its max caps the phantom installments the metadata "works" count
-  // invents. When it has gaps (a page that could not be fetched), keep the
-  // larger of the two so a real book is never hidden — EXCEPT when the stored
-  // total is only a book or two above the highest installment the roster
-  // actually lists. That small excess is almost always the "N works" count
-  // padding in box sets and novellas that have no numbered slot (e.g. Prey
-  // reports 37 works but the last real book is #36), so trust the roster and
-  // drop those trailing phantom cards. A larger gap is treated as a page the
-  // fetch missed, and the claimed total is kept so real books stay visible.
+  // The stored total is never lowered (a partial roster cannot prove it
+  // smaller). Trailing "works count" phantoms — a book or two past a complete
+  // roster — are dropped from the missing list instead (missingSeriesInstallments),
+  // so they are neither shown nor searched for, while the data stays intact.
   const coverage = rosterCoverage(cached)
   const rosterMax = coverage.max
   const effectiveTotal = reconcileEffectiveTotal({
@@ -889,12 +1110,12 @@ export const fillMissingInstallmentDetails = async ({
   })
 
   // The real missing list, recomputed against the fresh roster and the
-  // reconciled total.
-  const owned = new Set((ownedInstallments || []).map(Number).filter((n) => Number.isSafeInteger(n) && n >= 1))
-  const missing = []
-  for (let n = 1; n <= effectiveTotal; n += 1) {
-    if (!owned.has(n)) missing.push(n)
-  }
+  // reconciled total, without the trailing phantoms no search can name.
+  const missing = missingSeriesInstallments({
+    books: (ownedInstallments || []).map((seriesInstallment) => ({ seriesInstallment })),
+    total: effectiveTotal,
+    installments: cached,
+  })
 
   const total = missing.length
   let done = 0
@@ -938,7 +1159,7 @@ export const fillMissingInstallmentDetails = async ({
         filled = improvedInstallments.size
         unresolved = countIncompleteInstallments(cached, missing)
         writeCache(seriesName, cached)
-        store.value = { ...store.value, [key]: { ...cached } }
+        setStoreEntry(key, { ...cached })
       }
     } catch {
       // The ordering fallback is best-effort; the roster pass still stands.
@@ -974,7 +1195,7 @@ export const fillMissingInstallmentDetails = async ({
           unresolved = countIncompleteInstallments(cached, missing)
           // Publish as we go so each card fills before the sweep finishes.
           writeCache(seriesName, cached)
-          store.value = { ...store.value, [key]: { ...cached } }
+          setStoreEntry(key, { ...cached })
         }
       } catch {
         // Source down or rate-limited — leave this one for a later pass.
@@ -988,7 +1209,7 @@ export const fillMissingInstallmentDetails = async ({
 
   unresolved = countIncompleteInstallments(cached, missing)
   writeCache(seriesName, cached)
-  store.value = { ...store.value, [key]: cached }
+  setStoreEntry(key, cached)
 
   // Why are the leftovers still blank? A missing installment the roster never
   // named at all (no title in the cache) is a book the series-page fetch didn't
@@ -1203,7 +1424,7 @@ export const saveAuthorGroup = (author, works = []) => {
   })
   patchCache(group, next)
   const store = useSuggestionsStore()
-  store.value = { ...store.value, [normalizeSeriesKey(group)]: next }
+  setStoreEntry(normalizeSeriesKey(group), next)
   localizeSuggestionCovers(group).catch(() => {})
   return next
 }
@@ -1261,7 +1482,7 @@ const writeSuggestionEntry = (seriesName, installment, entry) => {
   const current = { ...(readCacheRaw(seriesName) || {}), [String(installment)]: entry }
   patchCache(seriesName, current)
   const store = useSuggestionsStore()
-  store.value = { ...store.value, [normalizeSeriesKey(seriesName)]: current }
+  setStoreEntry(normalizeSeriesKey(seriesName), current)
   return entry
 }
 
@@ -1355,48 +1576,64 @@ export const runSeriesSuggestionSweep = async ({ seriesList, settings }) => {
 
   _sweepInFlight = true
   try {
-    for (const series of seriesList?.value || []) {
-      const books = series?.books || []
-      const totals = books.map((book) => Number(book.seriesTotal)).filter((total) => Number.isSafeInteger(total) && total > 0)
-      const highestInstallment = Math.max(0, ...books.map((b) => Number(b.seriesInstallment)).filter(n => Number.isFinite(n)))
-      const total = totals.length ? Math.max(...totals) : Math.max(1, highestInstallment)
-
-      const owned = new Set(
-        books.map((book) => Number(book.seriesInstallment)).filter((n) => Number.isSafeInteger(n) && n >= 1),
-      )
-      const missing = []
-      const checkLimit = Math.max(total, highestInstallment + 2, 6)
-      for (let n = 1; n <= checkLimit; n += 1) {
-        if (!owned.has(n)) missing.push(n)
-      }
-      if (!missing.length) continue
-
-      // Fresh, useful cache → nothing to do for this series.
-      if (readCache(series.name, missing)) continue
-
-      await fetchSeriesInstallments(series.name, books, missing)
-      return `resolved:${series.name}`
+    // A name two authors' series share cannot be resolved by name alone.
+    const list = (seriesList?.value || []).filter((series) => !series?.sharedName)
+    // Three jobs share the cycle — refresh a roster, fill a suggestion's cover
+    // and details, name a gap with the AI fallback — and they take turns going
+    // first. With a fixed order, roster refreshes won every cycle whenever any
+    // series was due, and the two jobs that actually fill blank cards almost
+    // never ran.
+    const phases = [
+      () => refreshOneRoster(list),
+      () => topUpSuggestionDetails(list),
+      () => fillRosterGapsWithAi(list),
+    ]
+    const start = _sweepCycle % phases.length
+    _sweepCycle += 1
+    for (let i = 0; i < phases.length; i += 1) {
+      const outcome = await phases[(start + i) % phases.length]()
+      if (outcome) return outcome
     }
-
-    // Every roster is resolved — now fill in the suggestions that came back as
-    // little more than a title, so a series page is complete before it is
-    // opened rather than after.
-    const detailed = await topUpSuggestionDetails(seriesList?.value || [])
-    if (detailed) return detailed
-
-    // Anything the roster could not name at all (a Goodreads series page we
-    // cannot reach) gets the AI ordering fallback, verified against the real
-    // providers before it is stored.
-    const named = await fillRosterGapsWithAi(seriesList?.value || [])
-    return named || 'idle'
+    return 'idle'
   } finally {
     _sweepInFlight = false
   }
 }
 
+let _sweepCycle = 0
+
+const seriesTotalOf = (books = []) => {
+  const totals = books.map((book) => Number(book.seriesTotal)).filter((total) => Number.isSafeInteger(total) && total > 0)
+  return totals.length ? Math.max(...totals) : null
+}
+
+// Refresh the roster of the first series that is due. Only real gaps count:
+// speculative numbers past the last book (the old "highest + 2, at least 6")
+// could never be answered, so those series were refetched forever.
+const refreshOneRoster = async (list) => {
+  for (const series of list) {
+    const books = series?.books || []
+    const missing = missingSeriesInstallments({
+      books,
+      total: seriesTotalOf(books),
+      installments: readCacheRaw(series?.name) || {},
+    })
+    if (!missing.length) continue
+
+    // Fresh, useful cache → nothing to do for this series.
+    if (readCache(series.name, missing)) continue
+
+    await fetchSeriesInstallments(series.name, books, missing)
+    return `resolved:${series.name}`
+  }
+  return null
+}
+
 // How many under-detailed suggestions to enrich per cycle. Small on purpose:
 // this shares the metadata sources with the automatic book-details backfill.
 const DETAIL_BATCH = 2
+// How long a suggestion whose lookup found no cover/year waits before retrying.
+const DISPLAY_RETRY_MS = 1000 * 60 * 60 * 12
 
 // The AI ordering costs a paid API call, and a series' book list does not change
 // hour to hour — so the unattended sweep asks at most once a day per series.
@@ -1428,18 +1665,14 @@ const fillRosterGapsWithAi = async (seriesList) => {
 
   for (const series of seriesList) {
     const books = series?.books || []
-    const totals = books.map((book) => Number(book.seriesTotal)).filter((total) => Number.isSafeInteger(total) && total > 0)
-    const total = totals.length ? Math.max(...totals) : 0
+    const total = seriesTotalOf(books)
     if (!total) continue
 
     const cached = readCacheRaw(series?.name)
     if (!cached) continue
 
-    const owned = new Set(books.map((book) => Number(book.seriesInstallment)).filter((n) => Number.isSafeInteger(n) && n >= 1))
-    const gaps = []
-    for (let n = 1; n <= total; n += 1) {
-      if (!owned.has(n) && !cached[n]?.title) gaps.push(n)
-    }
+    const gaps = missingSeriesInstallments({ books, total, installments: cached })
+      .filter((n) => !cached[n]?.title)
     if (!gaps.length || aiAttemptedRecently(series.name)) continue
 
     markAiAttempt(series.name)
@@ -1453,7 +1686,7 @@ const fillRosterGapsWithAi = async (seriesList) => {
 
     const merged = { ...cached, ...resolved }
     writeCache(series.name, merged)
-    store.value = { ...store.value, [normalizeSeriesKey(series.name)]: merged }
+    setStoreEntry(normalizeSeriesKey(series.name), merged)
     return `named:${series.name}`
   }
 
@@ -1470,10 +1703,20 @@ const topUpSuggestionDetails = async (seriesList) => {
     const cached = readCacheRaw(series?.name)
     if (!cached) continue
 
+    const now = Date.now()
     const gaps = Object.keys(cached)
-      .filter((installment) => (
-        installmentNeedsDetails(cached[installment]) || suggestionNeedsFullDetails(cached[installment])
-      ))
+      .filter((installment) => {
+        const entry = cached[installment]
+        // Nothing to search by without a title.
+        if (!entry?.title) return false
+        // A lookup that already came back without the cover or year waits
+        // before it is asked again. Retrying every cycle with no pause kept the
+        // same two unfillable cards at the head of the queue forever, and
+        // nothing behind them was ever looked up.
+        const displayDue = installmentNeedsDetails(entry)
+          && (!entry?.detailsCheckedAt || now - entry.detailsCheckedAt > DISPLAY_RETRY_MS)
+        return displayDue || suggestionNeedsFullDetails(entry, now)
+      })
       .slice(0, DETAIL_BATCH)
     if (!gaps.length) continue
 
@@ -1515,7 +1758,7 @@ const topUpSuggestionDetails = async (seriesList) => {
 
     if (!changed) continue
     writeCache(series.name, cached)
-    store.value = { ...store.value, [normalizeSeriesKey(series.name)]: cached }
+    setStoreEntry(normalizeSeriesKey(series.name), cached)
     return `detailed:${series.name}`
   }
 

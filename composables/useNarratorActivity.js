@@ -21,6 +21,12 @@ const STOP_PAUSE_SEC = 0.42
 // phone: at 0.12 quieter syllables did not count and the words fell behind.
 const VOICED_LEVEL = 0.05
 
+// If narration is playing but nothing has moved the orb for this long, the
+// engine's own signal is not arriving on this phone (no word timings, a clock
+// that does not advance, a stream that reports no loudness) and the orb falls
+// back to an estimate from the sentence's text. Longer than any real pause.
+export const SILENT_FALLBACK_MS = 1400
+
 const wordLength = word => word.replace(/[^\p{L}\p{N}]/gu, '').length || 1
 
 /** Estimated word timeline for a sentence at 1x: [{ start, end }] in seconds. */
@@ -72,14 +78,43 @@ export function useNarratorActivity({ clock, playing, text, boundaries, speed, t
   let timelineFor = null
   let voicedSeconds = 0
   let lastFrameAt = 0
+  // Fallback state: when the engine's signal last moved the orb, whether a
+  // stream has ever reported real loudness (then its silences are real), and
+  // the fallback's own clock.
+  let lastSignalAt = 0
+  let streamLevelsSeen = false
+  let fallbackSeconds = 0
+  let fallbackFrameAt = 0
 
   const write = (value) => {
     const el = target.value
     if (el) el.style.setProperty('--voice', value.toFixed(3))
   }
 
+  const timelineFor_ = (source) => {
+    if (timelineFor !== source) {
+      timeline = estimateWordTimeline(source)
+      voicedTimeline = estimateWordTimeline(source, { pauses: false })
+      timelineFor = source
+      voicedSeconds = 0
+      fallbackSeconds = 0
+    }
+  }
+
   const frame = () => {
     rafId = null
+    // One bad frame (an engine handing over odd boundary data, a clock that
+    // throws) must never end the animation for the rest of the session.
+    try {
+      step()
+    } catch {
+      level = 0
+      write(0)
+    }
+    if (playing.value || level > 0) rafId = requestAnimationFrame(frame)
+  }
+
+  const step = () => {
     const state = clock?.()
     let goal = 0
     let estimate = -1
@@ -101,12 +136,7 @@ export function useNarratorActivity({ clock, playing, text, boundaries, speed, t
         }
       } else {
         const source = text.value || ''
-        if (timelineFor !== source) {
-          timeline = estimateWordTimeline(source)
-          voicedTimeline = estimateWordTimeline(source, { pauses: false })
-          timelineFor = source
-          voicedSeconds = 0
-        }
+        timelineFor_(source)
         if (state.kind === 'native' && marks.length) {
           // Phone voice: one boundary per word as it starts; its length is estimated.
           const mark = marks[marks.length - 1]
@@ -119,6 +149,7 @@ export function useNarratorActivity({ clock, playing, text, boundaries, speed, t
           // the speaker, so the orb follows the actual audio — still in pauses
           // and while the engine is catching up, moving only when sound plays.
           goal = state.level
+          if (state.level > VOICED_LEVEL) streamLevelsSeen = true
           // The word estimate advances only while the narrator is voicing, so a
           // synthesis stall or a long pause no longer runs the words ahead.
           const now = performance.now()
@@ -140,20 +171,55 @@ export function useNarratorActivity({ clock, playing, text, boundaries, speed, t
       }
     }
 
+    // Fallback: narration is playing (and its audio is not paused) but no
+    // signal has moved the orb for a while. A stream that has reported real
+    // loudness before is trusted — its silence is a real pause or a stall.
+    const now = performance.now()
+    // No audio object at all (between sentences, synthesis catching up) is
+    // silence, not a missing signal: the fallback never fakes speech there.
+    const audible = playing.value && !!state && !state.paused
+    if (goal > 0.02 || !audible) {
+      lastSignalAt = now
+      fallbackFrameAt = 0
+    } else if (!(state?.kind === 'stream' && streamLevelsSeen) && now - lastSignalAt > SILENT_FALLBACK_MS) {
+      const dt = fallbackFrameAt ? Math.min(0.1, (now - fallbackFrameAt) / 1000) : 0
+      fallbackFrameAt = now
+      fallbackSeconds += dt * Math.max(0.25, Number(speed.value) || 1)
+      timelineFor_(text.value || '')
+      if (timeline.length) {
+        const total = timeline[timeline.length - 1].end + STOP_PAUSE_SEC
+        const at = fallbackSeconds % total
+        const i = wordAt(timeline, at)
+        if (i >= 0) goal = wordEnvelope(at, timeline[i].start, timeline[i].end) * (0.6 + 0.3 * hash(i + 1))
+        // A stream with no loudness reports also had no word estimate: follow
+        // this one, held at the last word rather than wrapping round.
+        if (state?.kind === 'stream') {
+          const held = wordAt(timeline, Math.min(fallbackSeconds, total - STOP_PAUSE_SEC))
+          estimate = Math.max(0, held)
+        }
+      } else {
+        // No text to time against: a gentle speech-like rhythm.
+        const syllable = Math.abs(Math.sin(fallbackSeconds * Math.PI * 3.1))
+        goal = syllable ** 1.6 * (0.45 + 0.25 * hash(Math.floor(fallbackSeconds * 3.1)))
+      }
+    }
+
     // Fast attack, slower release: words pop, pauses settle.
     level += (goal - level) * (goal > level ? 0.45 : 0.16)
     if (level < 0.002) level = 0
     write(level)
     if (estimate !== estimatedWordIndex.value) estimatedWordIndex.value = estimate
-
-    if (playing.value || level > 0) rafId = requestAnimationFrame(frame)
   }
 
   const start = () => {
     if (rafId === null && typeof requestAnimationFrame !== 'undefined') rafId = requestAnimationFrame(frame)
   }
 
-  watch(playing, (on) => { if (on) start() }, { immediate: true })
+  watch(playing, (on) => {
+    if (!on) return
+    lastSignalAt = performance.now()
+    start()
+  }, { immediate: true })
   watch(target, () => { write(level); if (playing.value) start() })
   // A new sentence starts its own estimate from scratch.
   watch(text, () => { estimatedWordIndex.value = -1 })

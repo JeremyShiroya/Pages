@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useState } from "#app";
 import { useBookStorage } from '~/composables/useBookStorage';
-import { coverAssetName, isLocalAssetCover, isRemoteCoverUrl, useCoverImageCache } from '~/composables/useCoverImageCache';
+import { coverAssetName, isEmbeddedRasterCover, isLocalAssetCover, isRemoteCoverUrl, useCoverImageCache } from '~/composables/useCoverImageCache';
 import { useDeviceAssets } from '~/composables/useDeviceAssets';
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform';
 import { useToast } from '~/composables/useToast';
@@ -35,8 +35,10 @@ export const reconcileStatusProgress = (status, progress) => {
 
 export const normalizeLibrarySeriesName = (value) => String(value || '')
   .normalize('NFKD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-zA-Z0-9]+/g, ' ')
+  .replace(/\p{Mark}/gu, '')
+  // Letters in any script: a Latin-only pattern turned Cyrillic, Greek or CJK
+  // series names into "" and those books never appeared under Series.
+  .replace(/[^\p{Letter}\p{Number}]+/gu, ' ')
   .replace(/\s+/g, ' ')
   .trim()
   .toLowerCase();
@@ -45,37 +47,91 @@ export const canonicalLibrarySeriesName = (value) => String(value || '')
   .replace(/\s+/g, ' ')
   .trim();
 
+// Words in an author credit that never identify a person.
+const AUTHOR_FILLER = new Set(['and', 'the', 'with', 'von', 'van', 'der', 'den', 'del', 'de', 'la', 'le', 'jr', 'sr', 'ed', 'eds', 'editor']);
+
+const authorTokens = (value) => new Set(
+  normalizeLibrarySeriesName(value)
+    .split(' ')
+    .filter((token) => token.length >= 3 && !AUTHOR_FILLER.has(token)),
+);
+
+// Books that share a series name but no author name at all are two different
+// series ("Legacy" by one writer, "Legacy" by another). Co-written and
+// continued series stay together because they share a name: "Clive Cussler"
+// and "Clive Cussler, Graham Brown" overlap on "cussler". Books with no author
+// join the largest cluster.
+const splitByAuthor = (books) => {
+  const clusters = [];
+  const anonymous = [];
+  for (const book of books) {
+    const tokens = authorTokens(book?.author);
+    if (!tokens.size) { anonymous.push(book); continue; }
+    const joined = clusters.filter((cluster) => [...tokens].some((token) => cluster.tokens.has(token)));
+    if (!joined.length) {
+      clusters.push({ tokens, books: [book] });
+      continue;
+    }
+    const [target, ...rest] = joined;
+    for (const token of tokens) target.tokens.add(token);
+    target.books.push(book);
+    for (const other of rest) {
+      for (const token of other.tokens) target.tokens.add(token);
+      target.books.push(...other.books);
+      clusters.splice(clusters.indexOf(other), 1);
+    }
+  }
+  if (!clusters.length) return [anonymous];
+  clusters.sort((a, b) => b.books.length - a.books.length);
+  clusters[0].books.push(...anonymous);
+  // Keep library order inside each cluster.
+  const order = new Map(books.map((book, index) => [book, index]));
+  return clusters.map((cluster) => cluster.books.sort((a, b) => order.get(a) - order.get(b)));
+};
+
 export const groupBooksBySeries = (sourceBooks = []) => {
-  const grouped = new Map();
+  const byName = new Map();
 
   for (const book of sourceBooks) {
     const displayName = canonicalLibrarySeriesName(book?.series);
     const key = normalizeLibrarySeriesName(displayName);
     if (!key) continue;
+    if (!byName.has(key)) byName.set(key, { displayName, books: [] });
+    byName.get(key).books.push(book);
+  }
 
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        id: encodeURIComponent(displayName),
+  const groups = [];
+  for (const { displayName, books } of byName.values()) {
+    const clusters = splitByAuthor(books);
+    clusters.forEach((cluster, index) => {
+      const author = cluster.find((book) => book?.author)?.author || books[0]?.author;
+      // The largest cluster keeps the plain id, so existing links still open
+      // it. Another author's same-named series gets its own id. Both keep the
+      // real series name: books are never renamed by grouping.
+      const group = {
+        id: index === 0
+          ? encodeURIComponent(displayName)
+          : `${encodeURIComponent(displayName)}~${encodeURIComponent(normalizeLibrarySeriesName(author))}`,
         name: displayName,
-        author: book.author,
+        author,
+        // Same name, different author: suggestions are stored per series NAME,
+        // so they cannot be told apart and are switched off for these groups.
+        sharedName: clusters.length > 1,
         seriesTotal: null,
         books: [],
-      });
-    }
-
-    const group = grouped.get(key);
-    const seriesTotal = Number(book?.seriesTotal || 0);
-    if (Number.isFinite(seriesTotal) && seriesTotal > Number(group.seriesTotal || 0)) {
-      group.seriesTotal = seriesTotal;
-    }
-
-    group.books.push({
-      ...book,
-      series: displayName,
+      };
+      for (const book of cluster) {
+        const seriesTotal = Number(book?.seriesTotal || 0);
+        if (Number.isFinite(seriesTotal) && seriesTotal > Number(group.seriesTotal || 0)) {
+          group.seriesTotal = seriesTotal;
+        }
+        group.books.push({ ...book, series: displayName });
+      }
+      groups.push(group);
     });
   }
 
-  return [...grouped.values()];
+  return groups;
 };
 
 export const useBooks = () => {
@@ -155,8 +211,9 @@ export const useBooks = () => {
   // be driven manually from Settings → Storage (with progress + a summary).
   const cacheRemoteLibraryCovers = async ({ onProgress, shouldStop } = {}) => {
     if (!import.meta.client) return { total: 0, cached: 0, failed: 0, repaired: 0 };
-    const { cacheCoverImage } = useCoverImageCache();
+    const { cacheCoverImage, storeEmbeddedCover } = useCoverImageCache();
     const { exists } = useDeviceAssets();
+    const native = isNativeCapacitorPlatform();
 
     // Resolve the remote URL we should download for a book: a live remote cover,
     // or the saved source of one that's already (or was) cached on device.
@@ -168,7 +225,7 @@ export const useBooks = () => {
 
     const targets = books.value.filter(book =>
       book?.id && !coverCacheInFlight.has(book.id)
-      && (remoteSourceFor(book) || isLocalAssetCover(book.cover))
+      && (remoteSourceFor(book) || isLocalAssetCover(book.cover) || (native && isEmbeddedRasterCover(book.cover)))
     );
     const total = targets.length;
     let cached = 0;
@@ -186,8 +243,15 @@ export const useBooks = () => {
         // lag behind the cover (picking a new cover via web search updates the
         // cover first), and re-caching it here is what used to revert a freshly
         // chosen cover on the next app open.
-        if (typeof book.cover === 'string' && book.cover.startsWith('data:image/')
-          && !book.cover.startsWith('data:image/svg+xml')) {
+        if (isEmbeddedRasterCover(book.cover)) {
+          // On the phone it moves to a file (same picture, no longer inline).
+          if (native) {
+            const stored = await storeEmbeddedCover(book.cover);
+            if (stored && stored !== book.cover) {
+              await patchBookCover(book.id, { cover: stored });
+              cached += 1;
+            }
+          }
           continue;
         }
         if (isLocalAssetCover(book.cover)) {
@@ -440,9 +504,18 @@ export const useBooks = () => {
     return authorIntelligenceRefresh
   }
 
-  const addBook = async (book) => {
+  // On the phone a cover picture is stored as a file, never inline in the
+  // record (see storeEmbeddedCover). Web keeps data: URLs in IndexedDB.
+  const withFileCover = async (record) => {
+    if (!record || !isNativeCapacitorPlatform() || !isEmbeddedRasterCover(record.cover)) return record;
+    const cover = await useCoverImageCache().storeEmbeddedCover(record.cover);
+    return cover === record.cover ? record : { ...record, cover };
+  };
+
+  const addBook = async (incoming) => {
     try {
       const store = useLibraryStore();
+      const book = await withFileCover(incoming);
       const bookToSave = {
         ...book,
         series: book?.series ? canonicalLibrarySeriesName(book.series) : book?.series,
@@ -459,8 +532,9 @@ export const useBooks = () => {
     }
   };
 
-  const addDeviceBook = async (book) => {
+  const addDeviceBook = async (incoming) => {
     const store = useLibraryStore();
+    const book = await withFileCover(incoming);
     const normalized = {
       ...book,
       series: book?.series ? canonicalLibrarySeriesName(book.series) : book?.series,
@@ -485,7 +559,8 @@ export const useBooks = () => {
     nowPlaying.value = { ...nowPlaying.value, ...details };
   };
 
-  const updateBook = async (updatedBook, options = {}) => {
+  const updateBook = async (incoming, options = {}) => {
+    const updatedBook = await withFileCover(incoming);
     if (options.automaticMetadata || options.automaticSeriesRepair) {
       const result = await useLibraryStore().updateBook(updatedBook, { automaticMetadata: true })
       const latestIndex = books.value.findIndex((book) => book.id === result.id)

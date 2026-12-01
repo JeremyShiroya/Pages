@@ -211,3 +211,73 @@ export function collectChunkSpans(container, registerSpan) {
   }
   return count
 }
+
+// Character-exact reading position inside one chunk. A sentence that runs
+// across paragraphs is wrapped as several spans with the same data-tts-chunk;
+// offsets count across ALL of them, in document order, so any fragment can be
+// handed in. Offsets are indices into the combined buildTextIndex map — the
+// same unit the paged reader saves as charOffset — so both surfaces speak one
+// coordinate.
+export function chunkTextIndex(el) {
+  if (!el?.isConnected) return { map: [], text: '' }
+  const idx = el.dataset?.ttsChunk
+  const root = el.closest('[id^="ch-"]') || el.closest('.paged-content') || el.parentElement
+  const fragments = idx !== undefined && root
+    ? [...root.querySelectorAll('span[data-tts-chunk="' + idx + '"]')]
+    : [el]
+  if (!fragments.length) fragments.push(el)
+  if (fragments.length === 1) return buildTextIndex(fragments[0])
+  const map = []
+  let text = ''
+  for (const fragment of fragments) {
+    const part = buildTextIndex(fragment)
+    if (text && !text.endsWith(' ') && part.map.length) {
+      text += ' '
+      map.push({ ...part.map[0], synthetic: true })
+    }
+    text += part.text
+    map.push(...part.map)
+  }
+  return { map, text }
+}
+
+const charRectAt = (map, index) => {
+  const point = resolveRangePoint(map, index, 1)
+  if (!point) return null
+  const range = document.createRange()
+  range.setStart(point.node, point.offset)
+  range.setEnd(point.node, Math.min(point.node.length, point.offset + 1))
+  const rect = range.getBoundingClientRect()
+  // A collapsed or detached range measures as an empty box at 0,0 — not a place.
+  return rect && (rect.width || rect.height) ? rect : null
+}
+
+// The first character whose line reaches the reading line `y` (viewport px).
+export function charOffsetAtLine(el, y) {
+  if (!el?.isConnected) return 0
+  const { map } = chunkTextIndex(el)
+  let lo = 0
+  let hi = map.length - 1
+  // None reaching the line: the sentence ends above it — its last character.
+  let found = Math.max(0, map.length - 1)
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    const rect = charRectAt(map, mid)
+    if (!rect) break
+    if (rect.bottom > y + 1) { found = mid; hi = mid - 1 } else lo = mid + 1
+  }
+  return found
+}
+
+// Viewport rect of the character at `offset` inside a chunk (null if unknown).
+export function charRectInChunk(el, offset) {
+  if (!el?.isConnected || !Number.isFinite(offset) || offset < 0) return null
+  const { map } = chunkTextIndex(el)
+  if (!map.length) return null
+  return charRectAt(map, Math.min(map.length - 1, offset))
+}
+
+// Viewport top of the character at `offset` inside a chunk.
+export function charTopAt(el, offset) {
+  return charRectInChunk(el, offset)?.top ?? null
+}

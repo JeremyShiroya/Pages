@@ -75,7 +75,7 @@
           v-if="listenOrbMode && listenOrbBackground !== 'flat'"
           ref="listenOrbBgEl"
           class="listen-orb-bg"
-          :class="[`is-${listenOrbBackground}`, `orb-${listenOrb.name}`, { paused: listenPaused }]"
+          :class="[`is-${listenOrbBackground}`, `orb-${listenOrb.name}`]"
           :style="{ '--bleed-scale': orbBleedScale }"
           aria-hidden="true"
         >
@@ -83,11 +83,15 @@
             :key="`bg-${listenOrb.name}`"
             :src="listenOrb.video"
             :poster="listenOrb.poster"
-            autoplay
+            preload="auto"
             loop
             muted
             playsinline
             disablepictureinpicture
+            @loadeddata="enforceOrbVideo"
+            @canplay="enforceOrbVideo"
+            @playing="enforceOrbVideo"
+            @pause="enforceOrbVideo"
           ></video>
         </div>
         <div v-else-if="listenBlurEnabled" class="listen-bg" aria-hidden="true">
@@ -100,7 +104,7 @@
           v-if="listenOrbMode"
           ref="listenOrbEl"
           class="listen-orb"
-          :class="[`orb-${listenOrb.name}`, { speaking: isPlaying, paused: listenPaused, 'no-halo': !listenOrbHalo }]"
+          :class="[`orb-${listenOrb.name}`, { speaking: orbNarrating, 'no-halo': !listenOrbHalo }]"
           :style="{ '--orb-poster': `url('${listenOrb.poster}')` }"
           role="img"
           :aria-label="activeNarratorName ? `${activeNarratorName}, narrator` : 'Narrator'"
@@ -112,11 +116,15 @@
               :key="listenOrb.name"
               :src="listenOrb.video"
               :poster="listenOrb.poster"
-              autoplay
+              preload="auto"
               loop
               muted
               playsinline
               disablepictureinpicture
+              @loadeddata="enforceOrbVideo"
+              @canplay="enforceOrbVideo"
+              @playing="enforceOrbVideo"
+              @pause="enforceOrbVideo"
             ></video>
           </span>
         </div>
@@ -915,6 +923,8 @@ const activeTocChapter = computed(() => {
 
 const isTocItemActive = (item) => {
   if (item.type === "pdf") return props.currentPdfPage === item.page;
+  // The reader marks the entry being read (chapters can start mid-section).
+  if (typeof item.active === "boolean") return item.active;
   return Number(item.index) === activeTocChapter.value;
 };
 
@@ -1377,6 +1387,18 @@ const isPlaying = computed(
   () => props.narrationCompatible && ttsBook.value?.id === props.book?.id && ttsStatus.value === "playing",
 );
 
+// The orb follows the SOUND: this book's narration playing, whatever reading
+// surface or format the narration was started from. isPlaying also requires
+// the chunks to be compatible with the open view (a PDF narrated as reflow
+// and opened in original view is not) — that left the orb still and its pulse
+// pinned to zero while the narrator was plainly reading. Ids compare as
+// strings: a restored session can carry the other type.
+const orbNarrating = computed(() => (
+  ttsStatus.value === "playing"
+  && ttsBook.value?.id !== undefined && props.book?.id !== undefined
+  && String(ttsBook.value.id) === String(props.book.id)
+));
+
 // 1.0 means "the page fills the screen width". It used to be hardcoded, and the
 // viewer additionally trimmed a fixed 32px on top of this container's padding,
 // so a PDF page rendered at roughly 86% of the screen and looked zoomed out.
@@ -1681,20 +1703,7 @@ const repaintAnnotations = async () => {
 const listenOrbMode = computed(() => appSettings.value.listenVisual !== "cover");
 const listenBlurEnabled = computed(() => !listenOrbMode.value && appSettings.value.listenCoverBlur !== false);
 const listenOrb = computed(() => narratorOrb(ttsVoiceId.value));
-// Paused (not idle): the orb video stops and loses its colour until resumed.
-const listenPaused = computed(() => isThisBookNarrating.value && ttsStatus.value === "paused");
 const listenOrbBgEl = ref(null);
-const syncOrbVideos = () => {
-  const videos = [listenOrbEl.value, listenOrbBgEl.value]
-    .flatMap((el) => (el ? [...el.querySelectorAll("video")] : []));
-  for (const video of videos) {
-    if (listenPaused.value) video.pause();
-    else if (video.paused) video.play().catch(() => {});
-  }
-};
-// Sources declared above this point only: listenPaused reads isThisBookNarrating,
-// which is defined further down, and a watch evaluates its sources at setup.
-watch(() => [ttsStatus.value, ttsBook.value?.id, listenOrb.value.name], () => nextTick(syncOrbVideos));
 // Full Bleed blurs a SMALL copy of the video and lets the compositor enlarge
 // it to fill the screen. Blurring the full-screen video (36 px, every video
 // frame) was heavy GPU work — fine beside an online voice, but Charles and
@@ -1718,6 +1727,59 @@ const listenOrbHalo = computed(() => appSettings.value.listenOrbHalo === true);
 const listenOrbEl = ref(null);
 
 const readerMode = ref("listen");
+
+// The orb videos play exactly while the narrator is audibly reading, and are
+// paused (frozen on their current frame) otherwise: paused, stopped, or not
+// started yet. They have no autoplay attribute — playback is owned here alone.
+//
+// One rule, enforced from every direction, because every single trigger missed
+// a case on some phone: a status watcher never fires when the Listen screen
+// opens on narration that is ALREADY playing or paused (from the book page or
+// the notification), autoplay restarted a video that had just been paused, and
+// a WebView can pause or resume a muted video on its own (backgrounding, battery
+// saver). So the rule is applied on state changes, when a video loads, whenever
+// a video reports play/pause (undoing anything that disagrees), when the page
+// becomes visible, and on a light heartbeat while Listen is open.
+const orbVideos = () => [listenOrbEl.value, listenOrbBgEl.value]
+  .flatMap((el) => (el ? [...el.querySelectorAll("video")] : []));
+const orbShouldMove = () => {
+  if (readerMode.value !== "listen" || !orbNarrating.value) return false;
+  // Between sentences there may be no audio yet (null clock): keep moving.
+  // Only an audio element that says it is paused stops the orb.
+  const clock = ttsPlaybackClock?.();
+  return !(clock && clock.paused);
+};
+const applyOrbVideo = (video, move) => {
+  if (!video) return;
+  if (move) {
+    if (video.paused) video.play()?.catch?.(() => {});
+  } else if (!video.paused) {
+    video.pause();
+  }
+};
+const syncOrbVideos = () => {
+  const move = orbShouldMove();
+  for (const video of orbVideos()) applyOrbVideo(video, move);
+};
+// A video's own events: correct it on the spot if it disagrees with the rule.
+const enforceOrbVideo = (event) => applyOrbVideo(event?.target, orbShouldMove());
+watch(
+  () => [ttsStatus.value, ttsBook.value?.id, listenOrb.value.name, readerMode.value, listenOrbMode.value, listenOrbBackground.value],
+  () => nextTick(syncOrbVideos),
+  { immediate: true },
+);
+let orbHeartbeat = null;
+const onOrbVisibility = () => { if (document.visibilityState === "visible") syncOrbVideos(); };
+watch(() => readerMode.value === "listen" && listenOrbMode.value, (active) => {
+  if (typeof window === "undefined") return;
+  clearInterval(orbHeartbeat);
+  orbHeartbeat = active ? setInterval(syncOrbVideos, 600) : null;
+}, { immediate: true });
+onMounted(() => document.addEventListener("visibilitychange", onOrbVisibility));
+onUnmounted(() => {
+  clearInterval(orbHeartbeat);
+  document.removeEventListener("visibilitychange", onOrbVisibility);
+});
 
 // Listen screen + an on-device narrator: begin synthesizing ahead now, so the
 // play button resumes audio that already exists.
@@ -2016,8 +2078,8 @@ const listenSourceText = computed(() => (activeListenChunk.value >= 0 && ttsPlay
 // Orb motion + an estimated word position for narrators with no word timings.
 const { estimatedWordIndex: listenEstimatedWord } = useNarratorActivity({
   clock: () => ttsPlaybackClock?.() ?? null,
-  playing: computed(() => readerMode.value === "listen" && isPlaying.value),
-  text: computed(() => (activeListenChunk.value >= 0 ? ttsPlayingChunkText.value : "")),
+  playing: computed(() => readerMode.value === "listen" && orbNarrating.value),
+  text: computed(() => (orbNarrating.value ? ttsPlayingChunkText.value : "")),
   boundaries: ttsBoundaries,
   speed: ttsSpeed,
   target: listenOrbEl,
@@ -3077,35 +3139,13 @@ onUnmounted(() => {
   box-shadow: none;
 }
 
-/* Paused / not narrating: the orb rests, still alive from its own video. */
+/* Paused / not narrating: the orb rests, its pulse at zero. */
 .listen-orb:not(.speaking) {
   --voice: 0 !important;
 }
 
-/* Paused: the orb (and its wash) stop and lose their colour, coming back on
-   resume. Andrew's orb is already black and white, so his dims instead. */
-.listen-orb-core video,
-.listen-orb-bg video {
-  transition: filter 0.6s ease, opacity 0.6s ease;
-}
-.listen-orb.paused .listen-orb-core video {
-  filter: grayscale(1) brightness(1.04);
-}
-.listen-orb-bg.paused video {
-  filter: grayscale(1);
-}
-.listen-orb-bg.is-blur.paused video {
-  filter: blur(2.5px) grayscale(1);
-}
-.listen-orb.orb-andrew.paused .listen-orb-core video {
-  filter: brightness(0.55) contrast(0.85);
-}
-.listen-orb-bg.orb-andrew.paused video {
-  filter: brightness(0.6);
-}
-.listen-orb-bg.is-blur.orb-andrew.paused video {
-  filter: blur(2.5px) brightness(0.6);
-}
+/* Paused: the orb videos simply stop on their current frame (see
+   syncOrbVideos); no colour change. */
 
 /* Orb-mode backdrop: the orb's colours as a very light wash (no blur), fading
    into the page like the cover behind the series detail hero. */
@@ -3907,6 +3947,10 @@ onUnmounted(() => {
 
 .reader-mobile-chapters {
   display: grid;
+  /* One column exactly the reader's width. An auto column is sized from its
+     items' content, and anything wide (a long URL, a fixed-width table or
+     image) widened the whole text column with it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   /* The chapter dock is a fixed, opaque layer over the text, so the end of the
      book needs room to clear it — otherwise the last lines can only ever be
@@ -3914,17 +3958,24 @@ onUnmounted(() => {
   padding-bottom: calc(64px + var(--bottom-nav-space));
 }
 
-/* Sections are deliberately plain boxes — no browser-level off-screen skipping.
+/* Chapters off screen are skipped by the browser (content-visibility: auto):
+ * mounting a whole novel used to lay every chapter out at once — measured at
+ * ~1.6 s of blocked main thread on a desktop CPU when switching from page to
+ * scroll mode, several times that on a phone — and that was the freeze.
+ * A skipped chapter keeps its last real height (`auto`), or an estimate
+ * until it has been seen once, so the scrollbar and scroll anchoring stay put.
  *
- * That native skipping looked like the perfect fit (it would remove every race
- * against scrolling) but it applies `contain: size`, and EPUB content leans on
- * percentage sizing: images styled `width: 100%` resolved against a
- * size-contained box and blew up to their intrinsic pixel size, and body text
- * stopped wrapping to the column and ran off the right edge. The reader keeps
- * up instead by mounting the whole book quickly (see _startIdleSectionMounting).
+ * An earlier attempt at this broke percentage-sized EPUB content: images set
+ * to `width: 100%` blew up and text ran off the right edge. That came from
+ * the chapters' AUTO grid column sizing itself from contained content; the
+ * column is now minmax(0, 1fr) (above), exactly the reader's width, so the
+ * percentages resolve against the real column.
  */
 .reader-mobile-section {
+  min-width: 0;
   min-height: auto;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1600px;
 }
 
 /* Clear separation between chapters, like turning to a fresh page. */

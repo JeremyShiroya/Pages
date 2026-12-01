@@ -247,10 +247,13 @@ describe('responsive mobile component split', () => {
     expect(readerPage).toContain('initializeSectionMounting()')
     expect(readerMobile).toContain('data-section-placeholder')
     expect(readerMobile).toContain('mount-section')
-    // content-visibility looks ideal here but applies `contain: size`, which
-    // breaks EPUB percentage sizing (covers blow up, text stops wrapping).
-    // Sections must stay plain boxes; the reader keeps up by mounting fast.
-    expect(readerMobile).not.toContain('content-visibility')
+    // Off-screen chapters are skipped by the browser (content-visibility), which
+    // took the page → scroll switch from ~1.6 s of blocked main thread to none.
+    // It is only safe with a chapter column of exactly the reader's width: an
+    // AUTO grid column sized itself from contained content, and that is what
+    // once blew up percentage-sized images and stopped text wrapping.
+    expect(readerMobile).toMatch(/\.reader-mobile-section \{[^}]*content-visibility: auto/)
+    expect(readerMobile).toMatch(/\.reader-mobile-chapters \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
   })
 
   // The whole book must finish mounting quickly — that is what guarantees there

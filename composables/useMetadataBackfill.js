@@ -78,13 +78,20 @@ export function applyMetadataResult(book, meta, { didLookup = true, isLightPass 
   const merged = mergeMetadataIntoBook(book, meta)
   const stillNoSeries = !String((merged || book).series ?? '').trim()
 
-  const hasMultiSourceVerification = !meta?.primarySource && !Array.isArray(meta?.sourceTags)
+  // "No series" only means something when a source that REPORTS series
+  // (Goodreads, Hardcover, Kobo, Wikidata) took part. A result built from
+  // Google Books / Open Library alone has no series because those sources
+  // never say — that is silence, not a standalone. (Results without source
+  // tags predate tagging and are trusted as before.)
+  const seriesAwareSourceConsulted = !meta?.primarySource && !Array.isArray(meta?.sourceTags)
     ? true
     : (Array.isArray(meta?.sourceTags)
       ? meta.sourceTags.some((tag) => ['goodreads', 'hardcover', 'kobo', 'wikidata'].includes(tag))
       : Boolean(meta?.primarySource && ['goodreads', 'hardcover', 'kobo', 'wikidata'].includes(meta.primarySource)))
 
-  const resolveStandalone = didLookup && !isLightPass && hadNoSeries && stillNoSeries && !book?.seriesChecked && metadataCandidateMatches(book, meta) && meta?.seriesStatus === 'standalone'
+  const resolveStandalone = didLookup && !isLightPass && hadNoSeries && stillNoSeries && !book?.seriesChecked
+    && seriesAwareSourceConsulted
+    && metadataCandidateMatches(book, meta) && meta?.seriesStatus === 'standalone'
 
   if (!merged && !resolveStandalone) return { record: null, filled: false }
   const record = { ...(merged || book) }

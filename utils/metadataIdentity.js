@@ -6,6 +6,32 @@ const titleCore = (value) => normalizeMetadataText(String(value || '').split(/\s
   .replace(/\s+\d+(?:st|nd|rd|th)\s+(?:ed\.?|edition)$/i, ''))
   .replace(/\s+(?:a|an) (?:handbook|guide|introduction|novel|memoir)\b.*$/i, '')
 
+// Words a subtitle carries when it only tags the series, number or edition.
+const SUBTITLE_TAG_WORDS = new Set([
+  'a', 'an', 'the', 'of', 'and', 'book', 'books', 'volume', 'vol', 'series', 'edition', 'novel', 'novella',
+  'trilogy', 'saga', 'part', 'tome', 'episode', 'no', 'number', 'one', 'two', 'three', 'four', 'five', 'six',
+  'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'first', 'second', 'third', 'unabridged', 'illustrated',
+])
+
+// The part after the first colon/dash, reduced to the words that identify a
+// book. "Leviathan Wakes: The Expanse, Book 1" has no identifying subtitle;
+// "The Witcher: Blood of Elves" does.
+const meaningfulSubtitle = (title, seriesNames = []) => {
+  const raw = String(title || '').split(/\s*[:—]\s*/).slice(1).join(' ')
+  if (!raw) return ''
+  const seriesWords = new Set(seriesNames.flatMap((name) => normalizeMetadataText(name).split(' ')).filter(Boolean))
+  return normalizeMetadataText(raw)
+    .split(' ')
+    .filter((word) => word && !SUBTITLE_TAG_WORDS.has(word) && !seriesWords.has(word) && !/^\d+$/.test(word))
+    .join(' ')
+}
+
+const subtitlesAgree = (a, b) => {
+  if (!a || !b || a === b) return true
+  // Catalogs truncate long subtitles: accept a whole-word prefix.
+  return `${a} `.startsWith(`${b} `) || `${b} `.startsWith(`${a} `)
+}
+
 export function metadataCandidateMatches(book, result) {
   if (!result) return false
   const title = titleCore(book?.title)
@@ -17,6 +43,17 @@ export function metadataCandidateMatches(book, result) {
     return values
   }
   if (!title || !titles(book).some((value) => titles(result).includes(value))) return false
+  // Comparing only the text before the colon made "The Witcher: Blood of Elves"
+  // the same book as "The Witcher: Time of Contempt" (same author, so nothing
+  // else caught it) and wrote the wrong cover and blurb. When both titles carry
+  // an identifying subtitle, the subtitles must agree too.
+  const seriesNames = [book?.series, result?.series].filter(Boolean)
+  const authorPrefixed = (item) => {
+    const parts = String(item?.title || '').split(':')
+    return parts.length === 2 && normalizeMetadataText(item?.author).split(' ').includes(normalizeMetadataText(parts[0]))
+  }
+  if (!authorPrefixed(book) && !authorPrefixed(result)
+    && !subtitlesAgree(meaningfulSubtitle(book?.title, seriesNames), meaningfulSubtitle(result?.title, seriesNames))) return false
   const author = normalizeMetadataText(book?.author)
   const other = normalizeMetadataText(result.author)
   if (!author) return true // Discovery is allowed; ambiguity is handled below.

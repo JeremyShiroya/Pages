@@ -1,19 +1,100 @@
 import JSZip from 'jszip'
 import { isRenderableSection } from '~/composables/useTTS'
 import { sanitizeBookHtml } from '~/composables/useHtmlSanitizer'
+import { extractSectionTitle } from '~/composables/useBookChapters'
 
 function parseXml(text) {
   return new DOMParser().parseFromString(text, 'application/xml')
 }
 
+// EPUB content is XHTML, but plenty of files are not well-formed XML (an
+// undeclared &nbsp;, a stray <br>). Strict XML parsing stops at the first error
+// and returns a truncated document, silently cutting the chapter short — so on
+// any parse error the file is read again with the forgiving HTML parser.
+function parseXhtml(text) {
+  const doc = parseXml(text)
+  if (!doc.getElementsByTagName('parsererror').length) return doc
+  return new DOMParser().parseFromString(text, 'text/html')
+}
+
+// One title rule for the whole app: the reader and the book page use
+// extractSectionTitle, so the importer does too ("Page N" means "no title").
 export function inferEpubSectionTitle(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  const heading = doc.querySelector('h1, h2, h3, .chapter-title, .chaptertitle')
-  const firstParagraph = doc.querySelector('body > p, body > div > p')
-  const candidate = heading?.textContent || firstParagraph?.textContent || ''
-  const text = candidate.replace(/\s+/g, ' ').trim()
-  if (!heading && !/^(?:chapter|part|book|section)\s+(?:\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten)\b|^(?:prologue|epilogue|introduction|preface)$/i.test(text)) return null
-  return text && text.length <= 100 ? text : null
+  const title = extractSectionTitle(html, 0)
+  return /^Page \d+$/i.test(title) ? null : title
+}
+
+// Walk up from a TOC anchor to the outermost element it opens, so a split
+// lands before the whole heading block rather than inside a paragraph.
+function hoistAnchor(node, body) {
+  let current = node
+  while (current.parentNode && current.parentNode !== body) {
+    const parent = current.parentNode
+    const first = Array.from(parent.childNodes).find((child) => (
+      child.nodeType === 1 || (child.nodeType === 3 && child.textContent.trim())
+    ))
+    if (first !== current) break
+    current = parent
+  }
+  return current
+}
+
+// Split one spine file at the TOC's #fragment targets. Many EPUBs (Gutenberg,
+// Calibre conversions) put several chapters — or the whole book — in one file;
+// taking one TOC title per file collapsed those books to one or two chapters.
+// Range.cloneContents keeps each piece's wrapping elements, so classes and
+// styles still apply. Returns [{ html, title }] in reading order.
+// A copy of `parent` holding only the content from `start` (inclusive) to
+// `end` (exclusive), with every wrapping element kept. Hand-rolled rather than
+// Range.cloneContents, which some DOM implementations return empty for XML.
+const FOLLOWING = 4
+function cloneSlice(parent, start, end) {
+  const out = parent.cloneNode(false)
+  for (const child of Array.from(parent.childNodes)) {
+    const holdsEnd = !!end && child !== end && child.contains(end)
+    if (end && !holdsEnd && (child === end || end.compareDocumentPosition(child) & FOLLOWING)) break
+    const holdsStart = !!start && child !== start && child.contains(start)
+    const beforeStart = !!start && !holdsStart && child !== start && !(start.compareDocumentPosition(child) & FOLLOWING)
+    if (beforeStart) continue
+    if (holdsStart || holdsEnd) out.appendChild(cloneSlice(child, holdsStart ? start : null, holdsEnd ? end : null))
+    else out.appendChild(child.cloneNode(true))
+  }
+  return out
+}
+
+function splitBodyAtAnchors(doc, body, entries, fileTitle) {
+  const whole = [{ html: body.innerHTML, title: fileTitle ?? entries[0]?.title ?? null }]
+  const fragmentEntries = entries.filter((entry) => entry.fragment)
+  if (!fragmentEntries.length) return whole
+
+  const byId = new Map()
+  body.querySelectorAll('[id], a[name]').forEach((element) => {
+    for (const key of [element.getAttribute('id'), element.getAttribute('name')]) {
+      if (key && !byId.has(key)) byId.set(key, element)
+    }
+  })
+  const targets = []
+  const seen = new Set()
+  for (const entry of fragmentEntries) {
+    const element = byId.get(entry.fragment)
+    if (!element) continue
+    const node = hoistAnchor(element, body)
+    if (seen.has(node)) continue
+    seen.add(node)
+    targets.push({ node, title: entry.title })
+  }
+  if (!targets.length) return whole
+  // DOCUMENT_POSITION_FOLLOWING = 4
+  targets.sort((a, b) => (a.node.compareDocumentPosition(b.node) & 4 ? -1 : 1))
+
+  const pieces = [{ html: cloneSlice(body, null, targets[0].node).innerHTML, title: fileTitle ?? null }]
+  targets.forEach((target, index) => {
+    const end = targets[index + 1]?.node || null
+    pieces.push({ html: cloneSlice(body, target.node, end).innerHTML, title: target.title })
+  })
+  // An empty lead (the first chapter starts the file) hands its file-level
+  // title to nobody; the first chapter keeps its own TOC title.
+  return pieces
 }
 
 // Resolve a relative path against a base file path (POSIX-style)
@@ -248,8 +329,30 @@ export async function extractEpub(file) {
       .map(el => el.getAttribute('idref'))
 
     // ── 6b. Parse TOC for real chapter titles (EPUB3 nav or EPUB2 NCX) ────
-    const normHref = h => decodeURIComponent((h || '').replace(/#.*$/, '').replace(/\\/g, '/'))
-    const hrefTitle = {}
+    // Every TOC entry is kept with its #fragment, keyed by the zip path of the
+    // file it points into (resolved against the TOC document's own folder,
+    // not the OPF's). A file holding several chapters gets all of them.
+    const tocByFile = new Map()
+    const tocByBasename = new Map()
+    const addTocEntry = (fromZipPath, rawHref, rawTitle) => {
+      const title = String(rawTitle || '').replace(/\s+/g, ' ').trim()
+      const [file, fragment = ''] = String(rawHref || '').replace(/\\/g, '/').split('#')
+      if (!title || !file) return
+      let zipPath
+      try {
+        zipPath = resolvePath(fromZipPath, decodeURIComponent(file))
+      } catch {
+        zipPath = resolvePath(fromZipPath, file)
+      }
+      let decodedFragment = fragment
+      try { decodedFragment = decodeURIComponent(fragment) } catch {}
+      const list = tocByFile.get(zipPath) || []
+      if (list.some((entry) => entry.fragment === decodedFragment)) return
+      list.push({ fragment: decodedFragment, title })
+      tocByFile.set(zipPath, list)
+      const base = zipPath.split('/').pop()
+      if (!tocByBasename.has(base)) tocByBasename.set(base, list)
+    }
 
     // Try EPUB3 nav document first
     const navManifestItem = Object.values(manifest).find(m => m.properties.includes('nav'))
@@ -258,7 +361,7 @@ export async function extractEpub(file) {
       const navEntry = zip.file(navZipPath)
       if (navEntry) {
         const navHtml = await navEntry.async('string')
-        const navDoc = parseXml(navHtml)
+        const navDoc = parseXhtml(navHtml)
         const navEls = Array.from(navDoc.querySelectorAll('nav'))
         const tocNav = navEls.find(el =>
           el.getAttribute('epub:type') === 'toc' ||
@@ -268,16 +371,14 @@ export async function extractEpub(file) {
         ) ?? navEls[0]
         if (tocNav) {
           tocNav.querySelectorAll('a[href]').forEach(a => {
-            const href = normHref(a.getAttribute('href'))
-            const title = (a.textContent || '').replace(/\s+/g, ' ').trim()
-            if (href && title && !hrefTitle[href]) hrefTitle[href] = title
+            addTocEntry(navZipPath, a.getAttribute('href'), a.textContent)
           })
         }
       }
     }
 
     // EPUB2 NCX fallback
-    if (!Object.keys(hrefTitle).length) {
+    if (!tocByFile.size) {
       const ncxManifestItem = Object.values(manifest).find(m => m.mediaType === 'application/x-dtbncx+xml')
       if (ncxManifestItem) {
         const ncxZipPath = opfDir + decodeURIComponent(ncxManifestItem.href)
@@ -286,35 +387,35 @@ export async function extractEpub(file) {
           const ncxXml = await ncxEntry.async('string')
           const ncxDoc = parseXml(ncxXml)
           ncxDoc.querySelectorAll('navPoint').forEach(np => {
-            const src = normHref(np.querySelector('content')?.getAttribute('src') || '')
-            const title = (np.querySelector('navLabel text')?.textContent || '').replace(/\s+/g, ' ').trim()
-            if (src && title && !hrefTitle[src]) hrefTitle[src] = title
+            addTocEntry(
+              ncxZipPath,
+              np.querySelector('content')?.getAttribute('src') || '',
+              np.querySelector('navLabel text')?.textContent || '',
+            )
           })
         }
       }
     }
 
-    // Map each spine item to its TOC title (null if not in TOC)
-    const tocTitles = spineIds.map(idref => {
-      const item = manifest[idref]
-      if (!item) return null
-      const itemHref = normHref(item.href)
-      return hrefTitle[itemHref] ?? hrefTitle[itemHref.split('/').pop()] ?? null
-    })
+    const tocEntriesFor = (zipPath) => tocByFile.get(zipPath) || tocByBasename.get(zipPath.split('/').pop()) || []
+    const hasDedicatedToc = tocByFile.size > 0
 
     // ── 7. Extract chapters, resolve images ────────────────────────────────
     const chapters = await Promise.all(
       spineIds.map(async idref => {
         const item = manifest[idref]
-        if (!item) return ''
+        if (!item) return []
         const zipPath = opfDir + decodeURIComponent(item.href)
         const entry = zip.file(zipPath)
-        if (!entry) return ''
+        if (!entry) return []
 
         const html = await entry.async('string')
-        const doc = parseXml(html)
+        const doc = parseXhtml(html)
         const body = doc.querySelector('body')
-        if (!body) return html
+        const tocEntries = tocEntriesFor(zipPath)
+        const fileTitle = tocEntries.find((tocEntry) => !tocEntry.fragment)?.title ?? null
+        // Never store markup that has not been through the sanitizer.
+        if (!body) return [{ html: sanitizeBookHtml(html), title: fileTitle ?? tocEntries[0]?.title ?? null }]
 
         // Resolve <img src> to data URLs
         body.querySelectorAll('img[src]').forEach(img => {
@@ -353,16 +454,19 @@ export async function extractEpub(file) {
           if (href && !/^(https?:|mailto:)/.test(href)) a.removeAttribute('href')
         })
 
-        return sanitizeBookHtml(body.innerHTML)
+        return splitBodyAtAnchors(doc, body, tocEntries, fileTitle)
+          .map((piece) => ({ html: sanitizeBookHtml(piece.html), title: piece.title }))
       })
     )
 
     // ── 8. Assemble final self-contained HTML ──────────────────────────────
     // Filter sections and their TOC titles TOGETHER so tocTitles stays
     // index-aligned with the chapter-break sections in the joined content.
-    const hasDedicatedToc = tocTitles.some(title => title?.trim())
+    // With a real TOC, a section it does not list has no title (front matter,
+    // the second half of a split chapter); without one, titles are inferred.
     const sections = chapters
-      .map((html, i) => ({ html, title: tocTitles[i] || (!hasDedicatedToc ? inferEpubSectionTitle(html) : null) }))
+      .flat()
+      .map((section) => ({ html: section.html, title: section.title || (!hasDedicatedToc ? inferEpubSectionTitle(section.html) : null) }))
       .filter(section => isRenderableSection(section.html))
     const bodyHtml = sections.map(section => section.html).join('\n<hr class="chapter-break"/>\n')
     const styleTag = scopedCss ? `<style>${scopedCss}</style>` : ''

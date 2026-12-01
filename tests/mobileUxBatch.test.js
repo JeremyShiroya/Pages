@@ -548,7 +548,7 @@ describe('mobile UX batch', () => {
     expect(reader).toContain('setReaderMode(queryMode)')
     // The reader page forwards TOC entries for the jump modal.
     const readerPage = read('pages/reader/[id].vue')
-    expect(readerPage).toContain(':toc-items="displayTocItems"')
+    expect(readerPage).toContain(':toc-items="tocItemsForView"')
     expect(readerPage).toContain('@jump-to-toc="goToTocItem"')
   })
 

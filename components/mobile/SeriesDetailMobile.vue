@@ -192,7 +192,7 @@ import { usePagesSettings } from '~/composables/usePagesSettings';
 import { useLibraryFilters } from '~/composables/useLibraryFilters';
 import { useBooks } from '~/composables/useBooks';
 import { ensureSeriesTotal, formatSeriesCollectionProgress, propagateSeriesTotal } from '~/composables/useSeriesProgress';
-import { suggestionCover, suggestionPath, useSeriesSuggestions } from '~/composables/useSeriesSuggestions';
+import { missingSeriesInstallments, trailingPhantomInstallments, suggestionCover, suggestionPath, useSeriesSuggestions } from '~/composables/useSeriesSuggestions';
 import { useTTS } from '~/composables/useTTS';
 import { useToast } from '~/composables/useToast';
 import { bookEditLocation } from '~/composables/useBookEditNavigation';
@@ -271,19 +271,26 @@ const confirmBulkDelete = async () => {
   clearSelection();
 };
 
-const seriesName = computed(() => {
+const safeDecode = (value) => {
   try {
-    return decodeURIComponent(String(route.params.id || 'Series'));
+    return decodeURIComponent(String(value));
   } catch {
-    return String(route.params.id || 'Series');
+    return String(value);
   }
-});
+};
 
+const routeSeriesParam = computed(() => safeDecode(route.params.id || 'Series'));
+
+// Group ids are URI-encoded; the router hands the param back decoded, so both
+// sides are compared decoded. A same-named series by another author has its
+// own id ("Name~author"), so it must be found by id, not by name.
 const series = computed(() => (
-  seriesList.value.find((item) => String(item.id) === String(route.params.id))
-    || seriesList.value.find((item) => item.name === seriesName.value)
+  seriesList.value.find((item) => safeDecode(item.id) === routeSeriesParam.value)
+    || seriesList.value.find((item) => item.name === routeSeriesParam.value)
     || null
 ));
+
+const seriesName = computed(() => series.value?.name || routeSeriesParam.value);
 
 const seriesNavTitle = computed(() => series.value?.name || seriesName.value || 'Series');
 
@@ -306,9 +313,18 @@ const derivedSeriesTotal = computed(() => {
   return totals.length ? Math.max(...totals) : null;
 });
 
-const seriesCountLabel = computed(() => (
-  formatSeriesCollectionProgress(seriesBooks.value.length, derivedSeriesTotal.value)
-));
+// The count leaves out trailing "works count" phantoms, matching the cards.
+const seriesCountLabel = computed(() => {
+  const total = derivedSeriesTotal.value;
+  const phantoms = total
+    ? trailingPhantomInstallments({
+      total,
+      installments: installmentMeta.value || {},
+      owned: seriesBooks.value.map((book) => Number(book.seriesInstallment)).filter((n) => Number.isSafeInteger(n) && n >= 1),
+    }).length
+    : 0;
+  return formatSeriesCollectionProgress(seriesBooks.value.length, total ? total - phantoms : total);
+});
 
 const previewBooks = computed(() => seriesBooks.value.slice(0, 3));
 
@@ -345,6 +361,8 @@ const hideMissing = ref(false);
 
 const suggestionsEnabled = computed(() => (
   settings.value.seriesSuggestions === true
+  // Two authors' series share this name; stored suggestions cannot tell them apart.
+  && !series.value?.sharedName
   && !hideMissing.value
   && filters.value.status !== 'Read'
   && filters.value.status !== 'Reading'
@@ -356,18 +374,13 @@ const suggestionsEnabled = computed(() => (
 const allMissingInstallments = computed(() => {
   const total = derivedSeriesTotal.value;
   if (!Number.isSafeInteger(total) || total < 1) return [];
-
-  const owned = new Set(
-    seriesBooks.value
-      .map((book) => Number(book.seriesInstallment))
-      .filter((installment) => Number.isSafeInteger(installment) && installment >= 1),
-  );
-
-  const missing = [];
-  for (let installment = 1; installment <= total; installment += 1) {
-    if (!owned.has(installment)) missing.push(installment);
-  }
-  return missing;
+  // Trailing "works count" numbers past a complete roster are not books, so
+  // they get no card (they could never be named).
+  return missingSeriesInstallments({
+    books: seriesBooks.value,
+    total,
+    installments: installmentMeta.value || {},
+  });
 });
 
 const missingInstallments = computed(() => (
@@ -385,7 +398,17 @@ const {
   reconcileSeriesWithLibrary,
 } = useSeriesSuggestions(seriesName);
 
-watch([missingInstallments, seriesBooks], async ([missing, books]) => {
+// Keyed on the numbers and owned ids, not on array identity: both computeds
+// return new arrays whenever the stored details change, and the lookup below
+// refreshes those details, so watching the arrays looped forever.
+const missingLookupKey = computed(() => [
+  seriesName.value,
+  missingInstallments.value.join(','),
+  seriesBooks.value.map((book) => book.id).join(','),
+].join('|'));
+watch(missingLookupKey, async () => {
+  const missing = missingInstallments.value;
+  const books = seriesBooks.value;
   if (!import.meta.client || !missing.length || !seriesName.value) return;
   try {
     // Passing the missing numbers lets the composable judge whether its cache

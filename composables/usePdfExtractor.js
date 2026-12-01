@@ -136,20 +136,32 @@ function bucketTextLines(items, tolerance = 3) {
       buckets.push(bucket)
     }
 
-    bucket.items.push({ text, x })
+    bucket.items.push({ text, x, width: Number(item.width) || 0 })
   }
 
   return buckets
     .sort((a, b) => b.y - a.y)
-    .map(line => ({
-      y: line.y,
-      text: line.items
-        .sort((a, b) => a.x - b.x)
-        .map(item => item.text)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim(),
-    }))
+    .map(line => {
+      const items = line.items.sort((a, b) => a.x - b.x)
+      // `spaced` keeps a visible wide gap as "   ", so a contents line with a
+      // right-aligned page number and no dot leaders ("The Boy Who Lived   1")
+      // can still be told apart from a title that merely ends in a number.
+      let spaced = ''
+      items.forEach((item, index) => {
+        const previous = items[index - 1]
+        if (previous) {
+          const charWidth = previous.width && previous.text.length ? previous.width / previous.text.length : 0
+          const gap = previous.width ? item.x - (previous.x + previous.width) : 0
+          spaced += gap > Math.max(12, charWidth * 3) ? '   ' : ' '
+        }
+        spaced += item.text
+      })
+      return {
+        y: line.y,
+        text: items.map(item => item.text).join(' ').replace(/\s+/g, ' ').trim(),
+        spaced: spaced.replace(/ {4,}/g, '   ').trim(),
+      }
+    })
     .filter(line => line.text)
 }
 
@@ -175,7 +187,7 @@ async function collectPdfPageLines(pdf) {
     const lines = bucketTextLines(textContent.items)
 
     if (lines.length) {
-      pageLines.push({ page: pageNum, lines: lines.map(line => line.text) })
+      pageLines.push({ page: pageNum, lines: lines.map(line => line.spaced) })
     }
   }
 
@@ -266,8 +278,9 @@ export function extractVisiblePdfToc(pageLines) {
   const noiseRe = /^(?:page|contents|table\s+of\s+contents)$/i
   let inToc = false
   let pagesScanned = 0
+  let lastTocPage = 0
 
-  for (const { lines } of pageLines) {
+  for (const { page: pdfPage, lines } of pageLines) {
     const candidateLines = lines
       .map(line => line.trim())
       .filter(Boolean)
@@ -315,10 +328,45 @@ export function extractVisiblePdfToc(pageLines) {
     }
 
     if (tocItems.length && entriesOnPage === 0) break
+    if (entriesOnPage) lastTocPage = Number(pdfPage) || lastTocPage
     if (pagesScanned >= 6) break
   }
 
-  return tocItems
+  return alignPrintedPageNumbers(tocItems, pageLines, lastTocPage)
+}
+
+const foldTocText = (value) => String(value || '').toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim()
+
+// A printed contents page lists the BOOK's page numbers, but navigation needs
+// the PDF's own page index. They differ by the cover and front matter (often
+// 5–20 pages), which sent every printed-TOC link that far off. Find where each
+// listed title actually opens (its first appearance near the top of a page
+// after the contents) and shift every entry by the offset most entries agree on.
+export function alignPrintedPageNumbers(tocItems = [], pageLines = [], lastTocPage = 0) {
+  if (!tocItems.length) return tocItems
+  const pages = (pageLines || [])
+    .filter(({ page }) => Number(page) > lastTocPage)
+    .map(({ page, lines = [] }) => ({ page: Number(page), head: ` ${lines.slice(0, 6).map(foldTocText).join(' ')} ` }))
+  const votes = new Map()
+  let checked = 0
+  for (const item of tocItems.slice(0, 20)) {
+    const key = foldTocText(item.title)
+    if (key.length < 4) continue
+    checked += 1
+    const found = pages.find(({ head }) => head.includes(` ${key} `))
+    if (!found) continue
+    const offset = found.page - item.page
+    if (offset < -5 || offset > 80) continue
+    votes.set(offset, (votes.get(offset) || 0) + 1)
+  }
+  const [offset, count] = [...votes.entries()].sort((a, b) => b[1] - a[1])[0] || [0, 0]
+  // Agreement, not one coincidence: two titles (or the only one checked).
+  if (!offset || count < Math.min(2, checked)) return tocItems
+  const lastPage = Math.max(0, ...(pageLines || []).map(({ page }) => Number(page) || 0))
+  return tocItems.map((item) => ({
+    ...item,
+    page: Math.max(1, lastPage ? Math.min(lastPage, item.page + offset) : item.page + offset),
+  }))
 }
 
 // Some books have chapter headings but neither bookmarks nor a printed TOC.
@@ -401,7 +449,7 @@ export async function extractPdf(file) {
     const pageRecords = await collectPdfPageRecords(pdf)
     const pageLinesForToc = pageRecords.map(record => ({
       page: record.page,
-      lines: bucketTextLines(record.items).map(line => line.text),
+      lines: bucketTextLines(record.items).map(line => line.spaced),
     }))
 
     if (!tocItems.length) tocItems = extractVisiblePdfToc(pageLinesForToc)

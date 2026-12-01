@@ -85,6 +85,7 @@ const mobileSettingsRows = computed(() => [
   { label: 'Preferences', icon: 'ri-edit-box-line', to: '/settings/preferences' },
   { label: 'Storage', icon: 'ri-database-2-line', to: '/settings/storage' },
   ...(settings.value.developerMode ? [{ label: 'Connection test', icon: 'ri-base-station-line', to: '/settings/connection' }] : []),
+  ...(settings.value.developerMode ? [{ label: 'App stats', icon: 'ri-bar-chart-box-line', to: '/settings/stats' }] : []),
   ...(canShareApp() ? [{ label: 'Share Pages', icon: 'ri-share-line', type: 'share' }] : []),
   { label: 'About', icon: 'ri-information-line', to: '/settings/about' },
   { label: 'Privacy Policy', icon: 'ri-lock-line', to: '/settings/privacy' },
@@ -97,7 +98,7 @@ const settingsGroups = computed(() => {
     { label: 'Appearance', rows: rows.filter(row => ['Theme', 'Preferences'].includes(row.label)) },
     { label: 'Library', rows: rows.filter(row => ['Storage'].includes(row.label)) },
     { label: 'Pages', rows: rows.filter(row => ['Share Pages', 'About', 'Privacy Policy'].includes(row.label)) },
-    { label: 'Developer', rows: rows.filter(row => ['Connection test', 'Developer Mode'].includes(row.label)) },
+    { label: 'Developer', rows: rows.filter(row => ['Connection test', 'App stats', 'Developer Mode'].includes(row.label)) },
   ].filter(group => group.rows.length)
 })
 

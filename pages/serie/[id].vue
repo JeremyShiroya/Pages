@@ -39,19 +39,25 @@ const route = useRoute();
 const { seriesList, updateBook } = useBooks();
 const seriesTotalRefreshKey = ref('');
 
-const seriesName = computed(() => {
+const safeDecode = (value) => {
   try {
-    return decodeURIComponent(String(route.params.id || 'Series'));
+    return decodeURIComponent(String(value));
   } catch {
-    return String(route.params.id || 'Series');
+    return String(value);
   }
-});
+};
 
+const routeSeriesParam = computed(() => safeDecode(route.params.id || 'Series'));
+
+// Ids are URI-encoded and the router decodes the param, so compare decoded. A
+// same-named series by another author has its own id and is found by it.
 const series = computed(() => (
-  seriesList.value.find((item) => String(item.id) === String(route.params.id))
-    || seriesList.value.find((item) => item.name === seriesName.value)
+  seriesList.value.find((item) => safeDecode(item.id) === routeSeriesParam.value)
+    || seriesList.value.find((item) => item.name === routeSeriesParam.value)
     || null
 ));
+
+const seriesName = computed(() => series.value?.name || routeSeriesParam.value);
 
 const seriesBooks = computed(() => (
   [...(series.value?.books || [])]

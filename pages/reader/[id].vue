@@ -31,7 +31,7 @@
         :readable-chunks="allReadableChunks"
         :section-counts="epubSectionCounts"
         :full-sections="chapterList"
-        :toc-items="displayTocItems"
+        :toc-items="tocItemsForView"
         :open-to-chunk="pagedStartChunk"
         :pdf-figures-loading="pdfFiguresLoading"
         :pdf-figures-progress="pdfFiguresProgress"
@@ -83,7 +83,7 @@
         :readable-chunks="allReadableChunks"
         :section-counts="epubSectionCounts"
         :full-sections="chapterList"
-        :toc-items="displayTocItems"
+        :toc-items="tocItemsForView"
         :open-to-chunk="pagedStartChunk"
         :pdf-figures-loading="pdfFiguresLoading"
         :pdf-figures-progress="pdfFiguresProgress"
@@ -135,7 +135,7 @@
         :readable-chunks="allReadableChunks"
         :section-counts="epubSectionCounts"
         :full-sections="chapterList"
-        :toc-items="displayTocItems"
+        :toc-items="tocItemsForView"
         :open-to-chunk="pagedStartChunk"
         :pdf-figures-loading="pdfFiguresLoading"
         :pdf-figures-progress="pdfFiguresProgress"
@@ -236,7 +236,7 @@
 
       <nav v-if="displayTocItems.length" class="toc-nav" ref="tocNavRef">
         <button
-          v-for="(item, i) in displayTocItems"
+          v-for="(item, i) in tocItemsForView"
           :key="`${item.type}-${item.page ?? item.index}-${i}`"
           class="toc-item"
           :class="{ active: isTocItemActive(item) }"
@@ -360,8 +360,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, toRaw, watch } from 'v
 import { createMobileReaderDomState } from '~/architectures/mobile/readerDomState'
 import { createTabletReaderDomState } from '~/architectures/tablet/readerDomState'
 import { useBooks } from '~/composables/useBooks'
-import { isRenderableSection, buildReadableChunks, buildReadableSectionChunks, useTTS } from '~/composables/useTTS'
-import { extractSectionTitle } from '~/composables/useBookChapters'
+import { isRenderableSection, splitContentSections, buildReadableChunks, buildReadableSectionChunks, useTTS } from '~/composables/useTTS'
+import { extractSectionTitle, innerChapterEntries } from '~/composables/useBookChapters'
 import { useBookStorage } from '~/composables/useBookStorage'
 import { recordBookActivity } from '~/composables/useBookAnalytics'
 import { usePagesSettings } from '~/composables/usePagesSettings'
@@ -371,6 +371,8 @@ import {
   resolveRangePoint,
   wrapSectionHtml,
   collectChunkSpans,
+  charOffsetAtLine,
+  charTopAt,
 } from '~/composables/useChunkSpans'
 import { getPrewarmedReaderContent } from '~/composables/useReaderPrewarm'
 import {
@@ -490,6 +492,8 @@ const openToChunk = (() => {
 // The sentence the reader is on, in BOTH modes. Paged reports it per page turn,
 // scroll resolves it from the anchor line — so switching modes keeps the place.
 const currentReadingChunk = ref(-1)
+// Page mode: the last sentence on the visible page (for the TOC highlight).
+const pageLastChunk = ref(-1)
 
 // Where the paged surface should open. "Open in book" (?chunk=N) wins; otherwise
 // it is the shared reading position, which is what carries a switch out of
@@ -622,11 +626,7 @@ const tocPosition = computed(() => {
   if (!readsAsEpub.value) return null
   const entries = displayTocItems.value
   if (!entries.length) return null
-  let pos = 0
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].index <= currentChapterIdx.value) pos = i
-    else break
-  }
+  const pos = Math.max(0, activeTocPosition.value)
   return { number: pos + 1, total: entries.length, title: entries[pos].title }
 })
 
@@ -723,19 +723,26 @@ function _placeScrollTarget() {
   const el = _readerDom().chunkEls[target.chunk]
   if (!el?.isConnected) return false
   const rect = el.getBoundingClientRect()
-  // Same reading line (80 px) the position tracker saves against.
-  const top = window.scrollY + rect.top - 80 + rect.height * (Number(target.fraction) || 0)
+  // Same reading line (80 px) the position tracker saves against. A character
+  // offset (from a view switch) puts that exact line there.
+  // Measured across every fragment of the sentence: the stored element is its
+  // LAST paragraph piece, whose top is not where the sentence starts.
+  const charTop = target.charOffset > 0 || !Number(target.fraction) ? charTopAt(el, Number(target.charOffset) || 0) : null
+  const top = charTop !== null
+    ? window.scrollY + charTop - 80
+    : window.scrollY + rect.top - 80 + rect.height * (Number(target.fraction) || 0)
   _scrollRestoringPosition = true
   window.scrollTo({ top: Math.max(0, top), behavior: 'instant' })
+  target.placedY = window.scrollY
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (_pendingScrollTarget === target) _scrollRestoringPosition = false
   }))
   return true
 }
 
-function _setScrollTarget(chunk, fraction = 0) {
+function _setScrollTarget(chunk, fraction = 0, charOffset = 0) {
   if (usePagedReader.value || !readsAsEpub.value || !Number.isFinite(chunk) || chunk < 0) return
-  _pendingScrollTarget = { chunk, fraction }
+  _pendingScrollTarget = { chunk, fraction, charOffset }
   nextTick(_placeScrollTarget)
   document.fonts?.ready?.then(() => nextTick(_placeScrollTarget))
 }
@@ -884,10 +891,80 @@ const displayTocItems = computed(() => {
       }))
   }
 
-  return chapterList.value
-    .map((chapter, index) => ({ title: tocTitles.value[index] || chapter.title, index, level: 0, type: 'chapter' }))
+  // With the book's own TOC, a section it leaves untitled is not an entry —
+  // the same rule as the book page's chapter list (chaptersFromHtml).
+  const hasToc = (tocTitles.value || []).some(title => String(title || '').trim())
+  const sectionItems = chapterList.value
+    .map((chapter, index) => ({ title: hasToc ? (tocTitles.value[index] || '') : chapter.title, index, chunk: sectionStartChunk(index), level: 0, type: 'chapter' }))
     .filter(item => item.title && item.title.trim())
     .filter(item => !/^Page \d+$/i.test(item.title))
+  // Chapters whose titles are only paragraphs inside one long section (the
+  // same detection as the book page's chapter list). They point at a sentence.
+  const taken = new Set(sectionItems.map(item => item.chunk))
+  const innerItems = innerTocEntries.value
+    .filter(entry => !taken.has(entry.startChunk))
+    .map(entry => ({ title: entry.title, index: sectionForChunk(entry.startChunk), chunk: entry.startChunk, level: 0, type: 'chapter', inner: true, charOffset: entry.charOffset || 0 }))
+  if (!innerItems.length) return sectionItems
+  return [...sectionItems, ...innerItems].sort((a, b) => a.chunk - b.chunk || (a.inner ? 1 : 0) - (b.inner ? 1 : 0))
+})
+
+// Detected once per book content, after the book is on screen: a whole novel
+// in one section takes a few hundred ms on a phone, which must not delay the
+// open. Until then the TOC shows the book's own entries.
+const innerTocEntries = ref([])
+let _innerTocTimer = null
+watch([rawContent, tocTitles, usePdfReflowView], () => {
+  if (_innerTocTimer) clearTimeout(_innerTocTimer)
+  innerTocEntries.value = []
+  if (!import.meta.client || !readsAsEpub.value || usePdfReflowView.value || !rawContent.value) return
+  _innerTocTimer = setTimeout(() => {
+    _innerTocTimer = null
+    if (readerDisposed) return
+    innerTocEntries.value = detectInnerTocEntries()
+  }, 1200)
+})
+onUnmounted(() => { if (_innerTocTimer) clearTimeout(_innerTocTimer) })
+
+function detectInnerTocEntries() {
+  if (!readsAsEpub.value || usePdfReflowView.value || !rawContent.value) return []
+  const parts = splitContentSections(rawContent.value)
+  const { chunks, sectionCounts } = readableChunkData.value
+  if (parts.length !== sectionCounts.length) return []
+  const sectionChunks = []
+  const sectionStarts = []
+  let offset = 0
+  for (const count of sectionCounts) {
+    sectionStarts.push(offset)
+    sectionChunks.push(chunks.slice(offset, offset + count))
+    offset += count
+  }
+  try {
+    return innerChapterEntries(parts, { tocTitles: tocTitles.value, sectionChunks, sectionStarts })
+  } catch (error) {
+    console.warn('[Reader] Chapter detection failed:', error)
+    return []
+  }
+}
+
+// The TOC entry being read: the last one starting at or before the sentence on
+// screen. Entries inside a section need the sentence, not just the section.
+const activeTocPosition = computed(() => {
+  const entries = displayTocItems.value
+  if (!readsAsEpub.value || !entries.length) return -1
+  let chunk = currentReadingChunk.value >= 0 ? currentReadingChunk.value : sectionStartChunk(currentChapterIdx.value)
+  // In page mode the whole page is "being read": a title lower on it counts.
+  if (usePagedReader.value && pageLastChunk.value > chunk) chunk = pageLastChunk.value
+  let active = -1
+  for (let i = 0; i < entries.length; i += 1) {
+    if (entries[i].chunk <= chunk) active = i
+    else break
+  }
+  return active
+})
+
+const tocItemsForView = computed(() => {
+  const active = activeTocPosition.value
+  return displayTocItems.value.map((item, i) => (item.type === 'pdf' ? item : { ...item, active: i === active }))
 })
 
 const tocEmptyMessage = computed(() => {
@@ -943,29 +1020,22 @@ const activeTtsChunkPage = computed(() => {
   return pageForChunk(pdfManifest.value, activeTtsChunkIndex.value) || 0
 })
 
-// The TOC entry whose section range contains the section being read.
-// Chapters usually span many sections (EPUBs split files per few pages),
-// so an exact index match would almost never highlight anything.
-const activeTocEntryIdx = computed(() => {
-  if (!readsAsEpub.value) return -1
-  const entries = displayTocItems.value
-  if (!entries.length) return -1
-  let active = -1
-  for (const entry of entries) {
-    if (entry.index <= currentChapterIdx.value) active = entry.index
-    else break
-  }
-  return active
-})
-
+// The active entry is decided by activeTocPosition (chapters usually span many
+// sections, and a chapter found inside a section starts mid-section).
 function isTocItemActive(item) {
   if (item.type === 'pdf') return currentPdfPage.value === item.page
-  return item.index === activeTocEntryIdx.value
+  return item.active === true
 }
 
 function goToTocItem(item) {
   if (item.type === 'pdf') {
     pdfViewerRef.value?.scrollToPage(item.page)
+  } else if (item.inner && Number.isFinite(item.chunk)) {
+    // A chapter that starts inside a section: land on its opening sentence.
+    currentChapterIdx.value = item.index
+    currentReadingChunk.value = item.chunk
+    if (usePagedReader.value) void mobileReaderRefs.pagedRef?.value?.goToChunk?.(item.chunk, { chunk: item.chunk, charOffset: item.charOffset || 0 })
+    else void scrollToChunk(item.chunk).then(() => _setScrollTarget(item.chunk, 0, item.charOffset || 0))
   } else {
     // Set the index directly — the mobile paged reader navigates from this
     // prop; scroll readers additionally scroll the section into view.
@@ -994,6 +1064,8 @@ function handleMobilePosition(position) {
   if (Number.isFinite(chunk) && chunk >= 0 && chunk !== currentReadingChunk.value) {
     currentReadingChunk.value = chunk
   }
+  const last = Number(position?.lastChunk)
+  pageLastChunk.value = Number.isFinite(last) ? last : -1
   queueProgressSave()
 }
 
@@ -1083,11 +1155,9 @@ function chunkIndexForCurrentPosition() {
   // Only the section under the anchor line can hold the answer, so map that one
   // rather than forcing the whole book's map to exist first.
   let anchorSection = -1
-  if (import.meta.client) {
-    const anchorEl = document.elementFromPoint(Math.round(window.innerWidth / 2), anchorY)
-    anchorSection = Number(anchorEl?.closest?.('[id^="ch-"]')?.id?.slice(3))
-    if (Number.isFinite(anchorSection)) _mapOneSection(anchorSection)
-  }
+  if (import.meta.client) anchorSection = sectionAtReadingLine(anchorY)
+  if (Number.isFinite(anchorSection) && anchorSection >= 0) _mapOneSection(anchorSection)
+  else anchorSection = NaN
   // Scope the search to just the visible section's chunk range. Iterating the
   // full _chunkEls array from 0 caused off-screen chapters above the viewport
   // (negative getBoundingClientRect().top) to satisfy the `<= anchorY` check,
@@ -1111,9 +1181,25 @@ function chunkIndexForCurrentPosition() {
     if (firstConnected !== -1) return firstConnected
   }
 
-  // Fallback: the first chunk of the section currently in view.
+  // Nothing measurable under the line: keep the sentence already known rather
+  // than snapping to the top of the chapter (that snap, saved, is what sent
+  // readers back to a chapter's start).
+  if (currentReadingChunk.value >= 0) return currentReadingChunk.value
   const chapterIndex = Math.max(0, Math.min(currentChapterIdx.value, chapterList.value.length - 1))
   return Math.max(0, Math.min(chunks.length - 1, sectionStartChunk(chapterIndex)))
+}
+
+// The chapter section under the reading line, looking THROUGH whatever is
+// layered on top (the reader's top bar, a sheet, a toast). A hit-test that
+// stopped at the overlay found no section, and the position fell back to the
+// start of the chapter.
+function sectionAtReadingLine(y) {
+  const x = Math.round(window.innerWidth / 2)
+  for (const el of document.elementsFromPoint?.(x, y) || [document.elementFromPoint(x, y)]) {
+    const index = Number(el?.closest?.('[id^="ch-"]')?.id?.slice(3))
+    if (Number.isFinite(index)) return index
+  }
+  return -1
 }
 
 function requestReadCurrentPosition() {
@@ -1523,7 +1609,15 @@ function _mapOneSection(sectionIndex) {
     state.activeWordMap = null
     state.activeWordMapIdx = -1
   }
-  collectChunkSpans(article, (chunkIdx, span) => { state.chunkEls[chunkIdx] = span })
+  // A sentence running across paragraphs is several spans; keep the FIRST, so
+  // "where this sentence is" means where it starts (the last piece sits lower
+  // and made the reading-line lookup pick the sentence before).
+  const seen = new Set()
+  collectChunkSpans(article, (chunkIdx, span) => {
+    if (seen.has(chunkIdx)) return
+    seen.add(chunkIdx)
+    state.chunkEls[chunkIdx] = span
+  })
   _mappedSections.add(sectionIndex)
 }
 
@@ -1799,10 +1893,8 @@ function updateCurrentChapterFromScroll() {
   // section each frame. Reading a book with dozens of chapters used to call
   // getBoundingClientRect on all of them per scroll frame — the layout thrash
   // is what froze the chapter pill and the whole reader while scrolling.
-  const anchorEl = document.elementFromPoint(Math.round(window.innerWidth / 2), 80)
-  const section = anchorEl?.closest?.('[id^="ch-"]')
-  const index = Number(section?.id?.slice(3))
-  if (!Number.isNaN(index) && index !== currentChapterIdx.value) {
+  const index = sectionAtReadingLine(80)
+  if (index >= 0 && index !== currentChapterIdx.value) {
     currentChapterIdx.value = index
   }
 
@@ -1829,6 +1921,9 @@ function onReaderScroll() {
 }
 
 function handlePdfPageChange(page) {
+  // A PDF viewer that is still mounting after a switch back from Reflow
+  // reports its own first page; the page it is about to land on is the truth.
+  if (_pendingPdfPage) return
   currentPdfPage.value = page
 }
 
@@ -1845,6 +1940,20 @@ async function handlePdfLoaded(payload) {
     currentPdfPage.value = targetPage
     await nextTick()
     await pdfViewerRef.value?.restorePosition?.({ ...resumeLocation.value, pdfPage: targetPage })
+  }
+
+  // Back from Reflow: land on the page the reader was on, then let saving resume.
+  if (_pendingPdfPage && totalPages.value > 0) {
+    const token = _modeSwitchToken
+    const page = Math.max(1, Math.min(totalPages.value, _pendingPdfPage))
+    currentPdfPage.value = page
+    await nextTick()
+    await pdfViewerRef.value?.restorePosition?.({ pdfPage: page })
+    if (token === _modeSwitchToken) {
+      _pendingPdfPage = 0
+      currentPdfPage.value = page
+      releaseSwitchHold(token, -1)
+    }
   }
 
   if (readerDisposed) return
@@ -2190,14 +2299,68 @@ watch([activeTtsChunkIndex, ttsWordIdx], () => {
 
 watch([currentPdfPage, currentChapterIdx, currentReadingChunk], queueProgressSave)
 
-// Original ⇄ Reflow. The two views count in different units — fixed pages on one
-// side, reflowed text chunks on the other — so the PAGE is what carries across.
-// Reflow keeps one section per page, which makes the mapping exact in both
-// directions.
+// ── View switches ──────────────────────────────────────────────────────────
+// Page ⇄ scroll and Original ⇄ Reflow each tear one reading surface down and
+// build another that knows nothing of where the reader was. The hand-over is
+// done in one place, the same way for every switch:
 //
-// Leaving Reflow tears the reflow down (it is only computed while in use), so
-// the page under the reader is recorded as it moves rather than read back after
-// the fact.
+//  1. The target is decided SYNCHRONOUSLY, in a pre-flush watcher, before the
+//     new surface renders. The paged surface reads its start from
+//     currentReadingChunk when it mounts; deciding after an await let it mount
+//     on a stale value (a PDF's own units, or none at all) and open on page one
+//     of the book — and that is what the next save then recorded.
+//  2. Saving is held (_scrollRestoringPosition) from that moment until the new
+//     surface has landed, so nothing the swap does on the way (the window
+//     scroll resetting to the top, the PDF viewer starting on page 1, the paged
+//     surface's first render) can be written down as the reader's position.
+//  3. The new surface is told explicitly where to go once it exists, and the
+//     hold is released two frames after it gets there.
+let _pendingPdfPage = 0
+
+function releaseSwitchHold(token, chunk) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (token !== _modeSwitchToken || readerDisposed) return
+    _scrollRestoringPosition = false
+    if (Number.isFinite(chunk) && chunk >= 0) currentReadingChunk.value = chunk
+    void flushPendingSave()
+  }))
+}
+
+// Land a text surface (paged or scroll, EPUB or reflowed PDF) on a chunk.
+async function landTextSurface(target, token, charOffset = 0) {
+  try {
+    await nextTick()
+    if (token !== _modeSwitchToken) return
+    if (usePagedReader.value) {
+      // Mounted with start-chunk already pointing here; landing again covers a
+      // surface that was kept and only re-rendered. The character offset picks
+      // the page holding the exact line, not the page where the sentence starts.
+      await mobileReaderRefs.pagedRef?.value?.goToChunk?.(target, { chunk: target, charOffset })
+    } else {
+      // Held on the exact line until the reader touches the screen, through
+      // chapters mounting and fonts arriving (see _placeScrollTarget).
+      // First the full jump (mounts the chapter, waits for fonts and images),
+      // then the exact line on top of it.
+      await nextTick()
+      await scrollToChunk(target)
+      if (token !== _modeSwitchToken) return
+      _setScrollTarget(target, 0, charOffset)
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    }
+  } finally {
+    if (token === _modeSwitchToken) {
+      _scrollRestoringPosition = true
+      releaseSwitchHold(token, target)
+    }
+  }
+}
+
+// Original ⇄ Reflow. The two views count in different units — fixed pages on
+// one side, reflowed text chunks on the other — so the PAGE is what carries
+// across. Reflow keeps one section per page, which makes the mapping exact in
+// both directions. Leaving Reflow tears the reflow down (it is only computed
+// while in use), so the page under the reader is recorded as it moves rather
+// than read back after the fact.
 const reflowPageInView = ref(0)
 
 watch([currentChapterIdx, usePdfReflowView], () => {
@@ -2206,65 +2369,94 @@ watch([currentChapterIdx, usePdfReflowView], () => {
   if (page) reflowPageInView.value = page
 })
 
-watch(usePdfReflowView, async (reflowing) => {
-  if (!isPdfBook.value) return
-  await nextTick()
+watch(usePdfReflowView, (reflowing, wasReflowing) => {
+  if (!isPdfBook.value || reflowing === wasReflowing) return
+  const token = ++_modeSwitchToken
+  _scrollRestoringPosition = true
 
   if (reflowing) {
+    const page = Math.max(1, Number(currentPdfPage.value) || Number(book.value?.readingPdfPage) || 1)
     const sections = pdfReflow.value?.sections || []
-    const index = sections.findIndex((section) => section.page >= currentPdfPage.value)
+    const index = sections.findIndex((section) => section.page >= page)
     const target = index === -1 ? Math.max(0, sections.length - 1) : index
+    const chunk = sectionStartChunk(target)
     currentChapterIdx.value = target
-    mountSection(target)
-    currentReadingChunk.value = sectionStartChunk(target)
+    currentReadingChunk.value = chunk
+    reflowPageInView.value = sections[target]?.page || page
+    void landTextSurface(chunk, token)
     return
   }
 
-  // Back to the fixed page the reflowed section came from.
-  const page = reflowPageInView.value
-  if (page) {
-    currentPdfPage.value = page
-    nextTick(() => pdfViewerRef.value?.scrollToPage?.(page, 'instant'))
-  }
+  // Back to the fixed page the reflowed section came from. The PDF viewer is
+  // mounting from scratch: it lands on this page once it has loaded (see
+  // handlePdfLoaded), and until then its own "page 1" is not a position.
+  const page = Math.max(1, Number(reflowPageInView.value) || Number(currentPdfPage.value) || 1)
+  _pendingPdfPage = page
+  currentPdfPage.value = page
+  // A viewer that never loads (no file, a broken one) must not hold saving off.
+  setTimeout(() => {
+    if (token !== _modeSwitchToken || !_pendingPdfPage) return
+    _pendingPdfPage = 0
+    releaseSwitchHold(token, -1)
+  }, 8000)
 })
 
-// Page ⇄ scroll. Each surface is built fresh with no idea where the other one
-// was, so the position is handed over explicitly. The paged reader takes it as
-// its `start-chunk` prop; scroll mode has to be told to go there once its
-// sections exist.
+// Page ⇄ scroll. The target is read here, synchronously, before the old surface
+// is torn down: the swap resets the window scroll, and those scroll events used
+// to resolve the top of the book as the new position (and save it) before the
+// hand-over ran.
 //
-// The target is read synchronously, before the old surface is torn down: the
-// swap resets the window scroll, and those scroll events used to resolve the
-// top of the book as the new position (and save it) before the hand-over ran.
-// Position tracking is held off until the new surface has landed.
-watch(usePagedReader, async (paged) => {
+// The place is read character-exact from the surface being LEFT (it is still
+// mounted in this pre-flush watcher): the first character on the page, or the
+// first character on the reading line. Landing the new surface on that same
+// character makes every switch a fixed point — the page holds that line, and
+// that line is what the page reports back — so any number of switches comes
+// back to the same page and top line. Landing on the sentence's start instead
+// drifted a page whenever a sentence crossed a page break, and the scroll view
+// put the sentence at the very top, so the reading line read the NEXT sentence.
+watch(usePagedReader, (paged) => {
   if (!readsAsEpub.value) return
-  const target = currentReadingChunk.value
+  let target = currentReadingChunk.value
+  let charOffset = 0
+  try {
+    if (paged) {
+      // Leaving scroll mode.
+      // A parked landing counts only while the view is still exactly where it
+      // was put; any scroll since (touch, keyboard, scrollbar) is the new place.
+      const parked = _pendingScrollTarget
+        && Number.isFinite(_pendingScrollTarget.placedY)
+        && Math.abs(window.scrollY - _pendingScrollTarget.placedY) < 2
+      if (!parked) {
+        // The sentence comes from the scroll tracker (kept current while the
+        // reader scrolls). Hit-testing now would hit the settings sheet the
+        // switch is made from, not the page. The line inside it is pure
+        // geometry, which the sheet does not affect.
+        charOffset = charOffsetAtLine(_readerDom().chunkEls[target], 80)
+      } else {
+        // Still parked on a landing the reader has not moved from.
+        target = _pendingScrollTarget.chunk
+        charOffset = _pendingScrollTarget.charOffset || 0
+      }
+    } else {
+      // Leaving page mode.
+      const pos = mobileReaderRefs.pagedRef?.value?.getPosition?.()
+      if (Number.isFinite(pos?.firstChunkOfPage) && pos.firstChunkOfPage >= 0) {
+        target = pos.firstChunkOfPage
+        charOffset = Number(pos.charOffset) || 0
+      }
+    }
+  } catch (error) {
+    console.warn('[Reader] Could not read the exact line before switching:', error)
+  }
   if (!Number.isFinite(target) || target < 0) return
   const token = ++_modeSwitchToken
   _scrollRestoringPosition = true
+  currentReadingChunk.value = target
   currentChapterIdx.value = sectionForChunk(target)
-
-  try {
-    if (paged) {
-      // The paged reader remounts with start-chunk already pointing here.
-      await nextTick()
-      await mobileReaderRefs.pagedRef?.value?.goToChunk?.(target)
-    } else {
-      await nextTick()
-      await nextTick()
-      await scrollToChunk(target)
-      _scrollRestoringPosition = true
-    }
-  } finally {
-    // Two frames for the scroll the jump caused to be delivered and ignored.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (token !== _modeSwitchToken || readerDisposed) return
-      _scrollRestoringPosition = false
-      currentReadingChunk.value = target
-      void flushPendingSave()
-    }))
-  }
+  // The paged surface mounts with this as its start position.
+  resumeLocation.value = { ...(resumeLocation.value || {}), chunk: target, charOffset,
+    section: undefined, pageInSection: undefined, layout: undefined, scrollFraction: undefined }
+  void landTextSurface(target, token, charOffset)
 })
 
 watch(tocOpen, async (open) => {

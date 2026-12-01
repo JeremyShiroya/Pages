@@ -33,7 +33,7 @@
 // unmounted sections used to freeze the reader mid-scroll.
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { wrapSectionHtml, collectChunkSpans, buildTextIndex, resolveRangePoint } from "~/composables/useChunkSpans";
+import { wrapSectionHtml, collectChunkSpans, chunkTextIndex, charRectInChunk } from "~/composables/useChunkSpans";
 
 const props = defineProps({
   bookId: { type: [String, Number], default: "" },
@@ -77,6 +77,10 @@ const sectionPages = ref(1);
 const animate = ref(false);
 
 let chunkEls = new Map();
+// A sentence running across paragraphs is wrapped as several spans. chunkEls
+// keeps the last one (what highlighting and visibility were built on); landing
+// on a sentence needs where it STARTS.
+let chunkFirstEls = new Map();
 let renderToken = 0;
 
 const stride = computed(() => props.geometry.width + props.geometry.gap);
@@ -151,13 +155,18 @@ const pageForChunkEl = (el) => {
 
 const trackingReady = ref(false);
 
+let lastReportedChunk = -1;
 const emitPosition = () => {
   if (!trackingReady.value) return;
+  lastReportedChunk = firstChunkOnCurrentPage();
   emit("position-change", {
     section: section.value,
     pageInSection: page.value,
     sectionPages: sectionPages.value,
-    chunk: firstChunkOnCurrentPage(),
+    chunk: lastReportedChunk,
+    // The last sentence showing, so a chapter whose title is further down this
+    // page counts as the one being read.
+    lastChunk: lastChunkOnCurrentPage(),
   });
   // The parent journals this location before starting its database write.
   // The old section/page localStorage key is migration-only now.
@@ -180,7 +189,11 @@ const renderSection = async (index, targetPage = 0) => {
     ? wrapSectionHtml(html, (props.readableChunks || []).slice(base, base + count), base)
     : html;
   chunkEls = new Map();
-  collectChunkSpans(el, (chunkIdx, span) => chunkEls.set(chunkIdx, span));
+  chunkFirstEls = new Map();
+  collectChunkSpans(el, (chunkIdx, span) => {
+    chunkEls.set(chunkIdx, span);
+    if (!chunkFirstEls.has(chunkIdx)) chunkFirstEls.set(chunkIdx, span);
+  });
 
   await nextTick();
   await document.fonts?.ready;
@@ -267,18 +280,23 @@ const relayoutTarget = () => navTarget ?? { chunk: firstChunkOnCurrentPage(), sa
 
 // The page that holds a chunk (or the exact saved character within it) in the
 // layout as it is right now.
-const pageForTarget = (chunkIdx, saved) => {
-  let target = pageForChunkEl(chunkEls.get(chunkIdx)) ?? 0;
-  if (saved?.charOffset > 0 && chunkEls.has(chunkIdx)) {
-    const { map } = buildTextIndex(chunkEls.get(chunkIdx));
-    const point = resolveRangePoint(map, Math.min(map.length - 1, saved.charOffset), 1);
-    if (point) {
-      const range = document.createRange();
-      range.setStart(point.node, point.offset);
-      range.setEnd(point.node, Math.min(point.node.length, point.offset + 1));
-      const rect = range.getBoundingClientRect();
+const pageForTarget = (chunkIdx, savedPosition) => {
+  // A saved position refines the landing only when it describes THIS chunk.
+  // The reader hands over the position it was opened with; after a switch from
+  // scroll mode the target is wherever the reader scrolled to, and applying the
+  // old page number (same chapter, same layout) put them back on the page they
+  // had opened on.
+  const saved = savedPosition && Number(savedPosition.chunk) === chunkIdx ? savedPosition : null;
+  const first = chunkFirstEls.get(chunkIdx) || chunkEls.get(chunkIdx);
+  let target = pageForChunkEl(first) ?? 0;
+  if (saved?.charOffset > 0 && first) {
+    // Counted across every fragment of the sentence. An unmeasurable point
+    // (empty rect) keeps the sentence's own page rather than page one.
+    const rect = charRectInChunk(first, saved.charOffset);
+    if (rect) {
       const base = contentRef.value.getBoundingClientRect();
-      target = Math.floor((rect.left - base.left + 2) / stride.value);
+      const page = Math.floor((rect.left - base.left + 2) / stride.value);
+      if (page >= target) target = page;
     }
   }
   if (saved?.section === section.value && saved?.layout === currentLayout()) {
@@ -355,7 +373,7 @@ const firstVisibleCharacter = () => {
   const el = chunkEls.get(firstChunkOnCurrentPage());
   const viewport = currentPageRect();
   if (!el || !viewport) return 0;
-  const { map } = buildTextIndex(el);
+  const { map } = chunkTextIndex(el);
   const range = document.createRange();
   for (let i = 0; i < map.length; i++) {
     const point = map[i];
@@ -366,6 +384,21 @@ const firstVisibleCharacter = () => {
     if (rect.right > viewport.left + 1 && rect.left < viewport.right - 1 && rect.bottom > viewport.top && rect.top < viewport.bottom) return i;
   }
   return 0;
+};
+
+// The highest-numbered sentence with any part on the visible page.
+const lastChunkOnCurrentPage = () => {
+  const viewport = currentPageRect();
+  if (!viewport?.width) return -1;
+  // Walk forward from the page's first sentence until one starts past it:
+  // only the sentences on this page are measured, not the whole chapter.
+  let last = lastReportedChunk;
+  for (let idx = Math.max(0, lastReportedChunk); chunkFirstEls.has(idx); idx += 1) {
+    const rect = chunkFirstEls.get(idx).getBoundingClientRect();
+    if (rect.left >= viewport.right - 1) break;
+    last = idx;
+  }
+  return last;
 };
 
 // First chunk whose span starts on (or after) the visible page — where
@@ -633,6 +666,9 @@ onMounted(async () => {
 // asynchronously) still gets honoured, once.
 watch(() => props.startChunk, async (chunk) => {
   if (_landed || chunk < 0 || !props.sections.length) return;
+  // Our own report echoed back (the parent keeps the reading chunk in step
+  // with this surface): the reader is already there.
+  if (chunk === lastReportedChunk) return;
   await goToChunk(chunk, props.startPosition);
   if (_geometrySettled) _landed = true;
 });
@@ -643,7 +679,18 @@ onUnmounted(() => {
   renderToken += 1;
 });
 
-defineExpose({ nextPage, prevPage, goToSection, goToSectionPage, goToChunk, getPosition });
+// A jump the reader asks for (TOC, a view switch, Page Sync, a highlight) is a
+// landing in its own right: the open-time start position must stop applying.
+// Otherwise this surface's own position reports — the first sentence on the
+// page, which often began on the page before — came back as a new start
+// chunk, landed one page earlier, reported again, and walked the reader back
+// page by page until it reached the position the book was opened at.
+const jumpToChunk = (chunkIdx, savedPosition = null) => {
+  _landed = true;
+  return goToChunk(chunkIdx, savedPosition);
+};
+
+defineExpose({ nextPage, prevPage, goToSection, goToSectionPage, goToChunk: jumpToChunk, getPosition });
 </script>
 
 <style scoped>
