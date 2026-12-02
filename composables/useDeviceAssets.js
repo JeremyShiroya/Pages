@@ -125,6 +125,17 @@ export const useDeviceAssets = () => {
     }
   }
 
+  // The file as base64 text (no data: prefix), or null when it is missing.
+  const readBase64 = async (subdir, name) => {
+    if (!assetsAvailable()) return null
+    try {
+      const { data } = await Filesystem.readFile({ path: fullPath(subdir, name), directory: Directory.Data })
+      return typeof data === 'string' ? data : null
+    } catch {
+      return null
+    }
+  }
+
   const getUri = async (subdir, name) => {
     if (!assetsAvailable()) return null
     try {
@@ -154,5 +165,5 @@ export const useDeviceAssets = () => {
     }
   }
 
-  return { saveBase64, saveArrayBuffer, readArrayBuffer, getUri, exists, remove }
+  return { saveBase64, saveArrayBuffer, readArrayBuffer, readBase64, getUri, exists, remove }
 }

@@ -493,4 +493,41 @@ export async function extractEpub(file) {
   }
 }
 
+// Only the cover, as a data: URL (or null). Same choice as extractEpub —
+// cover-image property, then <meta name="cover">, then the first image — but
+// reads that one image instead of the whole book. Used to bring back a cover
+// whose file was lost (cleared app data, a restore from an older backup).
+export async function extractEpubCover(file) {
+  try {
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    const containerXml = await zip.file('META-INF/container.xml')?.async('string')
+    const opfPath = containerXml && parseXml(containerXml).querySelector('rootfile')?.getAttribute('full-path')
+    if (!opfPath || opfPath.includes('..')) return null
+    const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : ''
+    const opfDoc = parseXml(await zip.file(opfPath).async('string'))
+    const items = {}
+    opfDoc.querySelectorAll('manifest item').forEach(el => {
+      items[el.getAttribute('id')] = {
+        href: el.getAttribute('href') || '',
+        mediaType: (el.getAttribute('media-type') || '').toLowerCase(),
+        properties: (el.getAttribute('properties') || '').toLowerCase(),
+      }
+    })
+    const images = Object.values(items).filter(m => m.mediaType.startsWith('image/'))
+    const metaId = opfDoc.querySelector('metadata meta[name="cover"]')?.getAttribute('content')
+    const candidates = [
+      images.find(m => m.properties.includes('cover-image')),
+      metaId && items[metaId]?.mediaType.startsWith('image/') ? items[metaId] : null,
+      images[0],
+    ].filter(Boolean)
+    for (const item of candidates) {
+      const entry = zip.file(opfDir + decodeURIComponent(item.href))
+      if (entry) return toDataUrl(await entry.async('uint8array'), item.mediaType)
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 export const useEpubExtractor = () => ({ extractEpub })

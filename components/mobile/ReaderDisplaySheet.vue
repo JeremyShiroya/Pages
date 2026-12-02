@@ -555,7 +555,4 @@ onBeforeUnmount(() => {
 .rds-enter-active .rds-sheet, .rds-leave-active .rds-sheet { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .rds-enter-from, .rds-leave-to { opacity: 0; }
 .rds-enter-from .rds-sheet, .rds-leave-to .rds-sheet { transform: translateY(100%); }
-@media (prefers-reduced-motion: reduce) {
-  .rds-enter-active .rds-sheet, .rds-leave-active .rds-sheet { transition: none; }
-}
 </style>

@@ -13,10 +13,6 @@ export function coverPlaceholder(title) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-export function isPlaceholderCover(value) {
-  return !value || String(value).startsWith('data:image/svg+xml')
-}
-
 // Swap a broken <img> to the placeholder once (guarding against loops if the
 // placeholder itself somehow errored).
 export function onCoverError(event, title) {

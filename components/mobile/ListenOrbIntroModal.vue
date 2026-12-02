@@ -271,8 +271,4 @@ const finish = () => updateSettings({ listenOrbIntroSeen: true })
   transform: scale(1.06);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .loi-orb { animation: none; }
-  .loi-enter-active .loi-card { transition: none; }
-}
 </style>

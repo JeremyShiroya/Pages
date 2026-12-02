@@ -68,11 +68,6 @@ export async function downloadLocalVoice(voice) {
   return promise
 }
 
-export async function cancelLocalVoiceDownload() {
-  if (!onAndroid()) return
-  await LocalSpeech.cancelDownload()
-}
-
 export async function prepareLocalSpeech(voice) {
   await observeProgress()
   return LocalSpeech.prepare({ voice })

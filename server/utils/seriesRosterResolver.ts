@@ -1,6 +1,6 @@
 // Phase 0 Deliverable 5: Series Roster Reconciliation & Total Resolver for Pages Intelligence Engine v3.0
 
-import { CanonicalSeries, SeriesRosterEntry, EvidenceItem, SeriesTotalStatus } from './seriesDomainTypes';
+import { SeriesRosterEntry, SeriesTotalStatus } from './seriesDomainTypes';
 
 export interface RosterReconciliationResult {
   reconciledRoster: SeriesRosterEntry[];

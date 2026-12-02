@@ -156,8 +156,4 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 @keyframes sy-fade { from { opacity: 0; } }
 @keyframes sy-pop { from { opacity: 0; transform: scale(1.06); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .synopsis-overlay,
-  .synopsis-sheet { animation: none; }
-}
 </style>

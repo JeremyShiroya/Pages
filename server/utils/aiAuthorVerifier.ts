@@ -33,7 +33,7 @@ type AiProviderConfig = {
 
 // Evergreen alias — a pinned version retires and 404s on new keys.
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
-import { DEFAULT_GROQ_MODEL, resolveGroqModel } from './groqModel'
+import { resolveGroqModel } from './groqModel'
 // Explicitly avoid the retired Qwen3.6-27B alias; production defaults to Llama.
 
 function compact(value: unknown) {

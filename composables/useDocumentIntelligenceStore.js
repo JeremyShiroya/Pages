@@ -1,6 +1,5 @@
 import { openLibraryDB, nextTimestamp, toPlainRecord } from '~/composables/useLibraryStore'
 import { INTELLIGENCE_VERSION } from '~/composables/documentIntelligence'
-import { withDocumentType } from '~/composables/useDocumentReview'
 import { applyVerifiedMetadata } from '~/composables/documentIdentity'
 
 export const useDocumentIntelligenceStore = () => {

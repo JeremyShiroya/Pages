@@ -222,10 +222,4 @@ const onClick = (id) => {
   transition: transform 0.3s ease;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .toast-enter-active,
-  .toast-leave-active {
-    transition: opacity 0.2s ease;
-  }
-}
 </style>

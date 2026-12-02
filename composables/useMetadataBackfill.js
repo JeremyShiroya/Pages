@@ -39,13 +39,6 @@ export function bookNeedsMetadata(book) {
   return missingMetadataFields(book).length > 0
 }
 
-const normalizeForMatch = (value) => String(value ?? '')
-  .normalize('NFD')
-  .replace(/\p{Diacritic}/gu, '')
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, ' ')
-  .trim()
-
 export const metadataResultMatchesBook = metadataCandidateMatches
 export const bestMetadataResultForBook = selectMetadataCandidate
 

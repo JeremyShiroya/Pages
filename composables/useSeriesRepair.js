@@ -53,8 +53,6 @@ export function reconcileAndRepairBookSeries(book, candidateResults = []) {
   }
 
   // Filter candidates that match book title/author
-  const bookTitleNorm = normalizeText(book.title)
-  const bookAuthorNorm = normalizeText(book.author)
 
   const matchingCandidates = candidateResults.filter((candidate) => metadataCandidateMatches(book, candidate))
 

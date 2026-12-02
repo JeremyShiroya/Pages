@@ -3,8 +3,8 @@
     <!-- Per-page illustrations drawn inline so they inherit the theme's
          brand colours in light AND dark mode (a PNG can't). -->
     <div v-if="illustration" class="empty-illustration" aria-hidden="true">
-      <img v-if="illustration === 'library' || illustration === 'books'" class="empty-illustration-img" src="/images/Empty State 2.png" alt="" />
-      <img v-else-if="illustration === 'series'" class="empty-illustration-img" src="/images/Empty State 3.png" alt="" />
+      <img v-if="illustration === 'library' || illustration === 'books'" class="empty-illustration-img" src="/images/Empty State 2.webp" alt="" />
+      <img v-else-if="illustration === 'series'" class="empty-illustration-img" src="/images/Empty State 3.webp" alt="" />
       <img v-else-if="illustration === 'favourites'" class="empty-illustration-img" :src="favouritesArt" alt="" />
       <img v-else-if="illustration === 'playlists'" class="empty-illustration-img" :src="playlistsArt" alt="" />
 
@@ -209,13 +209,4 @@ defineProps({
   50% { transform: translateY(-6px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .empty-illustration,
-  .empty-title,
-  .empty-description,
-  .empty-action,
-  .art-float {
-    animation: none;
-  }
-}
 </style>

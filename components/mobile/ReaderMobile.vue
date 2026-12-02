@@ -750,14 +750,6 @@ import { isNativeCapacitorPlatform } from "~/composables/useNativePlatform";
 import { usePagesSettings } from "~/composables/usePagesSettings";
 import { wrapSectionHtml, collectChunkSpans } from "~/composables/useChunkSpans";
 import {
-  PDF_ZOOM_MAX,
-  PDF_ZOOM_MIN,
-  PDF_ZOOM_STEP,
-  READER_FONT_OPTIONS,
-  READER_FONT_SIZE_MAX,
-  READER_FONT_SIZE_MIN,
-  READER_LINE_SPACING_OPTIONS,
-  READER_WEIGHT_OPTIONS,
   readerFontStack,
   readerPrefsLayoutHash,
   useMobileReaderPrefs,
@@ -856,7 +848,6 @@ const route = useRoute();
 const {
   ttsBook,
   ttsStatus,
-  ttsProgress,
   ttsChunkIdx,
   ttsChapterBoundaries,
   ttsSpeed,
@@ -870,10 +861,7 @@ const {
   ttsWordIdx,
   ttsBoundaries,
   ttsPlaybackClock,
-  elapsedTime,
-  totalTime,
   togglePlay,
-  skipChunks,
   skipSeconds,
   seekToProgress,
   seekToChunk,
@@ -936,30 +924,7 @@ const isOffline = ref(false);
 
 // ── Display preferences + paged reading (ReadEra-style) ─────────────────────
 
-const { prefs, updatePrefs } = useMobileReaderPrefs();
-const fontOptions = READER_FONT_OPTIONS;
-const weightOptions = READER_WEIGHT_OPTIONS;
-const lineSpacingOptions = READER_LINE_SPACING_OPTIONS;
-
-const stepFontSize = (delta) => {
-  updatePrefs({
-    fontSize: Math.max(
-      READER_FONT_SIZE_MIN,
-      Math.min(READER_FONT_SIZE_MAX, prefs.value.fontSize + delta),
-    ),
-  });
-};
-
-// Original View page zoom. 1.0 is fit-to-width; magnified pages stay inside a
-// fixed page viewport, matching document readers such as WPS.
-const pdfZoomMin = PDF_ZOOM_MIN;
-const pdfZoomMax = PDF_ZOOM_MAX;
-
-const stepPdfZoom = (direction) => {
-  const next = (prefs.value.pdfZoom || 1) + direction * PDF_ZOOM_STEP;
-  updatePrefs({ pdfZoom: Math.max(PDF_ZOOM_MIN, Math.min(PDF_ZOOM_MAX, next)) });
-};
-
+const { prefs } = useMobileReaderPrefs();
 const usePagedReader = computed(() => !props.isPdfBook && prefs.value.readingMode === "page");
 
 // `isPdfBook` means "render as a fixed page" — a reflowed PDF is false there,
@@ -1412,14 +1377,6 @@ const chapterLabel = computed(() => {
   if (props.tocPosition?.title) return props.tocPosition.title;
   if (props.currentChapterTitle) return props.currentChapterTitle;
   return `Chapter ${props.currentChapterIdx + 1}`;
-});
-
-const currentVoiceName = computed(() => {
-  if (useOfflineVoice.value) {
-    return deviceVoiceOptions.value.find((v) => v.id === activeVoiceId.value)?.name || OFFLINE_VOICE.name;
-  }
-  const voice = ttsVoices.value.find((item) => item.id === ttsVoiceId.value);
-  return voice ? voice.name : "Switch narrator";
 });
 
 // Route a picker choice to the right setter: a "native:N" id selects a device
@@ -2042,21 +1999,6 @@ const listenStartChunk = computed(() => {
   return listenEpubPageRange.value?.start ?? sectionStartChunkLocal(listenSectionIdx.value);
 });
 
-const listenChunkCount = computed(() => {
-  if (props.isPdfBook) {
-    return (props.pdfManifest?.chunks || []).filter(
-      (item) => item.page === listenPdfPage.value,
-    ).length;
-  }
-  return listenEpubPageRange.value?.count
-    ?? ((props.sectionCounts || [])[listenSectionIdx.value] || 0);
-});
-
-const listenChunks = computed(() => (props.readableChunks || []).slice(
-  listenStartChunk.value,
-  listenStartChunk.value + listenChunkCount.value,
-));
-
 const activeListenChunk = computed(() => (
   isThisBookNarrating.value ? ttsPlayingChunkIdx.value : -1
 ));
@@ -2448,11 +2390,6 @@ const retryNaturalVoices = async () => {
   } finally {
     retryingOnlineVoices.value = false;
   }
-};
-
-const chooseVoice = (voiceId) => {
-  applyVoiceChoice(voiceId);
-  voicePickerOpen.value = false;
 };
 
 const cycleSpeed = () => {
@@ -3221,13 +3158,6 @@ onUnmounted(() => {
   background: transparent;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .listen-orb-core,
-  .listen-orb-halo,
-  .listen-orb-ring {
-    transform: none;
-  }
-}
 
 .listen-title {
   margin: 16px 0 2px;
@@ -3895,14 +3825,6 @@ onUnmounted(() => {
   .listen-text-inner { font-size: 15px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .listen-generated-word {
-    transition: none;
-  }
-
-  .listen-sentence-enter-active,
-  .listen-sentence-leave-active { transition: none; }
-}
 
 /* Offscreen page-map measurer: participates in layout (visibility, not
    display, keeps real geometry) but is invisible and untouchable. */

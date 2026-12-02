@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         }
         enableEdgeToEdge();
+        lockTextZoom();
         installRenderProcessGoneHandler();
         // Cold start from the system "Open with" sheet: the web layer isn't
         // loaded yet, so just park the document until JS asks for it.
@@ -84,6 +85,20 @@ public class MainActivity extends BridgeActivity {
             controller.setAppearanceLightStatusBars(true);
             controller.setAppearanceLightNavigationBars(true);
         }
+    }
+
+    /**
+     * Every phone renders the app at the same text size.
+     *
+     * WebView multiplies all page text by the system font-size setting, so a
+     * phone set to "Large" text got bigger labels than their boxes were drawn
+     * for: clipped buttons, wrapped titles, a different-looking app. Reading
+     * size is the reader's own setting (Display sheet), so the system scale is
+     * not applied on top.
+     */
+    private void lockTextZoom() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        getBridge().getWebView().getSettings().setTextZoom(100);
     }
 
     private void installRenderProcessGoneHandler() {

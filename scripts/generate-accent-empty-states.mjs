@@ -14,9 +14,9 @@ import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 const SOURCES = {
-  favourites: 'public/images/Favourites empty-state.png',
-  playlists: 'public/images/Playlist empty-state.png',
-  reading: 'public/images/Empty State 1.png',
+  favourites: 'design-assets/empty-states/Favourites empty-state.png',
+  playlists: 'design-assets/empty-states/Playlist empty-state.png',
+  reading: 'design-assets/empty-states/Empty State 1.png',
 }
 // Same ids and colours as utils/accentPalette.js (light-theme shade).
 const ACCENTS = {

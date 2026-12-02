@@ -6,6 +6,7 @@
     <DevicePermissionModal />
     <AppUpdateModal />
     <BackupPrompt />
+    <WebViewUpdatePrompt />
   </NuxtLayout>
 </template>
 
@@ -17,4 +18,5 @@ import BackupPrompt from '~/components/shared/BackupPrompt.vue'
 import DevicePermissionModal from '~/components/shared/DevicePermissionModal.vue'
 import ToastComp from '~/components/shared/ToastComp.vue'
 import SpeechDownloadStatus from '~/components/shared/SpeechDownloadStatus.vue'
+import WebViewUpdatePrompt from '~/components/shared/WebViewUpdatePrompt.vue'
 </script>

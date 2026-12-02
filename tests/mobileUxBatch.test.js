@@ -59,10 +59,8 @@ describe('mobile UX batch', () => {
     expect(layout).toContain('MobilePlayingBar')
 
     const reader = read('pages/reader/[id].vue')
-    // Narration outranks the saved reading position while it is playing, and
-    // the section is derived from that chunk.
+    // Narration outranks the saved reading position while it is playing.
     expect(reader).toContain('ttsChunkIdx.value')
-    expect(reader).toContain('sectionForChunk(initialReadingChunk())')
     expect(reader).toContain('jumpToNarration()')
   })
 
@@ -142,7 +140,6 @@ describe('mobile UX batch', () => {
     expect(prefs).toContain('ReadingPreview')
     expect(prefs).toContain('class="preview"')
 
-    expect(existsSync(resolve(root, 'components/shared/previews/SeriesCardPreview.vue'))).toBe(true)
     expect(existsSync(resolve(root, 'components/shared/previews/ReadingPreview.vue'))).toBe(true)
   })
 
@@ -418,7 +415,8 @@ describe('mobile UX batch', () => {
     // thickness control did nothing. Literata is variable across 300-700.
     expect(prefs).toContain('Literata')
     expect(prefs).not.toMatch(/stack:\s*"Georgia/)
-    expect(read('assets/css/main.css')).toContain('family=Literata')
+    // Bundled locally (public/fonts) rather than fetched from Google Fonts.
+    expect(read('assets/css/main.css')).toMatch(/font-family: 'Literata';[\s\S]*?url\(["']\/fonts\/literata-/)
   })
 
   // Regression: main.css applies `font-weight: 400 !important` to p/div/span for

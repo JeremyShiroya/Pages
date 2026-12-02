@@ -139,11 +139,6 @@ export function readerPrefsLayoutHash(prefs) {
 const prefsState = ref({ ...DEFAULT_MOBILE_READER_PREFS })
 let loaded = false
 
-export function resetMobileReaderPrefsForTests() {
-  prefsState.value = { ...DEFAULT_MOBILE_READER_PREFS }
-  loaded = false
-}
-
 export const useMobileReaderPrefs = () => {
   const load = () => {
     try {

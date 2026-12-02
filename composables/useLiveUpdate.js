@@ -147,3 +147,24 @@ export function stageWebUpdate(web) {
     .finally(() => { staging = null })
   return staging
 }
+
+// A staged bundle only ran on the next cold start, and Android keeps an app
+// resident for days, so phones that are rarely closed kept running old code
+// long after everyone else had the release. When the app comes back after a
+// long absence with a bundle waiting, it switches right then: a moment when
+// nothing is on screen worth keeping. Resolves true when it reloads.
+export async function applyStagedWebUpdate() {
+  const { plugin } = await loadPlugin()
+  if (!plugin || !readLiveUpdateState().pending) return false
+  try {
+    const [{ bundleId: current } = {}, { bundleId: next } = {}] = await Promise.all([
+      plugin.getCurrentBundle().catch(() => ({})),
+      plugin.getNextBundle().catch(() => ({})),
+    ])
+    if (!next || next === current) return false
+    await plugin.reload()
+    return true
+  } catch {
+    return false
+  }
+}

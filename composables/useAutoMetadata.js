@@ -37,12 +37,6 @@ const BACKGROUND_COOLDOWN_MS = 4 * 60 * 1000
 const ERROR_COOLDOWN_MS = 90 * 1000
 const ERROR_BACKOFF_RATIO = 0.5
 
-const normalize = (value) => String(value ?? '')
-  .normalize('NFD')
-  .replace(/\p{Diacritic}/gu, '')
-  .toLowerCase()
-  .replace(/[^a-z0-9]+/g, ' ')
-  .trim()
 
 export { metadataCandidateMatches as metadataResultMatchesBook } from './metadataPolicy'
 
@@ -276,4 +270,3 @@ export const useAutoMetadata = () => ({
   wake: wakeAutoMetadata,
 })
 
-export const __private = { missingMetadataFields }

@@ -135,8 +135,16 @@ describe('live update wiring', () => {
     expect(client).toMatch(/downloadBundle\(\{[^}]*signature: web\.signature/)
     expect(client).toMatch(/getBlockedBundles\(/)
     expect(client).toMatch(/setNextBundle\(/)
-    // Applying immediately would swap the app's code under the reader.
-    expect(client).not.toMatch(/\.reload\(\)/)
+    // Applying immediately would swap the app's code under the reader: the
+    // only reload is applyStagedWebUpdate, which the plugin calls on a resume
+    // after a long absence and never while narration is playing.
+    expect(client.match(/\.reload\(\)/g) || []).toHaveLength(1)
+    const apply = client.slice(client.indexOf('export async function applyStagedWebUpdate'))
+    expect(apply).toMatch(/\.reload\(\)/)
+    const plugin = read('plugins/live-update.client.js')
+    expect(plugin).toMatch(/APPLY_AFTER_HIDDEN_MS/)
+    expect(plugin).toMatch(/tts:status/)
+    expect(plugin).toMatch(/applyStagedWebUpdate\(\)/)
   })
 
   test('a build that lands on the error screen never confirms itself', () => {

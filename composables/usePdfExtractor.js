@@ -194,34 +194,6 @@ async function collectPdfPageLines(pdf) {
   return pageLines
 }
 
-async function collectPdfPageParagraphs(pdf) {
-  const pageParagraphs = []
-
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum)
-    const textContent = await page.getTextContent()
-    const lines = bucketTextLines(textContent.items)
-    const paragraphs = []
-    let paragraph = []
-    let lastY = null
-
-    for (const line of lines) {
-      const gap = lastY !== null ? lastY - line.y : 0
-      if (lastY !== null && gap > 18) {
-        if (paragraph.length) paragraphs.push(paragraph.join(' '))
-        paragraph = [line.text.trim()]
-      } else {
-        paragraph.push(line.text.trim())
-      }
-      lastY = line.y
-    }
-    if (paragraph.length) paragraphs.push(paragraph.join(' '))
-    pageParagraphs.push(paragraphs)
-  }
-
-  return pageParagraphs
-}
-
 async function collectPdfPageRecords(pdf) {
   const records = []
 
@@ -476,19 +448,6 @@ export async function extractPdfContentFromSource(source) {
       pages: pdf.numPages,
       pdfManifest: buildPdfManifest(pageRecords),
     }
-  } finally {
-    try {
-      await pdf?.destroy?.()
-    } catch {}
-  }
-}
-
-export async function extractPdfManifestFromSource(source) {
-  let pdf = null
-  try {
-    pdf = await loadPdfDocument(source)
-    if (!pdf) return null
-    return buildPdfManifest(await collectPdfPageRecords(pdf))
   } finally {
     try {
       await pdf?.destroy?.()

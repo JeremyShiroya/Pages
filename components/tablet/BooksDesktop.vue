@@ -419,7 +419,6 @@ import { getBookRating, RATING_SOURCE_LABELS } from "~/composables/useBookRating
 import { useTTS } from "~/composables/useTTS";
 import { usePagesSettings } from "~/composables/usePagesSettings";
 import { useLibraryFilters } from "~/composables/useLibraryFilters";
-import { useToast } from "~/composables/useToast";
 import { bookEditLocation } from "~/composables/useBookEditNavigation";
 
 // Reactive data
@@ -429,7 +428,6 @@ const {
   books,
   loading,
   error,
-  updateBook,
   deleteBook: removeBookFromStore,
   toggleFavourite,
   fetchAllData,
@@ -437,7 +435,6 @@ const {
 const { play: playTTS, togglePlay: toggleTTS, ttsBook, ttsStatus } = useTTS()
 const { settings, updateSettings } = usePagesSettings();
 const selectedRatingLabel = computed(() => RATING_SOURCE_LABELS[settings.value.ratingSource] || 'Rating');
-const { addToast } = useToast();
 
 const isBookActive = (book) =>
   ttsBook.value?.id === book.id && ttsStatus.value !== 'idle'
@@ -604,12 +601,6 @@ const updateViewHighlight = async () => {
 };
 
 watch([activeViewIndex, viewHoverIndex], updateViewHighlight);
-
-const sortSummaryLabel = computed(() => {
-  if (sortBy.value === 'name') return sortDirection.value === 'asc' ? 'A → Z' : 'Z → A'
-  if (sortBy.value === 'rating') return sortDirection.value === 'desc' ? 'Rating ↓' : 'Rating ↑'
-  return sortDirection.value === 'desc' ? 'Newest' : 'Oldest'
-});
 
 const currentPage = ref(1);
 const itemsPerPage = computed(() => (

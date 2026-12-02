@@ -94,16 +94,6 @@ const contentStyle = computed(() => ({
 
 const posStorageKey = () => `bookish:paged-pos:${props.bookId}`;
 
-const persistPosition = () => {
-  try {
-    localStorage.setItem(posStorageKey(), JSON.stringify({
-      section: section.value,
-      page: page.value,
-      hash: props.layoutHash,
-    }));
-  } catch {}
-};
-
 // Fallback only. The book record's `readingChunk` is the source of truth (it is
 // what scroll mode also writes); this local cache covers books saved before that
 // existed, and books whose chunk map has not been built yet.

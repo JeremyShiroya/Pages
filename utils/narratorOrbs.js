@@ -20,8 +20,6 @@ const ORB_FOR_VOICE = Object.freeze({
 
 const DEFAULT_ORB = 'ava'
 
-export const NARRATOR_ORB_NAMES = Object.freeze(['andrew', 'ava', 'brian', 'charles', 'emma', 'liam', 'natasha', 'nicole', 'ryan', 'sonia'])
-
 export function narratorOrb(voiceId) {
   const name = ORB_FOR_VOICE[String(voiceId || '')] || DEFAULT_ORB
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DEVICE_ID_KEY, checkInKey, deviceId, utcDay } from './useAppActivity'
+import { DEVICE_ID_KEY, checkInKey, deviceId, resolveDeviceId, utcDay } from './useAppActivity'
 
 const memoryStorage = () => {
   const data = new Map()
@@ -22,6 +22,24 @@ describe('anonymous daily check-in', () => {
     const storage = memoryStorage()
     storage.setItem(DEVICE_ID_KEY, 'not-a-uuid')
     expect(deviceId(storage)).not.toBe('not-a-uuid')
+  })
+
+  test('a phone keeps the same id after its data is cleared', async () => {
+    const before = memoryStorage()
+    const old = deviceId(before)
+    const first = await resolveDeviceId(before, async () => 'abc123')
+    expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(first.previous).toBe(old)
+    expect((await resolveDeviceId(before, async () => 'abc123')).previous).toBe(null)
+    const afterReset = await resolveDeviceId(memoryStorage(), async () => 'abc123')
+    expect(afterReset).toEqual({ id: first.id, previous: null })
+    expect((await resolveDeviceId(memoryStorage(), async () => 'other')).id).not.toBe(first.id)
+  })
+
+  test('without the native key the stored random id is used', async () => {
+    const storage = memoryStorage()
+    const old = deviceId(storage)
+    expect(await resolveDeviceId(storage, async () => null)).toEqual({ id: old, previous: null })
   })
 
   test('the once-a-day gate is per UTC day and per person', () => {

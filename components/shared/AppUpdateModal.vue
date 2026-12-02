@@ -466,10 +466,4 @@ const UpdateAction = defineComponent({
   to { transform: translateX(300%); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ua-enter-active .ua-alert,
-  .ua-page-enter-active,
-  .ua-page-leave-active,
-  .ua-fill.indeterminate { transition: none; animation: none; }
-}
 </style>

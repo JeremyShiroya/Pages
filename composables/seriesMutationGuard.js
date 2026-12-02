@@ -92,13 +92,3 @@ export function appendSeriesRepairAudit(entry, storage) {
   }
 }
 
-export function readSeriesRepairAudit(storage) {
-  const target = storage || (typeof localStorage !== 'undefined' ? localStorage : null)
-  if (!target) return []
-  try {
-    const parsed = JSON.parse(target.getItem('bookish:series-repair-audit:v1') || '[]')
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}

@@ -435,8 +435,4 @@ const finish = async () => {
 @keyframes pl-fade { from { opacity: 0; } }
 @keyframes pl-rise { from { transform: translateY(100%); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .playlist-overlay,
-  .playlist-sheet { animation: none; }
-}
 </style>

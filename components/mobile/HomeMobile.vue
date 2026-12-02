@@ -123,7 +123,7 @@
           />
         </div>
         <div v-else class="empty-recently-card">
-          <img src="/images/Empty State 2.png" alt="" class="empty-recently-illustration" />
+          <img src="/images/Empty State 2.webp" alt="" class="empty-recently-illustration" />
           <div class="empty-recently-content">
             <h3 class="empty-recently-title">Let's build your library<br />One book at a time</h3>
             <NuxtLink to="/add" class="empty-recently-btn">
@@ -148,7 +148,7 @@
           />
         </div>
         <div v-else class="empty-series-card">
-          <img src="/images/Empty State 3.png" alt="" class="empty-series-illustration" />
+          <img src="/images/Empty State 3.webp" alt="" class="empty-series-illustration" />
           <h3 class="empty-series-title">Nothing to show yet</h3>
           <p class="empty-series-sub">Books belonging to a series will be shown here</p>
         </div>
@@ -297,7 +297,6 @@ const retryLoadLibrary = () => {
 .search-word-enter-active, .search-word-leave-active { transition: opacity 280ms ease, filter 280ms ease, transform 280ms ease; }
 .search-word-enter-from { opacity: 0; filter: blur(6px); transform: translateY(5px); }
 .search-word-leave-to { opacity: 0; filter: blur(6px); transform: translateY(-5px); }
-@media (prefers-reduced-motion: reduce) { .search-word-enter-active, .search-word-leave-active { transition: none; } }
 
 .mobile-search-bar i {
   flex: 0 0 auto;

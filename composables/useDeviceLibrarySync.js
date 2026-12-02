@@ -710,6 +710,21 @@ export async function repairDevicePdfSource(book) {
   return true
 }
 
+// The cover built into a device-imported EPUB, read from the file still on the
+// phone. Returns a data: URL or null.
+export async function recoverDeviceEpubCover(book) {
+  if (!book?.deviceImportPath || String(book.format).toLowerCase() !== 'epub'
+    || !isNativeCapacitorPlatform()) return null
+  try {
+    const data = await readDeviceFileBase64(book.deviceImportPath)
+    const file = base64ToFile(data, book.deviceImportPath.split('/').pop(), 'epub')
+    const { extractEpubCover } = await import('~/composables/useEpubExtractor.js')
+    return await extractEpubCover(file)
+  } catch {
+    return null
+  }
+}
+
 // Recover a device-imported EPUB whose library record survived but whose
 // extracted reading HTML was lost or could not be rendered.
 export async function repairDeviceEpubContent(book) {

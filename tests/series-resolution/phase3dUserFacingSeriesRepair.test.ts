@@ -2,7 +2,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { backfillLibraryMetadata } from '../../composables/useMetadataBackfill';
-import { ProductionBookRecord } from '../../server/utils/productionSnapshotEngine';
+import { ProductionBookRecord } from '../../server/utils/migrationEngine';
 
 describe('Phase 3D — User-Facing Series Repair Integration (Realistic Mixed Library)', () => {
 

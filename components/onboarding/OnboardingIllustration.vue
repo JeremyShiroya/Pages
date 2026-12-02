@@ -117,19 +117,17 @@ const fill = computed(() => FILL[source.value] || 1)
 }
 .glow .ob-ill-shadow { background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0)); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ob-ill-float {
-    animation:
-      ob-ill-in 0.85s cubic-bezier(0.2, 1.4, 0.35, 1) both,
-      ob-ill-float 5.5s ease-in-out 0.85s infinite;
-  }
-  .ob-ill-shadow { animation: ob-ill-shadow 5.5s ease-in-out 0.85s infinite; }
-  .ob-ill-check .check-face,
-  .ob-ill-check .check-side {
-    stroke-dasharray: 260;
-    stroke-dashoffset: 260;
-    animation: ob-ill-draw 0.7s cubic-bezier(0.6, 0, 0.3, 1) 0.35s forwards;
-  }
+.ob-ill-float {
+  animation:
+    ob-ill-in 0.85s cubic-bezier(0.2, 1.4, 0.35, 1) both,
+    ob-ill-float 5.5s ease-in-out 0.85s infinite;
+}
+.ob-ill-shadow { animation: ob-ill-shadow 5.5s ease-in-out 0.85s infinite; }
+.ob-ill-check .check-face,
+.ob-ill-check .check-side {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  animation: ob-ill-draw 0.7s cubic-bezier(0.6, 0, 0.3, 1) 0.35s forwards;
 }
 
 @keyframes ob-ill-in {

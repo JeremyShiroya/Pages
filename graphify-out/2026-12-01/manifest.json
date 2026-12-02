@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1796124741.2033193,
-    "seen": 1796125070.8682892,
+    "mtime": 1796141135.0719082,
+    "seen": 1796141199.8304138,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1796124741.201307,
-    "seen": 1796125070.8745372,
+    "mtime": 1796141135.0709043,
+    "seen": 1796141199.8390856,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "components/mobile/BooksMobile.vue": {
-    "mtime": 1796122773.929406,
-    "seen": 1796123926.184471,
-    "ast_hash": "8ff68f3d5e3d4608479e5826211e4297",
+    "mtime": 1796141016.8123941,
+    "seen": 1796141199.8442209,
+    "ast_hash": "e782decf5218fa27b77bac38e42b762f",
     "semantic_hash": ""
   },
   "components/mobile/EditBookMobile.vue": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "components/mobile/HomeMobile.vue": {
-    "mtime": 1796122672.5542517,
-    "seen": 1796123926.1923385,
-    "ast_hash": "2ca8dfc5ae5991d3cc9ff8452c451812",
+    "mtime": 1796140665.9389133,
+    "seen": 1796141199.8461623,
+    "ast_hash": "06a523fdf4e5b4f2d5fd1a9cd2b20662",
     "semantic_hash": ""
   },
   "components/mobile/MobileBottomNav.vue": {
@@ -210,9 +210,9 @@
     "semantic_hash": "08d9ed05478623c19186d1cb0c36fff0"
   },
   "components/mobile/PreferencesMobile.vue": {
-    "mtime": 1796122773.91723,
-    "seen": 1796123926.218448,
-    "ast_hash": "59a17940b988ef50c485f97aa6b52b7f",
+    "mtime": 1796140697.3124692,
+    "seen": 1796141199.8497643,
+    "ast_hash": "e6261af4161c0d146f271d00aff96275",
     "semantic_hash": ""
   },
   "components/mobile/ProfileMobile.vue": {
@@ -1764,9 +1764,9 @@
     "semantic_hash": "1692a7f864acae7dca63882adf4d3410"
   },
   "tests/mobileUxBatch.test.js": {
-    "mtime": 1796123092.958443,
-    "seen": 1796123926.5375447,
-    "ast_hash": "8878f9cfb705e67cdc3b398b601307ad",
+    "mtime": 1796140681.842276,
+    "seen": 1796141200.047367,
+    "ast_hash": "1b03d1c7824689df237de4dc32990747",
     "semantic_hash": ""
   },
   "tests/nativeApiEndpoint.test.js": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "tests/selectionAndFilters.test.js": {
-    "mtime": 1796122800.0704348,
-    "seen": 1796123926.5447872,
-    "ast_hash": "0a420dd517ae8f9d63c322217f9a71fc",
+    "mtime": 1796140681.84428,
+    "seen": 1796141200.0527298,
+    "ast_hash": "f79e86370ccea71a6357555ed61fd74d",
     "semantic_hash": ""
   },
   "tests/series-resolution/adversarialSuite.test.ts": {
@@ -1956,9 +1956,9 @@
     "semantic_hash": ""
   },
   "tests/settingsPages.test.js": {
-    "mtime": 1796122800.0579612,
-    "seen": 1796123926.5574932,
-    "ast_hash": "435eb8fd7480bf537bd22e3b49eeb5bd",
+    "mtime": 1796140740.5028913,
+    "seen": 1796141200.0601642,
+    "ast_hash": "1fdb886d99ccbd96ed3cef83fa1f28b0",
     "semantic_hash": ""
   },
   "tests/shareApp.test.js": {
@@ -5826,9 +5826,9 @@
     "semantic_hash": ""
   },
   "composables/usePagesSettings.js": {
-    "mtime": 1796122773.9152262,
-    "seen": 1796123926.3840535,
-    "ast_hash": "0a2ab4e5db3451cdde9f69a4ad7488a7",
+    "mtime": 1796140697.31047,
+    "seen": 1796141199.940845,
+    "ast_hash": "75637de8c85a345981af136f59909d6e",
     "semantic_hash": ""
   },
   "composables/usePagesSettings.test.js": {
@@ -7698,9 +7698,9 @@
     "semantic_hash": ""
   },
   "components/mobile/BooksPagePreferencesMobile.vue": {
-    "mtime": 1796122757.4634373,
-    "seen": 1796123926.184478,
-    "ast_hash": "53531e6237538fa9cabb472fe8ae5095",
+    "mtime": 1796140718.5883706,
+    "seen": 1796141199.844226,
+    "ast_hash": "6ac58ba413085d583802c7fcf8757802",
     "semantic_hash": ""
   },
   "components/shared/LibraryFilterSheet.vue": {

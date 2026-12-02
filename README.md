@@ -7,11 +7,11 @@
 
   <br />
   <p align="center">
-    <img src="./public/icons/nuxt.svg" alt="Nuxt" height="36" />
+    <img src="./docs/icons/nuxt.svg" alt="Nuxt" height="36" />
     &nbsp;
-    <img src="./public/icons/vue.svg" alt="Vue" height="36" />
+    <img src="./docs/icons/vue.svg" alt="Vue" height="36" />
     &nbsp;
-    <img src="./public/icons/type--script.svg" alt="TypeScript" height="36" />
+    <img src="./docs/icons/type--script.svg" alt="TypeScript" height="36" />
   </p>
   <br />
 

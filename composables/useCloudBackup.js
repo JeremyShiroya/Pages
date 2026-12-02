@@ -6,6 +6,8 @@ import { PAGES_SCAN_FOLDERS_KEY } from '~/composables/useDeviceLibrarySync'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 import { BACKUP_FORMAT_VERSION, decodeBackupPayload, encodeBackupPayload } from '~/utils/backupCodec'
 import { assetRef, markAsset, mergeHeavyFields, splitHeavyFields } from '~/utils/backupAssets'
+import { coverAssetName, isEmbeddedRasterCover, isLocalAssetCover, useCoverImageCache } from '~/composables/useCoverImageCache'
+import { useDeviceAssets } from '~/composables/useDeviceAssets'
 
 // Cloud backup = a compressed snapshot of the library (books, progress,
 // highlights, collections, profile, settings) plus, optionally, each book's
@@ -52,6 +54,7 @@ export const DEFAULT_BACKUP_PREFS = Object.freeze({
   // backup or a restore. Until then automatic backups refuse to replace a
   // bigger backup (see backupNow).
   baselineAt: null,
+  coverAssets: {},
 })
 
 function normalizePrefs(value) {
@@ -67,6 +70,8 @@ function normalizePrefs(value) {
     lastError: typeof source.lastError === 'string' ? source.lastError : '',
     contentHashes: source.contentHashes && typeof source.contentHashes === 'object' ? { ...source.contentHashes } : {},
     baselineAt: typeof source.baselineAt === 'string' ? source.baselineAt : null,
+    // Cover file name -> uploaded asset hash (see externalizeBookAssets).
+    coverAssets: source.coverAssets && typeof source.coverAssets === 'object' ? { ...source.coverAssets } : {},
   }
 }
 
@@ -273,15 +278,54 @@ export const useCloudBackup = () => {
     const refs = new Set()
     let uploadedBytes = 0
     const work = []
+    // On the phone a cover lives in a file and the record only holds its
+    // path, which means nothing after "Clear data" or on another phone. The
+    // picture itself is backed up instead. Cover files are named by their
+    // source, so a file already uploaded is remembered and not read again.
+    const coverMemo = { ...(prefsState.value.coverAssets || {}) }
+    const nextMemo = {}
     for (const record of records) {
-      const { light, heavy } = splitHeavyFields(record.value)
-      if (heavy) work.push({ record, light, heavy })
+      const value = record.value
+      const localName = isNativeCapacitorPlatform() && isLocalAssetCover(value?.cover) ? coverAssetName(value.cover) : null
+      const { light, heavy } = splitHeavyFields(value)
+      if (localName) {
+        const coverless = { ...light }
+        delete coverless.cover
+        const known = !heavy ? coverMemo[localName] : null
+        if (known && existing.has(known)) {
+          nextMemo[localName] = known
+          refs.add(known)
+          record.value = markAsset(coverless, known, ['cover'])
+          continue
+        }
+        work.push({ record, light: coverless, heavy: heavy || {}, localName })
+      } else if (heavy) {
+        work.push({ record, light, heavy })
+      }
     }
-    if (!work.length) return { refs, uploadedBytes }
+    if (!work.length) {
+      writePrefs({ coverAssets: nextMemo })
+      return { refs, uploadedBytes }
+    }
     runState.phase = 'Backing up covers'
     runState.total = work.length
     let done = 0
-    await runPool(work, 4, async ({ record, light, heavy }) => {
+    const { readBase64 } = useDeviceAssets()
+    await runPool(work, 4, async ({ record, light, heavy, localName }) => {
+      runState.current = ++done
+      if (localName) {
+        const base64 = await readBase64('covers', localName)
+        if (base64) {
+          const ext = /\.([a-z0-9]+)$/i.exec(localName)?.[1]?.toLowerCase()
+          const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg'
+          heavy = { ...heavy, cover: `data:${mime};base64,${base64}` }
+        } else if (!Object.keys(heavy).length) {
+          // The file is already gone: keep the path, as before.
+          return
+        } else {
+          light = { ...light, cover: record.value.cover }
+        }
+      }
       const encoded = await encodeBackupPayload(heavy)
       if (!existing.has(encoded.sha256)) {
         existing.add(encoded.sha256)
@@ -289,9 +333,10 @@ export const useCloudBackup = () => {
         uploadedBytes += encoded.storedBytes
       }
       refs.add(encoded.sha256)
+      if (localName && Object.keys(heavy).length === 1 && heavy.cover) nextMemo[localName] = encoded.sha256
       record.value = markAsset(light, encoded.sha256, Object.keys(heavy))
-      runState.current = ++done
     })
+    writePrefs({ coverAssets: nextMemo })
     return { refs, uploadedBytes }
   }
 
@@ -326,6 +371,7 @@ export const useCloudBackup = () => {
     runState.total = records.length
     runState.current = 0
     const cache = new Map()
+    const { storeEmbeddedCover } = useCoverImageCache()
     await runPool(records, 4, async (record) => {
       const ref = assetRef(record.value)
       try {
@@ -333,7 +379,13 @@ export const useCloudBackup = () => {
           cache.set(ref.sha256, downloadObject(supabase, assetPath(userId, ref.sha256))
             .then((blob) => decodeBackupPayload(blob, ref.sha256)))
         }
-        record.value = mergeHeavyFields(record.value, await cache.get(ref.sha256))
+        const merged = mergeHeavyFields(record.value, await cache.get(ref.sha256))
+        // On the phone the picture goes straight back into a file, so the
+        // restored library never carries hundreds of inline images.
+        if (isNativeCapacitorPlatform() && isEmbeddedRasterCover(merged.cover)) {
+          merged.cover = await storeEmbeddedCover(merged.cover)
+        }
+        record.value = merged
       } catch (error) {
         // The book itself still restores; a missing cover refills from its
         // source, and text from the file on the phone.

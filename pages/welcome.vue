@@ -893,21 +893,19 @@ onMounted(async () => {
 .ob-confetti span { position: absolute; top: -24px; border-radius: 2px; opacity: 0; }
 
 /* ── Motion ── */
-@media (prefers-reduced-motion: no-preference) {
-  .ob-rise { animation: ob-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .ob-rise.d1 { animation-delay: 0.12s; }
-  .ob-rise.d2 { animation-delay: 0.2s; }
-  .ob-rise.d3 { animation-delay: 0.28s; }
-  .ob-pop { animation: ob-pop 0.7s cubic-bezier(0.2, 1.5, 0.35, 1) both; }
-  .ob-confetti span { animation: ob-confetti 2.6s cubic-bezier(0.25, 0.6, 0.4, 1) var(--d) forwards; }
+.ob-rise { animation: ob-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ob-rise.d1 { animation-delay: 0.12s; }
+.ob-rise.d2 { animation-delay: 0.2s; }
+.ob-rise.d3 { animation-delay: 0.28s; }
+.ob-pop { animation: ob-pop 0.7s cubic-bezier(0.2, 1.5, 0.35, 1) both; }
+.ob-confetti span { animation: ob-confetti 2.6s cubic-bezier(0.25, 0.6, 0.4, 1) var(--d) forwards; }
 
-  .ob-forward-enter-active, .ob-forward-leave-active,
-  .ob-back-enter-active, .ob-back-leave-active { transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .ob-forward-enter-from { opacity: 0; transform: translateX(28px); }
-  .ob-forward-leave-to { opacity: 0; transform: translateX(-28px); }
-  .ob-back-enter-from { opacity: 0; transform: translateX(-28px); }
-  .ob-back-leave-to { opacity: 0; transform: translateX(28px); }
-}
+.ob-forward-enter-active, .ob-forward-leave-active,
+.ob-back-enter-active, .ob-back-leave-active { transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ob-forward-enter-from { opacity: 0; transform: translateX(28px); }
+.ob-forward-leave-to { opacity: 0; transform: translateX(-28px); }
+.ob-back-enter-from { opacity: 0; transform: translateX(-28px); }
+.ob-back-leave-to { opacity: 0; transform: translateX(28px); }
 
 @keyframes ob-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes ob-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }

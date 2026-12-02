@@ -16,16 +16,6 @@ export function decodeHtmlEntities(text) {
   return el.value
 }
 
-export function unwrapTtsSpans(container) {
-  container.querySelectorAll('span[data-tts-chunk]').forEach(span => {
-    const parent = span.parentNode
-    if (!parent) return
-    while (span.firstChild) parent.insertBefore(span.firstChild, span)
-    parent.removeChild(span)
-    parent.normalize()
-  })
-}
-
 export function buildTextIndex(container) {
   const map = []
   let text = ''

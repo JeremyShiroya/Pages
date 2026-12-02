@@ -300,9 +300,6 @@ onBeforeUnmount(() => {
   color: var(--color-nav-accent-plain);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .active-indicator { transition: none; }
-}
 
 .mobile-nav-item.active i {
   font-size: var(--mobile-active-icon-size);
@@ -318,9 +315,6 @@ onBeforeUnmount(() => {
 .mobile-bottom-nav.preview-nav { display: grid; }
 @media (min-width: 769px) and (orientation: landscape) {
   .mobile-bottom-nav.preview-nav { bottom: calc(104px + env(safe-area-inset-bottom) - var(--keyboard-offset)); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .mobile-bottom-nav.material-frosted { background: var(--nav-surface-color, var(--color-background-app)); backdrop-filter: none; }
 }
 
 @media (max-width: 480px) {

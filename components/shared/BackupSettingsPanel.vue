@@ -357,5 +357,4 @@ watch(() => prefs.value.lastBackupAt, () => loadVersions())
 @keyframes backup-spin { to { transform: rotate(360deg); } }
 @keyframes backup-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes backup-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .spin, .track span.indeterminate, .result-sheet { animation: none; } }
 </style>

@@ -25,7 +25,7 @@
 
 <script setup>
 import { ref, watch, nextTick } from 'vue'
-const props = defineProps({ modelValue: { type: String, default: 'unclassified' } })
+defineProps({ modelValue: { type: String, default: 'unclassified' } })
 const emit = defineEmits(['update:modelValue'])
 const open = ref(false)
 const options = [

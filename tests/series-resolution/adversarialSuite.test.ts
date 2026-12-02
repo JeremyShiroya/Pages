@@ -1,34 +1,9 @@
 // Phase 0 Deliverable 7: 15+ Adversarial Test Suite for Pages Intelligence Engine v3.0
 
 import { describe, it, expect } from 'vitest';
-import { evaluateSeriesVerificationState, evaluateStandaloneVerificationState } from '../../server/utils/seriesStateMachine';
-import { calculateWeightedConfidence } from '../../server/utils/evidenceScoringModel';
-import { matchCanonicalWork } from '../../server/utils/workMatchingAlgorithm';
 import { reconcileSeriesRoster } from '../../server/utils/seriesRosterResolver';
-import { EvidenceItem } from '../../server/utils/seriesDomainTypes';
 
 describe('Adversarial Test Suite for Pages Intelligence Engine v3.0', () => {
-
-  // Test A: True Standalone -> VERIFIED_STANDALONE or UNKNOWN (never forced series)
-  it('Test A: True standalone receives VERIFIED_STANDALONE or UNKNOWN (never forced series)', () => {
-    const evidence: EvidenceItem[] = [
-      { provider: 'hardcover', claim: 'STANDALONE', value: true, confidence: 0.95, weight: 1.0, retrievedAt: Date.now() },
-      { provider: 'goodreads', claim: 'STANDALONE', value: true, confidence: 0.95, weight: 1.0, retrievedAt: Date.now() },
-    ];
-    const state = evaluateStandaloneVerificationState(evidence);
-    expect(state.nextState).toBe('VERIFIED_STANDALONE');
-    expect(state.confidence).toBeGreaterThanOrEqual(0.9);
-  });
-
-  // Test B: False Standalone -> VERIFIED_SERIES (The Final Empire)
-  it('Test B: False standalone with strong multi-provider evidence resolves to VERIFIED_SERIES', () => {
-    const evidence: EvidenceItem[] = [
-      { provider: 'hardcover', claim: 'SERIES_MEMBERSHIP', value: 'Mistborn', confidence: 0.95, weight: 1.0, independenceGroup: 'hardcover', retrievedAt: Date.now() },
-      { provider: 'goodreads', claim: 'SERIES_MEMBERSHIP', value: 'Mistborn', confidence: 0.95, weight: 1.0, independenceGroup: 'goodreads', retrievedAt: Date.now() },
-    ];
-    const state = evaluateSeriesVerificationState('DISCOVERED', evidence);
-    expect(state.nextState).toBe('VERIFIED');
-  });
 
   // Test C: 1/1 Corruption -> Replaces 1/1 with verified total 7
   it('Test C: Single-book seriesTotal=1 is rejected when multi-provider consensus shows total 7', () => {
@@ -93,33 +68,4 @@ describe('Adversarial Test Suite for Pages Intelligence Engine v3.0', () => {
     expect(reconciliation.mainWorksCount).toBeNull();
   });
 
-  // Test H: Provider Conflict -> Yields CONFLICT state
-  it('Test H: Provider conflict yields CONFLICT state', () => {
-    const evidence: EvidenceItem[] = [
-      { provider: 'hardcover', claim: 'SERIES_MEMBERSHIP', value: 'Series A', confidence: 0.9, weight: 1.0, independenceGroup: 'g1', retrievedAt: Date.now() },
-      { provider: 'goodreads', claim: 'SERIES_MEMBERSHIP', value: 'Series B', confidence: 0.9, weight: 1.0, independenceGroup: 'g2', retrievedAt: Date.now() },
-    ];
-    const state = evaluateSeriesVerificationState('DISCOVERED', evidence);
-    expect(state.nextState).toBe('CONFLICT');
-  });
-
-  // Test I: Provider Outage -> Yields UNKNOWN (never STANDALONE)
-  it('Test I: Provider outage with zero evidence yields NO_EVIDENCE (never standalone)', () => {
-    const state = evaluateStandaloneVerificationState([]);
-    expect(state.nextState).toBe('NO_EVIDENCE');
-  });
-
-  // Test J: Duplicate Editions -> Maps to single CanonicalWork
-  it('Test J: Duplicate editions (Paperback vs Ebook) match to same CanonicalWork', () => {
-    const existingWork = {
-      workId: 'work_dune',
-      canonicalTitle: 'Dune',
-      primaryAuthor: 'Frank Herbert',
-      editions: [{ isbn13: '9780441172719' }],
-      identityConfidence: 1.0,
-    };
-    const match = matchCanonicalWork({ title: 'Dune', author: 'Frank Herbert', isbn13: '9780441172719' }, [existingWork]);
-    expect(match.matchedWork?.workId).toBe('work_dune');
-    expect(match.confidence).toBe(1.0);
-  });
 });

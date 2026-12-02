@@ -28,7 +28,7 @@ type AiPatch = {
 // available to new users" on newly issued keys, which silently disabled this
 // verifier while looking like the model simply had nothing to say.
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
-import { DEFAULT_GROQ_MODEL, resolveGroqModel } from './groqModel'
+import { resolveGroqModel } from './groqModel'
 // Explicitly avoid the retired Qwen3.6-27B alias; production defaults to Llama.
 
 function compact(value: unknown) {

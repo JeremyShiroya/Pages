@@ -37,6 +37,47 @@ export function deviceId(storage = globalThis.localStorage) {
   }
 }
 
+// A random id lives in app storage, so "Clear data" or Reset used to make the
+// same phone count as a new device. On Android the id is instead derived from
+// the app-scoped ANDROID_ID, which survives both. Only a salted SHA-256 of it
+// is used, shaped as a UUID; the raw value never leaves the phone.
+export async function stableIdFromKey(key) {
+  const text = String(key || '').trim()
+  if (!text || !globalThis.crypto?.subtle) return null
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pages-device:${text}`)))
+  const bytes = digest.slice(0, 16)
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+const nativeInstallKey = async () => {
+  if (!isNativeCapacitorPlatform()) return null
+  try {
+    const { registerPlugin } = await import('@capacitor/core')
+    const result = await registerPlugin('AppReset').installKey()
+    return result?.key || null
+  } catch {
+    // An APK from before installKey existed: keep the stored random id.
+    return null
+  }
+}
+
+// Resolves this device's id and, the first time a stable id replaces an older
+// random one, returns that old id too so the server can fold its history in.
+export async function resolveDeviceId(storage = globalThis.localStorage, readKey = nativeInstallKey) {
+  const stable = await stableIdFromKey(await readKey()).catch(() => null)
+  if (!stable) return { id: deviceId(storage), previous: null }
+  let previous = null
+  try {
+    const stored = storage?.getItem(DEVICE_ID_KEY)
+    if (stored && UUID.test(stored) && stored !== stable) previous = stored
+    storage?.setItem(DEVICE_ID_KEY, stable)
+  } catch { /* the stable id needs no storage */ }
+  return { id: stable, previous }
+}
+
 // The server counts days in UTC, so the once-a-day gate does too.
 export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10)
 
@@ -59,18 +100,24 @@ export async function recordAppActivity({ appVersion = '', force = false } = {})
   if (inflight) return inflight
   inflight = (async () => {
     try {
-      const id = deviceId()
+      const { id, previous } = await resolveDeviceId()
       if (!id) return false
       const supabase = await getSupabase()
       if (!supabase) return false
       const { data } = await supabase.auth.getSession().catch(() => ({ data: null }))
       const key = checkInKey(utcDay(), data?.session?.user?.id)
-      if (!force && localStorage.getItem(LAST_CHECK_IN_KEY) === key) return false
-      const { error } = await supabase.rpc('record_app_activity', {
+      if (!force && !previous && localStorage.getItem(LAST_CHECK_IN_KEY) === key) return false
+      const params = {
         p_device: id,
         p_version: String(appVersion || '').slice(0, 32) || null,
         p_platform: isNativeCapacitorPlatform() ? 'android' : 'web',
-      })
+      }
+      if (previous) params.p_previous = previous
+      const { error } = await supabase.rpc('record_app_activity', params)
+      if (error && previous) {
+        // Server not migrated yet: keep the old id so the merge is retried.
+        try { localStorage.setItem(DEVICE_ID_KEY, previous) } catch { /* ignore */ }
+      }
       if (error) return false
       try { localStorage.setItem(LAST_CHECK_IN_KEY, key) } catch { /* retried next open */ }
       return true

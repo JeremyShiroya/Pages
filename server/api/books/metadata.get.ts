@@ -9,7 +9,7 @@ import { searchWikidata } from '../../utils/wikidataApi';
 import { searchOpenAlex } from '../../utils/openAlexApi';
 import { searchLibraryOfCongress } from '../../utils/libraryOfCongressApi';
 import { buildMetadataResults, evaluateResultsConfidence, type MetadataSource } from '../../utils/metadataAggregator';
-import { searchKnownPublisherSites, searchPublisherMetadata, type PublisherMetadataResult } from '../../utils/publisherMetadata';
+import { searchPublisherMetadata, type PublisherMetadataResult } from '../../utils/publisherMetadata';
 import { verifyBookMetadataResults } from '../../utils/aiMetadataVerifier';
 import { metadataCacheKey, withMetadataCache } from '../../utils/canonicalMetadataCache';
 

@@ -9,15 +9,6 @@ export const canSearchCatalog = (book, evidence = null) => {
     && Boolean(evidence?.bibliographic?.title || book?.title)
 }
 
-export function buildDocumentQuery(book, evidence) {
-  if (!canSearchCatalog(book, evidence)) return null
-  const title = evidence?.bibliographic?.title || ''
-  // Automatic queries must come from original source evidence. Only an
-  // explicit Book choice allows the user-supplied display title as fallback.
-  if (!title && !book.documentTypeChosenByUser) return null
-  return { title: title || book.title, author: evidence?.bibliographic?.author || undefined }
-}
-
 export const canApplyCatalogMetadata = (book) => {
   if (documentTypeOf(book) !== 'book') return false
   if (String(book?.format).toLowerCase() !== 'pdf') return true

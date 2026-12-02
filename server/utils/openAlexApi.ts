@@ -31,7 +31,6 @@ export const searchOpenAlex = async (title: string, author?: string): Promise<Me
         .filter(Boolean)
         .join(', ');
 
-      const coverUrl = work.primary_location?.landing_page_url || work.doi || null;
 
       return {
         id: `openalex:${work.id}`,

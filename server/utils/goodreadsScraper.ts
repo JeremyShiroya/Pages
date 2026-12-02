@@ -1244,13 +1244,3 @@ export async function searchGoodreadsAuthorImages(name: string): Promise<string[
   }
 }
 
-export async function getGoodreadsReview(title: string, author?: string): Promise<string | null> {
-  try {
-    const results = await searchGoodreads(title, author);
-    if (!results.length) return null;
-    const details = await scrapeGoodreadsBook(results[0].url, results[0]);
-    return details?.webReview || null;
-  } catch {
-    return null;
-  }
-}

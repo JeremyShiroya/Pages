@@ -158,9 +158,11 @@ export default defineNuxtConfig({
       ],
     },
     workbox: {
-      maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, // 4 MiB — Empty State PNGs are ~2.3 MB
+      maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, // 4 MiB
       navigateFallback: '/',
-      globPatterns: ['**/*.{js,css,html,png,woff2}'],
+      // The two Home empty-state illustrations and the error-screen logo are
+      // WebP; they stay available offline.
+      globPatterns: ['**/*.{js,css,html,png,woff2}', 'images/Empty State *.webp', 'images/Pages-Logo.webp'],
       runtimeCaching: [
         {
           urlPattern: ({ request }) => request.mode === 'navigate',

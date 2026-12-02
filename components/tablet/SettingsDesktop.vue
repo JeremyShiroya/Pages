@@ -365,7 +365,7 @@ import ReadingPreview from '../shared/previews/ReadingPreview.vue'
 // Playlist cards offer the same two layouts as series cards, so they share the
 // same preview mockup.
 
-const { books, authors, collections, genres, recentlyAddedBooks, fetchAndStoreAuthorDetails } = useBooks()
+const { books, authors, genres, fetchAndStoreAuthorDetails } = useBooks()
 const { settings, updateSettings } = usePagesSettings()
 const { addToast } = useToast()
 const { canShareApp, shareApp } = useShareApp()
@@ -420,26 +420,8 @@ const handleVersionClick = () => {
   }
 }
 
-const coverPreviewBooks = computed(() => recentlyAddedBooks.value.slice(0, 3))
-
-const statusCounts = computed(() => {
-  return books.value.reduce((counts, book) => {
-    const status = book.status || 'Unread'
-    counts[status] = (counts[status] || 0) + 1
-    return counts
-  }, {})
-})
-
 const booksWithCovers = computed(() => books.value.filter(book => !!book.cover).length)
 const booksWithWebReviews = computed(() => books.value.filter(book => !!book.webReview).length)
-
-const libraryStats = computed(() => [
-  { label: 'Books', value: books.value.length, icon: 'ri-book-open-line' },
-  { label: 'Authors', value: authors.value.length, icon: 'ri-group-line' },
-  { label: 'Playlists', value: collections.value.length, icon: 'ri-play-list-2-line' },
-  { label: 'Reading', value: statusCounts.value.Reading || 0, icon: 'ri-bookmark-3-line' },
-  { label: 'Read', value: statusCounts.value.Completed || statusCounts.value.Read || 0, icon: 'ri-checkbox-circle-line' },
-])
 
 const formatStats = computed(() => {
   const counts = books.value.reduce((result, book) => {
@@ -493,10 +475,6 @@ const setMetadataAutoFill = (metadataAutoFill) => updateSettings({ metadataAutoF
 
 const set = (key, value) => updateSettings({ [key]: value })
 
-const backgroundOptions = [
-  { value: 'blank', label: 'Default' },
-  { value: 'blur', label: 'Blur image' },
-]
 // Series and playlist cards each get the same pair of choices, so the panel
 // renders one group per card type.
 // Highlight is a boolean, but it's presented as a picture choice like the card
@@ -555,33 +533,6 @@ const defaultSortDescription = computed(() => {
   return librarySortDirection === 'desc' ? 'Newest releases first' : 'Oldest releases first'
 })
 
-const generateCoverPlaceholder = (title) => {
-  const colors = getThemeCssVars([
-    { name: '--color-book-cover-placeholder-one', fallback: '#8A2BE2' },
-    { name: '--color-book-cover-placeholder-two', fallback: '#6A0DAD' },
-    { name: '--color-book-cover-placeholder-three', fallback: '#2f7d62' },
-    { name: '--color-book-cover-placeholder-four', fallback: '#b45309' },
-    { name: '--color-brand-secondary', fallback: '#2563eb' },
-  ])
-  const hash = [...(title || 'Book')].reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  const color = colors[hash % colors.length]
-  const initial = title?.trim()?.[0]?.toUpperCase() || '?'
-  const displayTitle = title && title.length > 18 ? `${title.substring(0, 18)}...` : title || 'Book'
-  const softText = getThemeCssVar('--color-book-cover-placeholder-text-soft', 'rgba(255,255,255,0.24)')
-  const strongText = getThemeCssVar('--color-book-cover-placeholder-text-strong', 'rgba(255,255,255,0.75)')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280"><rect width="200" height="280" fill="${color}"/><text x="100" y="126" font-family="serif" font-size="96" fill="${softText}" text-anchor="middle" dominant-baseline="middle">${initial}</text><text x="100" y="230" font-family="sans-serif" font-size="11" fill="${strongText}" text-anchor="middle">${displayTitle}</text></svg>`
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`
-}
-
-const resolveBookCover = (book) => book.cover || generateCoverPlaceholder(book.title)
-
-const coverFallback = (event, title) => {
-  event.target.src = generateCoverPlaceholder(title)
-}
-
-const coverStyle = (index) => ({
-  transform: `translateX(${(index - 1) * -26}px) rotate(${(index - 1) * -7}deg)`,
-})
 </script>
 
 <style scoped>

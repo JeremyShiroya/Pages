@@ -12,8 +12,6 @@
 // sentence-accurate and actually moves while reading — which is also what makes
 // "Currently Reading" able to follow silent reading.
 
-export const READING_POSITION_SAVE_DELAY_MS = 450
-
 export function progressForChunk(chunkIndex, totalChunks) {
   const total = Math.max(0, Math.floor(Number(totalChunks) || 0))
   if (total <= 1) return 0

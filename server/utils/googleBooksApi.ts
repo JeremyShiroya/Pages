@@ -56,10 +56,6 @@ export function googleBooksRateLimited() {
   return Date.now() < googleBooksBlockedUntil;
 }
 
-export function resetGoogleBooksRateLimit() {
-  googleBooksBlockedUntil = 0;
-}
-
 export function googleBooksCooldownFor(message: string) {
   return /per day/i.test(message) ? GOOGLE_BOOKS_DAY_COOLDOWN_MS : GOOGLE_BOOKS_MINUTE_COOLDOWN_MS;
 }

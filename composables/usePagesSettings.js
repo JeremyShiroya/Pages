@@ -485,7 +485,6 @@ export function readPagesSettings(storage) {
     if (storedVersion < 3) {
       // One-time release migration: reset all appearance preferences to the new
       // defaults while preserving the user's format settings (formatFilter and enabledFormats).
-      const preservedFormatFilter = parsed?.formatFilter
       const preservedEnabledFormats = parsed?.enabledFormats
       const preservedFormatChoiceMade = parsed?.formatChoiceMade
 

@@ -3,7 +3,7 @@
        developer error page ("500 / An error has occurred"), which looks like a
        broken website rather than an app and offers no way back in. -->
   <main class="app-recovery" role="alert">
-    <img class="app-recovery-logo" src="/images/Pages-Logo.png" alt="" />
+    <img class="app-recovery-logo" src="/images/Pages-Logo.webp" alt="" />
     <h1>{{ notFound ? 'This page isn’t available' : 'Pages needs a moment' }}</h1>
     <p>
       {{ notFound

@@ -140,8 +140,4 @@ const isBulk = computed(() => props.count > 1)
 @keyframes dc-fade { from { opacity: 0; } }
 @keyframes dc-pop { from { opacity: 0; transform: scale(1.06); } }
 
-@media (prefers-reduced-motion: reduce) {
-  .delete-overlay,
-  .delete-sheet { animation: none; }
-}
 </style>

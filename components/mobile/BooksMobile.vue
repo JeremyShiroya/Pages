@@ -340,7 +340,6 @@ const {
   books,
   loading,
   error,
-  updateBook,
   deleteBook: removeBookFromStore,
   toggleFavourite,
   hideBook,
@@ -427,7 +426,6 @@ const bulkPlaylistBooks = ref(null);
 // so there is exactly one place to act from. Deselecting the last book ends the
 // mode by itself.
 const {
-  selectedIds,
   selectionMode,
   selectedCount,
   isSelected,

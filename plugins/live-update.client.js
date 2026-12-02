@@ -1,4 +1,4 @@
-import { confirmHealthyStartup } from '~/composables/useLiveUpdate'
+import { applyStagedWebUpdate, confirmHealthyStartup } from '~/composables/useLiveUpdate'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 
 // Confirms to the live-update plugin that this web build started cleanly, which
@@ -11,6 +11,11 @@ import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 //
 // The built-in build confirms too: ready() is also what lets the plugin delete
 // bundles that are no longer needed (autoDeleteBundles).
+//
+// It also brings a waiting update in when the app returns after a long time in
+// the background (see applyStagedWebUpdate), never while narration plays.
+export const APPLY_AFTER_HIDDEN_MS = 10 * 60 * 1000
+
 export default defineNuxtPlugin((nuxtApp) => {
   if (!isNativeCapacitorPlatform()) return
 
@@ -27,5 +32,21 @@ export default defineNuxtPlugin((nuxtApp) => {
     // One frame later, so a render error thrown by the first page is already
     // recorded in the payload before we vouch for this build.
     setTimeout(confirm, 0)
+  })
+
+  nuxtApp.hook('app:mounted', () => {
+    let hiddenAt = 0
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now()
+        return
+      }
+      const away = hiddenAt ? Date.now() - hiddenAt : 0
+      hiddenAt = 0
+      if (!confirmed || away < APPLY_AFTER_HIDDEN_MS) return
+      const status = nuxtApp.runWithContext(() => useState('tts:status', () => 'idle').value)
+      if (status === 'playing' || status === 'loading') return
+      void applyStagedWebUpdate()
+    })
   })
 })

@@ -59,7 +59,7 @@ export type AiSeriesOptions = {
 // recently issued key, which made this feature look like it had no knowledge
 // when it was never reaching a model at all.
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
-import { DEFAULT_GROQ_MODEL, resolveGroqModel } from './groqModel'
+import { resolveGroqModel } from './groqModel'
 // Groq's Qwen3.6-27B retirement does not affect the default. Keep an explicit
 // model so provider-side aliases cannot silently change the production path.
 

@@ -137,7 +137,4 @@ onBeforeUnmount(() => clearTimeout(timer))
 .bp-enter-active .bp-sheet, .bp-leave-active .bp-sheet { transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .bp-enter-from, .bp-leave-to { background-color: rgba(10, 6, 18, 0); }
 .bp-enter-from .bp-sheet, .bp-leave-to .bp-sheet { transform: translateY(100%); }
-@media (prefers-reduced-motion: reduce) {
-  .bp-enter-active .bp-sheet, .bp-leave-active .bp-sheet { transition: none; }
-}
 </style>

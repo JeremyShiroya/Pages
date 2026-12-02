@@ -136,7 +136,6 @@ export const groupBooksBySeries = (sourceBooks = []) => {
 
 export const useBooks = () => {
   const { apiUrl } = useApiEndpoint()
-  const { getBookText } = useBookStorage()
   const { settings: bookishSettings } = usePagesSettings()
   const books = useState('library:books', () => []);
   const collections = useState('library:collections', () => []);
@@ -258,8 +257,19 @@ export const useBooks = () => {
           const name = coverAssetName(book.cover);
           if (name && await exists('covers', name)) continue;
           if (!remoteSourceFor(book)) {
-            // Source lost and the file is gone — blank it to a clean placeholder
-            // so it stops 404-ing and a metadata fetch can refill it.
+            // The file is gone (cleared data, a restore from a backup that
+            // only kept its path). A cover built into the book comes back
+            // from the book file when it is still on the phone.
+            const { recoverDeviceEpubCover } = await import('~/composables/useDeviceLibrarySync');
+            const recovered = await recoverDeviceEpubCover(book);
+            const stored = recovered ? await storeEmbeddedCover(recovered) : null;
+            if (stored && stored !== recovered) {
+              await patchBookCover(book.id, { cover: stored });
+              repaired += 1;
+              continue;
+            }
+            // Nothing to recover from: blank it to a clean placeholder so it
+            // stops 404-ing and a metadata fetch can refill it.
             await patchBookCover(book.id, { cover: coverPlaceholder(book.title), coverSource: '' });
             repaired += 1;
             continue;

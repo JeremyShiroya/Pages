@@ -110,11 +110,6 @@ defineProps({
   100% { background-position: 0 50%; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sk {
-    animation: none;
-  }
-}
 
 /* Section heading placeholder */
 .sk-title {

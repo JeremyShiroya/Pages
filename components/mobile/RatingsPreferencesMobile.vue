@@ -99,5 +99,4 @@ const chooseRatingSource = (source) => {
 .sync-track span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-primary); transition: width 0.25s ease; }
 .sync-detail { overflow: hidden; color: var(--color-text-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes sync-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .sync-icon i { animation: none; } }
 </style>

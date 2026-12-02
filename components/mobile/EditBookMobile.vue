@@ -334,8 +334,7 @@ import { fetchBookMetadataResults } from '~/composables/useBookMetadataSearch'
 import { fetchCoverImageResults } from '~/composables/useCoverSearch'
 import { propagateSeriesTotal } from '~/composables/useSeriesProgress'
 import { hasManualSeriesDecisionChanged, protectManualSeriesDecision } from '~/composables/seriesMutationGuard'
-import { useCoverImageCache } from '~/composables/useCoverImageCache'
-import { useApiEndpoint } from '~/composables/useApiEndpoint'
+import { isRemoteCoverUrl, useCoverImageCache } from '~/composables/useCoverImageCache'
 import PagesSelect from '~/components/shared/PagesSelect.vue'
 import CoverImageModal from '~/components/shared/CoverImageModal.vue'
 import GoodreadsRatingDisplay from '~/components/shared/GoodreadsRatingDisplay.vue'
@@ -369,7 +368,6 @@ const { returnFromEditor } = useBookEditReturn()
 const { fetchBookById, updateBook, books } = useBooks()
 const { addToast } = useToast()
 const { cacheCoverImage } = useCoverImageCache()
-const { apiUrl } = useApiEndpoint()
 const { settings } = usePagesSettings()
 
 const editBook = ref({
@@ -471,10 +469,6 @@ const closeCoverModal = () => {
 const triggerCoverInput = () => {
   closeCoverModal()
   coverInput.value?.click()
-}
-
-const goBack = () => {
-  returnFromEditor()
 }
 
 const loadSuggestion = () => {
@@ -792,6 +786,7 @@ const handleUpdateBook = async () => {
     ...editBook.value,
     progress: reconcileStatusProgress(editBook.value.status, editBook.value.progress),
     cover: cachedCover || editBook.value.cover,
+    coverSource: isRemoteCoverUrl(editBook.value.cover) ? editBook.value.cover : (editBook.value.coverSource || ''),
   }
   
   if (bookKind.value !== 'series' || !bookToUpdate.series || bookToUpdate.series.trim() === '') {

@@ -73,14 +73,6 @@ function tokenOverlapScore(target?: string | null, candidate?: string | null) {
   return matches / Math.max(targetTokens.length, candidateTokens.length);
 }
 
-function authorsCompatible(targetAuthor?: string | null, candidateAuthor?: string | null) {
-  const targetKey = normalizedKey(targetAuthor);
-  const candidateKey = normalizedKey(candidateAuthor);
-  if (!targetKey || !candidateKey) return true;
-  if (targetKey === candidateKey || targetKey.includes(candidateKey) || candidateKey.includes(targetKey)) return true;
-  return tokenOverlapScore(targetAuthor, candidateAuthor) >= 0.5;
-}
-
 export function scoreSource(
   targetTitle?: string | null,
   targetAuthor?: string | null,

@@ -358,7 +358,6 @@ definePageMeta({ layout: 'reader', scrollToTop: false })
 
 import { computed, nextTick, onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
 import { createMobileReaderDomState } from '~/architectures/mobile/readerDomState'
-import { createTabletReaderDomState } from '~/architectures/tablet/readerDomState'
 import { useBooks } from '~/composables/useBooks'
 import { isRenderableSection, splitContentSections, buildReadableChunks, buildReadableSectionChunks, useTTS } from '~/composables/useTTS'
 import { extractSectionTitle, innerChapterEntries } from '~/composables/useBookChapters'
@@ -799,23 +798,6 @@ function initialReadingChunk() {
   return resolveStartChunk(book.value, allReadableChunks.value.length)
 }
 
-function initialSectionIndex() {
-  const total = chapterList.value.length
-  if (total <= 1) return 0
-
-  // Chunk-derived, so the section is the one holding the exact saved sentence
-  // rather than a percentage-of-chapters estimate that drifted every time the
-  // book's chunk count changed.
-  const counts = epubSectionCounts.value
-  if (counts.length) {
-    return Math.max(0, Math.min(total - 1, sectionForChunk(initialReadingChunk())))
-  }
-
-  const progress = Number(book.value?.progress) || 0
-  if (progress <= 0) return 0
-  return Math.max(0, Math.min(total - 1, Math.round((progress / 100) * (total - 1))))
-}
-
 function initializeSectionMounting() {
   const total = chapterList.value.length
   // Paged mode and PDFs never render this list; mount everything (no cost).
@@ -1014,11 +996,6 @@ const allReadableChunks = computed(() => (
     ? (pdfManifest.value?.chunks || []).map(chunk => chunk.text)
     : readableChunkData.value.chunks
 ))
-
-const activeTtsChunkPage = computed(() => {
-  if (readsAsEpub.value || activeTtsChunkIndex.value < 0) return 0
-  return pageForChunk(pdfManifest.value, activeTtsChunkIndex.value) || 0
-})
 
 // The active entry is decided by activeTocPosition (chapters usually span many
 // sections, and a chapter found inside a section starts mid-section).
@@ -1469,7 +1446,6 @@ function sanitizeHtml(html) {
 
 let _observer = null
 const _mobileReaderDom = createMobileReaderDomState()
-const _tabletReaderDom = createTabletReaderDomState()
 const _readerDom = () => _mobileReaderDom
 let _ttsWordHighlight = null
 

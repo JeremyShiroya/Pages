@@ -273,8 +273,4 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .bac-leave-to .bac-sheet { transform: translateY(100%); }
 
 @media (max-width: 340px) { .bac-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion: reduce) {
-  .bac-enter-active .bac-sheet,
-  .bac-leave-active .bac-sheet { transition: none; }
-}
 </style>

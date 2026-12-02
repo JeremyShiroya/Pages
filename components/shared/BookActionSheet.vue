@@ -414,10 +414,4 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   transform: translateY(100%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bas-enter-active .bas-sheet,
-  .bas-leave-active .bas-sheet {
-    transition: none;
-  }
-}
 </style>

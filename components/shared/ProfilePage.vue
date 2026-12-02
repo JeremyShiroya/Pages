@@ -448,7 +448,6 @@ onMounted(async () => {
    drawn inset inside it, as the per-tab underline used to be. */
 .tab-indicator { position: absolute; bottom: -1px; left: 0; height: 2px; pointer-events: none; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 .tab-indicator::after { position: absolute; inset: 0 14%; border-radius: 99px; background: var(--color-brand-primary); content: ''; }
-@media (prefers-reduced-motion: reduce) { .tab-indicator { transition: none; } }
 .tab-panel { padding-top: 24px; }
 .books-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px; }
 .books-list { display: grid; grid-template-columns: 1fr; gap: 16px; }

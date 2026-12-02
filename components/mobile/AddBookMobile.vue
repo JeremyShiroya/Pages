@@ -329,7 +329,7 @@
 </template>
 
 <script setup>
-import { seriesMembership, applySeriesChoice } from '~/utils/bookSeriesState'
+import { applySeriesChoice } from '~/utils/bookSeriesState'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { reconcileStatusProgress, useBooks } from '~/composables/useBooks'
@@ -338,8 +338,7 @@ import { useBookStorage } from '~/composables/useBookStorage'
 import { fetchBookMetadataResults } from '~/composables/useBookMetadataSearch'
 import { fetchCoverImageResults } from '~/composables/useCoverSearch'
 import { propagateSeriesTotal } from '~/composables/useSeriesProgress'
-import { useCoverImageCache } from '~/composables/useCoverImageCache'
-import { useApiEndpoint } from '~/composables/useApiEndpoint'
+import { isRemoteCoverUrl, useCoverImageCache } from '~/composables/useCoverImageCache'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { withDocumentType } from '~/composables/useDocumentReview'
 import { collectDocumentEvidence, createIntelligenceSnapshot } from '~/composables/documentIntelligence'
@@ -361,7 +360,6 @@ const { addBook, books, updateBook } = useBooks()
 const { addToast } = useToast()
 const { saveBookContent } = useBookStorage()
 const { cacheCoverImage } = useCoverImageCache()
-const { apiUrl } = useApiEndpoint()
 const { settings } = usePagesSettings()
 const extractedContent = ref(null)
 const extractedTocTitles = ref([])
@@ -471,10 +469,6 @@ const triggerCoverInput = () => {
   coverInput.value?.click()
 }
 const triggerDocumentInput = () => documentInput.value.click()
-
-const goBack = () => {
-  router.push('/books')
-}
 
 const handleCoverChange = (event) => {
   const file = event.target.files[0]
@@ -815,7 +809,9 @@ const saveBook = async () => {
     ...newBook.value,
     intelligence: createIntelligenceSnapshot(evidence, typeChosenManually.value ? newBook.value.documentType : null),
     progress: reconcileStatusProgress(newBook.value.status, newBook.value.progress),
-    cover: cachedCover || generateCoverPlaceholder(newBook.value.title || 'Book')
+    cover: cachedCover || generateCoverPlaceholder(newBook.value.title || 'Book'),
+    // Kept so a lost cover file (cleared data, restore) can be downloaded again.
+    coverSource: isRemoteCoverUrl(coverPreview.value) ? coverPreview.value : (newBook.value.coverSource || ''),
   }, newBook.value.documentType, { automatic: !typeChosenManually.value })
   
   if (bookKind.value !== 'series' || !bookToSave.series || bookToSave.series.trim() === '') {

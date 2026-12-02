@@ -39,7 +39,6 @@ describe('responsive mobile component split', () => {
     expect(exists('architectures/mobile/deviceArchitecture.js')).toBe(true)
     expect(exists('architectures/tablet/deviceArchitecture.js')).toBe(true)
     expect(exists('architectures/mobile/readerDomState.js')).toBe(true)
-    expect(exists('architectures/tablet/readerDomState.js')).toBe(true)
     expect(exists('components/tablet/portrait/ReaderTabletPortrait.vue')).toBe(true)
   })
 
@@ -55,7 +54,6 @@ describe('responsive mobile component split', () => {
     expect(jump).not.toContain('ttsChunkIdx.value')
     expect(readerPage).toContain('chaptersContainerRef.value?.querySelector?.(`#ch-${sectionIndex}`)')
     expect(readerPage).toContain('createMobileReaderDomState()')
-    expect(readerPage).toContain('createTabletReaderDomState()')
     expect(readerPage).toContain('Never let a span map from the previous surface survive a switch.')
   })
 

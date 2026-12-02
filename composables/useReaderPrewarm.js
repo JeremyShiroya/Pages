@@ -11,11 +11,6 @@ export function getPrewarmedReaderContent(bookId) {
   return key ? readerContentCache.get(key) ?? null : null
 }
 
-export function clearPrewarmedReaderContent(bookId) {
-  const key = normalizeId(bookId)
-  if (key) readerContentCache.delete(key)
-}
-
 export function prewarmReaderContent(bookId) {
   const key = normalizeId(bookId)
   if (!key || !import.meta.client) return null

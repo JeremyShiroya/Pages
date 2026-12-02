@@ -2,10 +2,6 @@ import type { MetadataSource } from './metadataAggregator';
 
 let _hardcoverApiKey: string | null = null;
 
-export function setHardcoverApiKey(key: string | null) {
-  _hardcoverApiKey = key;
-}
-
 const compact = (value?: unknown) => String(value || '').replace(/\s+/g, ' ').trim();
 
 const parseYear = (value?: unknown): number | null => {

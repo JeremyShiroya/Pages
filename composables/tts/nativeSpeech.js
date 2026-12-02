@@ -73,11 +73,6 @@ const LOCALE_LABELS = {
 
 const normalizeLocale = (value) => String(value || '').replace('_', '-').toLowerCase()
 
-export function isOfferedDeviceLocale(voice) {
-  const lang = normalizeLocale(voice?.lang)
-  return DEVICE_VOICE_LOCALES.some((locale) => lang === locale.toLowerCase())
-}
-
 // WHICH FIELD CARRIES THE VOICE'S IDENTITY.
 //
 // The Capacitor plugin does NOT put the OS voice name in `name`. On Android it
