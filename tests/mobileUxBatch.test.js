@@ -134,13 +134,16 @@ describe('mobile UX batch', () => {
     expect(cover).toMatch(/\.cover-modal-body\s*\{[^}]*overflow-y:\s*auto/)
   })
 
-  test('preferences page shows visual previews for every option, cards and reading alike', () => {
+  test('preferences keeps a visual preview where a picture explains the option', () => {
+    // Since 1.3.9 Preferences is a plain grouped list; the book-actions style is
+    // the option that still shows a picture. Reading previews live on the
+    // tablet settings page.
     const prefs = read('components/mobile/PreferencesMobile.vue')
-    expect(prefs).toContain('SeriesPreview')
-    expect(prefs).toContain('ReadingPreview')
+    expect(prefs).toContain('<BookActionsPreview :mode="opt.value" />')
     expect(prefs).toContain('class="preview"')
 
     expect(existsSync(resolve(root, 'components/shared/previews/ReadingPreview.vue'))).toBe(true)
+    expect(read('components/tablet/SettingsDesktop.vue')).toContain('<ReadingPreview')
   })
 
   test('reader uses comfortable book typography and PDF long-press', () => {
@@ -452,7 +455,7 @@ describe('mobile UX batch', () => {
     expect(reader).toMatch(/\.reader-mode-toggle button\.active\s*\{[^}]*background:\s*var\(--mobile-reader-surface\)/)
     // Listen mode over the blurred cover: frosted glass, still not purple.
     expect(reader).toMatch(/listen-blur \.reader-mode-toggle\s*\{[^}]*backdrop-filter/)
-    expect(reader).toMatch(/listen-blur \.reader-mode-toggle button\.active\s*\{[^}]*rgba\(255, 255, 255, 0\.24\)/)
+    expect(reader).toMatch(/listen-blur \.reader-mode-toggle button\.active\s*\{[^}]*rgba\(255, 255, 255, 0?\.24\)/)
     expect(reader).not.toMatch(/listen-blur \.reader-mode-toggle button\.active\s*\{[^}]*var\(--color-brand-primary\)/)
 
     // The media sheet's scrubber matches the Listen player's, not accent-color.
@@ -549,7 +552,9 @@ describe('mobile UX batch', () => {
     expect(reader).toContain('v-if="readerMode !== \'listen\'"')
     // Speed + narrator live in the listen controls; narrator opens a picker.
     expect(reader).toContain('listen-aux')
-    expect(reader).toContain('narratorOpen = true')
+    // openNarrator also anchors the picker beside the button on tablets.
+    expect(reader).toContain('@click="openNarrator"')
+    expect(reader).toContain('narratorOpen.value = true')
     expect(reader).toContain('reader-narrator-sheet')
     expect(reader).toContain('chooseNarrator')
   })

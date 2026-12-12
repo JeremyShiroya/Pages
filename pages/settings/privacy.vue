@@ -266,8 +266,8 @@ import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
 .group { margin: 0; border-radius: var(--settings-radius); background: var(--color-settings-group); }
 .footnote { margin: 10px var(--settings-row-inset) 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.4; }
 
-.glance { display: grid; padding: 4px 0 4px var(--settings-row-inset); list-style: none; }
-.glance li { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 52px; padding: 10px var(--settings-row-inset) 10px 0; font-size: 16px; }
+.glance { display: grid; padding: 4px var(--settings-row-inset); list-style: none; }
+.glance li { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 52px; padding: 10px 0; font-size: 16px; }
 .glance li + li { border-top: 1px solid var(--color-border-subtle); }
 .glance i { color: var(--apple-blue); font-size: 20px; }
 

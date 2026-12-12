@@ -443,7 +443,7 @@ const shareStreak = async () => {
 .group { border-radius: var(--settings-radius); background: var(--color-settings-group); }
 .footnote { margin: 10px var(--settings-row-inset) 0; color: var(--color-text-muted); font-size: 14px; line-height: 1.4; }
 
-.list { padding: 0 0 0 var(--settings-row-inset); }
+.list { padding: 0 var(--settings-row-inset); }
 .list-row {
   display: flex;
   align-items: center;
@@ -451,7 +451,7 @@ const shareStreak = async () => {
   gap: 12px;
   width: 100%;
   min-height: 52px;
-  padding: 12px var(--settings-row-inset) 12px 0;
+  padding: 12px 0;
   border: 0;
   background: transparent;
   color: var(--color-text-primary);

@@ -124,6 +124,26 @@ describe('device library sync', () => {
     expect(mergeMetadataIntoBook({ ...updated, series: 'S', seriesInstallment: 1, seriesTotal: 3, publisher: 'P' }, meta)).toBeNull()
   })
 
+  test('a genre from before the genre mind is replaced once; a user genre never is', () => {
+    const book = {
+      id: 'g1', title: 'Gone Girl', author: 'Gillian Flynn', documentType: 'book',
+      blurb: 'x', genre: 'Husbands, Police', publishYear: 2012, cover: 'https://c/x.jpg',
+    }
+    const meta = { title: 'Gone Girl', author: 'Gillian Flynn', genre: 'Thriller, Mystery, Crime', genreVersion: 1 }
+    const upgraded = mergeMetadataIntoBook(book, meta)
+    expect(upgraded.genre).toBe('Thriller, Mystery, Crime')
+    expect(upgraded.genreVersion).toBe(1)
+
+    // Classified already: left alone.
+    expect(mergeMetadataIntoBook(upgraded, { ...meta, genre: 'Mystery', genreVersion: 1 })).toBeNull()
+    // The user's own genre: left alone.
+    const locked = { ...book, userDefined: { genre: true } }
+    expect(mergeMetadataIntoBook(locked, meta)?.genre ?? locked.genre).toBe('Husbands, Police')
+    // An older server's raw tags are cleaned before they are stored.
+    const cleaned = mergeMetadataIntoBook({ ...book, genre: '' }, { title: 'Gone Girl', author: 'Gillian Flynn', genre: 'Husbands, Thrillers' })
+    expect(cleaned.genre).toBe('Thriller')
+  })
+
   test('scan folders normalize, persist, and gate which files import', () => {
     expect(normalizeScanFolder('Download')).toBe('/storage/emulated/0/Download')
     expect(normalizeScanFolder('/storage/emulated/0/Books/')).toBe('/storage/emulated/0/Books')
@@ -225,7 +245,8 @@ describe('metadata pipeline survives slow and rate-limited providers', () => {
     expect(source).toMatch(/if \(!searchResults\.length\) return \[\]/)
     // Fewer parallel ~900KB page fetches, and a budget that fits a slow phone
     // (a single Goodreads page measured ~9s on the affected device).
-    expect(source).toContain('searchResults.slice(0, 2)')
+    expect(source).toContain('searchResults.slice(0, detailLimit)')
+    expect(source).toContain('detailLimit = 2')
     const getSources = source.slice(
       source.indexOf('async function getGoodreadsSources'),
       source.indexOf('async function getKoboSources'),

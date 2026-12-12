@@ -487,6 +487,12 @@ const openToChunk = (() => {
   const n = Number(route.query?.chunk)
   return Number.isFinite(n) && n >= 0 ? n : -1
 })()
+// Word search opens a PDF match as ?page=N (page numbers mean the same thing
+// in both PDF views; chunk ids do not).
+const openToPdfPage = (() => {
+  const n = Number(route.query?.page)
+  return Number.isSafeInteger(n) && n > 0 ? n : 0
+})()
 
 // The sentence the reader is on, in BOTH modes. Paged reports it per page turn,
 // scroll resolves it from the anchor line — so switching modes keeps the place.
@@ -781,6 +787,10 @@ function _mountRemainingSections() {
 // otherwise it is the saved reading position, which both surfaces write.
 function initialReadingChunk() {
   if (openToChunk >= 0) return openToChunk
+  if (openToPdfPage && usePdfReflowView.value) {
+    const section = chapterList.value.findIndex(section => section.page >= openToPdfPage)
+    return sectionStartChunk(Math.max(0, section))
+  }
   if (narrationCompatible.value && ttsBook.value?.id === book.value?.id && ttsStatus.value === 'playing') {
     return Math.max(0, Number(ttsChunkIdx.value) || 0)
   }
@@ -1911,11 +1921,11 @@ async function handlePdfLoaded(payload) {
     restoredInitialPdfScroll.value = true
     const targetPage = Math.max(1, Math.min(
       totalPages.value,
-      resumeLocation.value?.pdfPage || book.value.readingPdfPage || Math.round(((Number(book.value.progress) || 0) / 100) * Math.max(1, totalPages.value - 1)) + 1
+      openToPdfPage || resumeLocation.value?.pdfPage || book.value.readingPdfPage || Math.round(((Number(book.value.progress) || 0) / 100) * Math.max(1, totalPages.value - 1)) + 1
     ))
     currentPdfPage.value = targetPage
     await nextTick()
-    await pdfViewerRef.value?.restorePosition?.({ ...resumeLocation.value, pdfPage: targetPage })
+    await pdfViewerRef.value?.restorePosition?.(openToPdfPage ? { pdfPage: targetPage } : { ...resumeLocation.value, pdfPage: targetPage })
   }
 
   // Back from Reflow: land on the page the reader was on, then let saving resume.
@@ -1954,7 +1964,7 @@ function applyStoredReaderContent(stored) {
   primeReadingTarget()
   initializeSectionMounting()
   if (currentReadingChunk.value >= 0) {
-    _setScrollTarget(currentReadingChunk.value, openToChunk < 0 ? resumeLocation.value?.scrollFraction : 0)
+    _setScrollTarget(currentReadingChunk.value, (openToChunk < 0 && !openToPdfPage) ? resumeLocation.value?.scrollFraction : 0)
   }
   return true
 }
@@ -2135,7 +2145,7 @@ async function loadBook(id) {
   updateBookEdge()
   ensurePdfToc(id)
 
-  const hasSavedPosition = !!resumeLocation.value || Number(book.value?.readingChunk) >= 0 || book.value?.progress > 0 || openToChunk >= 0
+  const hasSavedPosition = !!resumeLocation.value || Number(book.value?.readingChunk) >= 0 || book.value?.progress > 0 || openToChunk >= 0 || openToPdfPage > 0
   if (resumeLocation.value?.text) {
     const resolved = resolveTextAnchor(locationIndex.value, resumeLocation.value.text, resumeLocation.value.chunk)
     resumeLocation.value = { ...resumeLocation.value, charOffset: resolved.charOffset }
@@ -2152,7 +2162,7 @@ async function loadBook(id) {
       // Usually already in place from when the content arrived; this covers a
       // target that changed (crash-journal recovery, narration) and settles
       // it once images in the chapter have their real size.
-      const fraction = openToChunk < 0 ? resumeLocation.value?.scrollFraction : 0
+      const fraction = (openToChunk < 0 && !openToPdfPage) ? resumeLocation.value?.scrollFraction : 0
       if (_pendingScrollTarget?.chunk !== targetChunk) _setScrollTarget(targetChunk, fraction)
       await nextTick()
       const sectionElement = _sectionElement(safeIndex)
@@ -2160,7 +2170,7 @@ async function loadBook(id) {
       _placeScrollTarget()
     } else {
       await nextTick()
-      await mobileReaderRefs.pagedRef?.value?.goToChunk?.(targetChunk, openToChunk < 0 ? resumeLocation.value : null)
+      await mobileReaderRefs.pagedRef?.value?.goToChunk?.(targetChunk, (openToChunk < 0 && !openToPdfPage) ? resumeLocation.value : null)
     }
 
     if (isCurrentBookNarrating.value && ttsStatus.value === 'playing') {

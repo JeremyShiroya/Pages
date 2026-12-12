@@ -1,6 +1,7 @@
 // server/utils/koboScraper.ts
 
 import * as cheerio from 'cheerio';
+import { sourceGenreFields } from '~/utils/genreIntelligence';
 
 export interface KoboBookData {
   url: string;
@@ -12,6 +13,7 @@ export interface KoboBookData {
   seriesInstallment: string | null;
   seriesTotal: string | null;
   genre: string | null;
+  genreTags?: string[];
   publishYear: number | null;
 }
 
@@ -163,7 +165,7 @@ export async function scrapeKoboBook(url: string): Promise<KoboBookData | null> 
     const g = $(el).text().trim();
     if (g && !skipLabels.has(g)) genreSet.add(g);
   });
-  const genre = [...genreSet].slice(0, 3).join(', ') || null;
+  const { genre, genreTags } = sourceGenreFields('kobo', [...genreSet]);
 
   // Publish year — JSON-LD first, then DOM text search
   let publishYear: number | null = null;
@@ -177,5 +179,5 @@ export async function scrapeKoboBook(url: string): Promise<KoboBookData | null> 
     if (m) publishYear = parseInt(m[0], 10);
   }
 
-  return { url, title, author, cover, blurb, series, seriesInstallment, seriesTotal: null, genre, publishYear };
+  return { url, title, author, cover, blurb, series, seriesInstallment, seriesTotal: null, genre, genreTags, publishYear };
 }

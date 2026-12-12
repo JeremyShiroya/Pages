@@ -125,7 +125,7 @@ export const enabledAcceptAttribute = (enabledFormats) => (
 export const THEME_MODE_OPTIONS = Object.freeze(['system', 'light', 'dark'])
 // Ids land on <html data-accent> and are matched by the palettes in main.css.
 export const ACCENT_COLOR_OPTIONS = Object.freeze([
-  'purple', 'pastel-purple', 'pastel-blue', 'pastel-pink', 'pastel-yellow',
+  'purple', 'pastel-purple', 'blue', 'pastel-blue', 'pastel-pink', 'pastel-yellow',
   'burgundy', 'sage', 'green', 'pastel-green', 'mono',
 ])
 export const CARD_BACKGROUND_OPTIONS = Object.freeze(['blank', 'blur'])

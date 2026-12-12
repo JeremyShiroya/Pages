@@ -10,7 +10,11 @@ describe('settings pages wiring', () => {
     const settings = read('components/mobile/SettingsMobile.vue')
 
     expect(existsSync(resolve(root, 'pages/settings/index.vue'))).toBe(true)
-    expect(existsSync(resolve(root, 'pages/settings.vue'))).toBe(false)
+    // pages/settings.vue is the parent route only: the tablet directory shell,
+    // or a bare <NuxtPage /> on phones — never a page of its own.
+    const parent = read('pages/settings.vue')
+    expect(parent).toContain('<main class="shell-content"><NuxtPage /></main>')
+    expect(parent).toContain('<NuxtPage v-else />')
     expect(existsSync(resolve(root, 'pages/settings/audio.vue'))).toBe(false)
     expect(existsSync(resolve(root, 'pages/settings/storage.vue'))).toBe(true)
     expect(existsSync(resolve(root, 'pages/settings/about.vue'))).toBe(true)
@@ -48,13 +52,15 @@ describe('settings pages wiring', () => {
     expect(settings).not.toContain('mobile-settings-list')
   })
 
-  test('settings starts with a local profile shortcut and groups related rows', () => {
+  test('settings groups related rows; Profile lives in the bottom bar', () => {
     const settings = read('components/mobile/SettingsMobile.vue')
 
-    expect(settings).toContain('class="profile-link"')
-    expect(settings).toContain("navigate('/profile')")
-    expect(settings).toContain('profile.displayName')
-    expect(settings).toContain('profileAvatarSrc')
+    // Since 1.3.1 the Profile shortcut is a bottom-bar tab (with the avatar),
+    // so Settings no longer opens with one.
+    expect(settings).not.toContain('class="profile-link"')
+    const nav = read('components/mobile/MobileBottomNav.vue')
+    expect(nav).toContain("item.path === '/profile'")
+    expect(nav).toContain('profileAvatarSrc')
     expect(settings).toContain('settingsGroups')
     for (const group of ['Appearance', 'Library', 'Pages']) {
       expect(settings).toContain(`label: '${group}'`)

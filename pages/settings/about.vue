@@ -109,14 +109,14 @@ const year = new Date().getFullYear()
 }
 .group { border-radius: var(--settings-radius); background: var(--color-settings-group); }
 
-.list { padding-left: var(--settings-row-inset); }
+.list { padding: 0 var(--settings-row-inset); }
 .list-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 52px;
-  padding: 12px var(--settings-row-inset) 12px 0;
+  padding: 12px 0;
   color: var(--color-text-primary);
   font-size: var(--settings-label-size);
   text-decoration: none;

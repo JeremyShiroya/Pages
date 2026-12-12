@@ -1,3 +1,5 @@
+import { cleanGenreValue, GENRE_MIND_VERSION } from '~/utils/genreIntelligence'
+
 type FetchLike = typeof fetch
 
 type AiVerifierOptions = {
@@ -208,6 +210,7 @@ Rules:
 - Reject series values that are book titles, search headings, or bylines such as "Title by Author".
 - Keep title-named series only when there is installment or multi-book evidence.
 - Pick the cleanest blurb only when it clearly describes this exact book.
+- genre is "Primary, Secondary, ..." with the single main genre first and at most three secondary genres. Only reorder or drop entries; never replace them with subjects, places, characters or themes.
 - Use null for fields that should be cleared.
 - warnings should be short strings explaining risky fields.
 
@@ -303,9 +306,20 @@ function applyAiPatches<T extends Record<string, any>>(
       continue
     }
 
-    for (const key of ['title', 'author', 'genre', 'blurb'] as const) {
+    for (const key of ['title', 'author', 'blurb'] as const) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) {
         item[key] = patch[key] === null ? null : compact(patch[key])
+      }
+    }
+    // The genre mind already voted; the model may reorder or trim, but whatever
+    // it returns is re-read through the same vocabulary so no theme sneaks in.
+    if (Object.prototype.hasOwnProperty.call(patch, 'genre') && patch.genre) {
+      const cleaned = cleanGenreValue(compact(patch.genre))
+      if (cleaned.length) {
+        item.genre = cleaned.slice(0, 4).join(', ')
+        item.primaryGenre = cleaned[0]
+        item.secondaryGenres = cleaned.slice(1, 4)
+        item.genreVersion = GENRE_MIND_VERSION
       }
     }
 
@@ -329,6 +343,8 @@ function applyAiPatches<T extends Record<string, any>>(
   return patched.map((result) => sanitizeBookMetadataResult(targetTitle, targetAuthor, result))
 }
 
+const AI_VERIFY_TIMEOUT_MS = 12_000
+
 export async function verifyBookMetadataResults<T extends Record<string, any>>(
   targetTitle: string,
   targetAuthor: string | undefined,
@@ -340,8 +356,14 @@ export async function verifyBookMetadataResults<T extends Record<string, any>>(
   const config = resolveConfig(env)
   if (!config || !sanitized.length) return sanitized
 
-  const fetchFn = options.fetchFn || globalThis.fetch
-  if (!fetchFn) return sanitized
+  const baseFetch = options.fetchFn || globalThis.fetch
+  if (!baseFetch) return sanitized
+  // The model call had no time limit: a struggling provider (503s, slow
+  // queues) held every lookup for a minute or more before the fallback below
+  // kicked in. Past the limit, the deterministic cleanup is the answer.
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+  const timer = setTimeout(() => controller?.abort(), AI_VERIFY_TIMEOUT_MS)
+  const fetchFn: FetchLike = (url, init) => baseFetch(url, { ...(init || {}), ...(controller ? { signal: controller.signal } : {}) })
 
   try {
     const prompt = buildVerificationPrompt(targetTitle, targetAuthor, sanitized)
@@ -352,5 +374,7 @@ export async function verifyBookMetadataResults<T extends Record<string, any>>(
   } catch (error) {
     console.warn('[AI metadata verifier] Falling back to deterministic metadata cleanup:', error)
     return sanitized
+  } finally {
+    clearTimeout(timer)
   }
 }

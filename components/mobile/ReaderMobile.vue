@@ -168,7 +168,7 @@
           </p>
         </div>
 
-        <button type="button" class="listen-page-sync" @click="openPageSync">
+        <button v-if="pageSyncSupported" type="button" class="listen-page-sync" @click="openPageSync">
           <i class="ri-file-search-line" aria-hidden="true"></i>
           Page Sync
         </button>
@@ -551,6 +551,7 @@
       :is-pdf-document="isPdfDocument"
       :pdf-reflow-available="pdfReflowAvailable"
       @close="displayOpen = false"
+      @search="openWordSearch"
     />
 
     <!-- Narrator picker (opened from the Listen controls) -->
@@ -949,8 +950,13 @@ const dimOpacity = computed(() => (
     : 0
 ));
 
+// On a wide landscape tablet or laptop window the page margin alone would let a
+// line run 200 characters across the screen. The margin grows instead, so a line
+// never passes ~38 font-sizes (about 70-75 characters); on a phone the reader's
+// own margin is always the larger value and nothing changes.
+const READER_MAX_MEASURE_EMS = 38;
 const readerStyleVars = computed(() => ({
-  "--mr-margin": `${prefs.value.pageMargin}px`,
+  "--mr-margin": `max(${prefs.value.pageMargin}px, calc((100vw - ${prefs.value.fontSize * READER_MAX_MEASURE_EMS}px) / 2))`,
   "--mr-letter-spacing": `${(2 + prefs.value.letterSpacing) / 1000}em`,
   "--mr-font-size": `${prefs.value.fontSize}px`,
   "--mr-font-family": readerFontStack(prefs.value.fontFamily),
@@ -1010,7 +1016,8 @@ const measureStyle = computed(() => ({
 
 // Margins change the text width, so the page geometry (and with it the page
 // map, keyed on layoutHash) has to be measured again.
-watch(() => prefs.value.pageMargin, () => nextTick(() => updatePageGeometry()));
+// The font size counts too: on wide screens it sets the line-length cap.
+watch(() => [prefs.value.pageMargin, prefs.value.fontSize], () => nextTick(() => updatePageGeometry()));
 
 const updatePageGeometry = () => {
   const host = measureHostRef.value;
@@ -1190,6 +1197,25 @@ const dockStep = (delta) => {
   }
   emit(delta < 0 ? "previous-chapter" : "next-chapter");
 };
+
+// Keyboard page turns for paged reading on a tablet keyboard or laptop. Scroll
+// mode keeps the browser's own arrow and space scrolling, and typing in a note,
+// search or other field is never intercepted.
+const PAGE_FORWARD_KEYS = new Set(["ArrowRight", "PageDown", " "]);
+const PAGE_BACK_KEYS = new Set(["ArrowLeft", "PageUp"]);
+const onPageKeydown = (event) => {
+  if (!usePagedReader.value || readerMode.value !== "read") return;
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  if (target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target?.tagName)) return;
+  const back = PAGE_BACK_KEYS.has(event.key) || (event.key === " " && event.shiftKey);
+  if (!back && !PAGE_FORWARD_KEYS.has(event.key)) return;
+  event.preventDefault();
+  if (back) pagedRef.value?.prevPage();
+  else pagedRef.value?.nextPage();
+};
+onMounted(() => window.addEventListener("keydown", onPageKeydown));
+onUnmounted(() => window.removeEventListener("keydown", onPageKeydown));
 
 const dockLabel = computed(() => {
   if (!usePagedReader.value) return chapterLabel.value;
@@ -1611,6 +1637,11 @@ const READER_MODE_KEY = "bookish:reader-mode";
 
 const { settings: appSettings } = usePagesSettings();
 const router = useRouter();
+// Search in Book, from Reading Settings: results come back into this reader.
+const openWordSearch = () => {
+  if (!props.book?.id) return;
+  router.push(`/search/${encodeURIComponent(props.book.id)}?from=reader`);
+};
 // Display settings open as a sheet over the reader (not a separate page), so
 // the effect of each change is visible on the page behind it.
 const displayOpen = ref(false);
@@ -2208,6 +2239,11 @@ const stepListenPage = (delta) => {
 };
 
 const pageSyncPlugin = registerPlugin("PageSync");
+// Page Sync needs text recognition: the native plugin, or the browser's
+// TextDetector (behind a flag in most desktop browsers). Without either, the
+// button would open the camera only to fail after the photo.
+const pageSyncSupported = isNativeCapacitorPlatform()
+  || (typeof window !== "undefined" && typeof window.TextDetector === "function");
 const pageSyncPhases = ["Reading the photo", "Searching this book", "Moving to your page"];
 const pageSyncOpen = ref(false);
 const pageSyncWorking = ref(false);

@@ -19,15 +19,6 @@ function openPagesDB(name, version) {
     const request = indexedDB.open(name, version)
     request.onupgradeneeded = (event) => {
       const db = event.target.result
-      if (name === LIBRARY_DB_NAME) {
-        if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath: 'id' })
-        if (!db.objectStoreNames.contains('collections')) db.createObjectStore('collections', { keyPath: 'id' })
-        if (!db.objectStoreNames.contains('profiles')) db.createObjectStore('profiles', { keyPath: 'id' })
-        if (!db.objectStoreNames.contains('annotations')) {
-          const store = db.createObjectStore('annotations', { keyPath: 'id' })
-          store.createIndex('bookId', 'bookId', { unique: false })
-        }
-      }
       if (name === STORAGE_DB_NAME) {
         if (!db.objectStoreNames.contains('book-content')) db.createObjectStore('book-content')
         if (!db.objectStoreNames.contains('book-pdf-source')) db.createObjectStore('book-pdf-source')

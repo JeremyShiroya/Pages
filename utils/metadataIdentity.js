@@ -73,5 +73,30 @@ export function selectMetadataCandidate(book, results = []) {
   const matching = results.filter((result) => metadataCandidateMatches(book, result))
   const authors = new Set(matching.map((result) => normalizeMetadataText(result.author)).filter(Boolean))
   if (!book?.author && authors.size > 1) return null
-  return matching.find((result) => result.author) || null
+  const withAuthor = matching.filter((result) => result.author)
+  if (withAuthor.length < 2) return withAuthor[0] || null
+  // Every candidate here is this book; pick the best of them rather than the
+  // first. An exact title (not a subtitle-prefix match) and an exact author
+  // rank first; then the one that can fill more of what the book is missing.
+  // Ties keep the engine's own order, which already ranks by match score.
+  const fullTitle = normalizeMetadataText(book?.title)
+  const author = normalizeMetadataText(book?.author)
+  const gaps = BOOK_DETAIL_FIELDS.filter(([field]) => !hasValue(book?.[field]))
+  const rank = (result) => (
+    (normalizeMetadataText(result.title) === fullTitle ? 4 : 0)
+    + (author && normalizeMetadataText(result.author) === author ? 2 : 0)
+  )
+  const fills = (result) => gaps.filter(([, resultField]) => hasValue(result?.[resultField])).length
+  return withAuthor
+    .map((result, index) => ({ result, index, rank: rank(result), fills: fills(result) }))
+    .sort((a, b) => b.rank - a.rank || b.fills - a.fills || a.index - b.index)[0].result
 }
+
+const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
+  && !(typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length)
+
+// [book field, result field]
+const BOOK_DETAIL_FIELDS = [
+  ['cover', 'cover'], ['blurb', 'blurb'], ['genre', 'genre'], ['publishYear', 'publishYear'],
+  ['series', 'series'], ['seriesTotal', 'seriesTotal'], ['webReview', 'webReview'],
+]

@@ -34,6 +34,14 @@
           </header>
 
           <div ref="bodyRef" class="rds-body">
+            <!-- Find a word anywhere in the book (opens Search in Book). -->
+            <section class="rds-group" aria-label="Search">
+              <button type="button" class="rds-card rds-row rds-search" @click="openSearch">
+                <i class="ri-search-line" aria-hidden="true"></i>
+                <span class="rds-label">Search in Book</span>
+                <i class="ri-arrow-right-s-line rds-chevron" aria-hidden="true"></i>
+              </button>
+            </section>
             <!-- PDFs first: an original-layout PDF has nothing else to set. -->
             <section v-if="isPdfDocument" class="rds-group">
               <div class="rds-card rds-pad">
@@ -316,7 +324,11 @@ const props = defineProps({
   isPdfDocument: { type: Boolean, default: false },
   pdfReflowAvailable: { type: Boolean, default: true },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'search'])
+const openSearch = () => {
+  emit('close')
+  emit('search')
+}
 
 const { prefs, updatePrefs } = useMobileReaderPrefs()
 const { settings, updateSettings } = usePagesSettings()
@@ -479,6 +491,10 @@ onBeforeUnmount(() => {
 .rds-group-title { margin: 0 0 0 16px; color: var(--rds-muted); font-size: 13px; font-weight: 400 !important; letter-spacing: 0.02em; text-transform: uppercase; }
 .rds-card { overflow: hidden; border-radius: 14px; background: var(--rds-card); }
 .rds-pad { padding: 12px 14px; }
+.rds-search { width: 100%; justify-content: flex-start; border: 0; color: var(--rds-text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rds-search > i:first-child { color: var(--rds-muted); font-size: 19px; }
+.rds-search .rds-label { flex: 1; }
+.rds-chevron { color: var(--rds-muted); font-size: 20px; }
 .rds-divided { position: relative; }
 .rds-divided::before { position: absolute; top: 0; right: 0; left: 16px; height: 0.5px; background: var(--rds-line); content: ''; }
 .rds-row { display: flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px 6px 16px; }

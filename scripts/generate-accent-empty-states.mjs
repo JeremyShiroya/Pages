@@ -22,6 +22,7 @@ const SOURCES = {
 const ACCENTS = {
   purple: null,
   'pastel-purple': '#a685e2',
+  blue: '#007aff',
   'pastel-blue': '#5f9fd8',
   'pastel-pink': '#e2789f',
   'pastel-yellow': '#d4b13e',

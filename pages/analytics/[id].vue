@@ -6,118 +6,123 @@
 
       <div v-if="!book && !loading" class="empty-book">Book not found.</div>
       <template v-else-if="book">
-        <!-- Masthead: the book itself, not a generic "insights" banner. -->
+        <!-- The book, centred, with how far through it is as a ring
+             (Apple Fitness / Health style). -->
         <header class="masthead">
-          <img class="mast-cover" :src="book.cover || ''" :alt="book.title" @error="(event) => { event.target.style.visibility = 'hidden' }" />
-          <div class="mast-copy">
-            <p class="kicker">Your time with</p>
-            <h1>{{ book.title }}</h1>
-            <p v-if="book.author" class="byline">{{ book.author }}</p>
-            <div class="status-line">
-              <span class="status-dot" :class="{ done: completed }"></span>
-              {{ completed ? `Finished${completedLabel ? ` ${completedLabel}` : ''}` : `${progress}% through` }}
-            </div>
+          <div class="mast-cover-wrap">
+            <img class="mast-cover" :src="book.cover || ''" :alt="book.title" @error="(event) => { event.target.style.visibility = 'hidden' }" />
+          </div>
+          <h1>{{ book.title }}</h1>
+          <p v-if="book.author" class="byline">{{ book.author }}</p>
+          <div class="progress-pill" :class="{ done: completed }">
+            <svg class="ring" viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="ring-track" cx="18" cy="18" r="15.5" />
+              <circle class="ring-fill" cx="18" cy="18" r="15.5" :style="{ strokeDashoffset: ringOffset }" />
+            </svg>
+            <span>{{ completed ? `Finished${completedLabel ? ` ${completedLabel}` : ''}` : `${progress}% through` }}</span>
           </div>
         </header>
 
-        <!-- Headline number + the read/listen split. -->
-        <section class="ledger-hero" aria-label="Total time">
+        <!-- Total time, Screen Time style: one big number, the read/listen
+             split as a single bar, and the two parts underneath. -->
+        <h2 class="group-title">Total Time</h2>
+        <section class="card hero" aria-label="Total time">
           <template v-if="trackedSeconds">
             <p class="hero-number">{{ heroTime.value }}<span>{{ heroTime.unit }}</span></p>
-            <p class="hero-caption">spent with this book across {{ activeDays }} {{ activeDays === 1 ? 'day' : 'days' }}</p>
+            <p class="hero-caption">across {{ activeDays }} {{ activeDays === 1 ? 'day' : 'days' }}</p>
             <div class="split" role="img" :aria-label="`${readPercent}% read, ${100 - readPercent}% listened`">
               <span v-if="readSeconds" class="split-read" :style="{ flexGrow: readSeconds }"></span>
               <span v-if="listenedSeconds" class="split-listen" :style="{ flexGrow: listenedSeconds }"></span>
             </div>
             <div class="split-legend">
-              <span><i class="swatch read"></i><i class="ri-book-open-line" aria-hidden="true"></i> Read <strong>{{ formatTime(readSeconds) }}</strong> · {{ readPercent }}%</span>
-              <span><i class="swatch listen"></i><i class="ri-headphone-line" aria-hidden="true"></i> Listened <strong>{{ formatTime(listenedSeconds) }}</strong> · {{ 100 - readPercent }}%</span>
+              <div>
+                <span class="legend-label"><i class="dot read"></i>Read</span>
+                <strong>{{ formatTime(readSeconds) }}</strong>
+              </div>
+              <div>
+                <span class="legend-label"><i class="dot listen"></i>Listened</span>
+                <strong>{{ formatTime(listenedSeconds) }}</strong>
+              </div>
             </div>
           </template>
           <p v-else class="empty-metric">Time tracking begins the next time you read or listen to this book.</p>
         </section>
 
-        <!-- Last 14 days, read and listened stacked. -->
-        <section v-if="trackedSeconds" class="panel" aria-labelledby="rhythm-title">
-          <header class="panel-head">
-            <h2 id="rhythm-title">Last two weeks</h2>
-            <span>{{ recentActiveDays }} of 14 days</span>
-          </header>
-          <div class="chart" role="img" :aria-label="chartSummary">
-            <button
-              v-for="(day, index) in recentDays"
-              :key="day.key"
-              type="button"
-              class="chart-col"
-              :class="{ selected: selectedDay === index, today: day.isToday }"
-              :aria-label="`${day.label}: ${formatTime(day.read)} read, ${formatTime(day.listened)} listened`"
-              @click="selectedDay = selectedDay === index ? null : index"
-            >
-              <span class="bar-stack" :style="{ height: `${day.height}%` }">
-                <span v-if="day.listened" class="bar-listen" :style="{ flexGrow: day.listened }"></span>
-                <span v-if="day.read" class="bar-read" :style="{ flexGrow: day.read }"></span>
-              </span>
-              <span class="chart-tick">{{ day.tick }}</span>
-            </button>
-          </div>
-          <p class="chart-readout">
-            <template v-if="selectedDay !== null">
-              <strong>{{ recentDays[selectedDay].label }}</strong> — {{ formatTime(recentDays[selectedDay].read) }} read, {{ formatTime(recentDays[selectedDay].listened) }} listened
-            </template>
-            <template v-else>Tap a day for its details. Busiest: <strong>{{ busiestDay }}</strong></template>
-          </p>
-        </section>
+        <!-- Last 14 days with a dashed daily-average line. -->
+        <template v-if="trackedSeconds">
+          <h2 class="group-title">Last Two Weeks</h2>
+          <section class="card" aria-label="Last two weeks">
+            <div class="chart-head">
+              <div>
+                <p class="chart-kicker">Daily Average</p>
+                <p class="chart-average">{{ formatTime(dailyAverage) }}</p>
+              </div>
+              <span class="chart-days">{{ recentActiveDays }} of 14 days</span>
+            </div>
+            <div class="chart" role="img" :aria-label="chartSummary">
+              <span v-if="dailyAverage" class="avg-line" :style="{ bottom: `calc(22px + ${averageHeight * 1.2}px)` }" aria-hidden="true"><em>avg</em></span>
+              <button
+                v-for="(day, index) in recentDays"
+                :key="day.key"
+                type="button"
+                class="chart-col"
+                :class="{ selected: selectedDay === index, today: day.isToday, dim: selectedDay !== null && selectedDay !== index }"
+                :aria-label="`${day.label}: ${formatTime(day.read)} read, ${formatTime(day.listened)} listened`"
+                @click="selectedDay = selectedDay === index ? null : index"
+              >
+                <span class="bar-area">
+                  <span class="bar-stack" :style="{ height: `${day.height}%` }">
+                    <span v-if="day.listened" class="bar-listen" :style="{ flexGrow: day.listened }"></span>
+                    <span v-if="day.read" class="bar-read" :style="{ flexGrow: day.read }"></span>
+                  </span>
+                </span>
+                <span class="chart-tick">{{ day.tick }}</span>
+              </button>
+            </div>
+            <p class="chart-readout">
+              <template v-if="selectedDay !== null">
+                <strong>{{ recentDays[selectedDay].label }}</strong> · {{ formatTime(recentDays[selectedDay].read) }} read, {{ formatTime(recentDays[selectedDay].listened) }} listened
+              </template>
+              <template v-else>Busiest: <strong>{{ busiestDay }}</strong></template>
+            </p>
+          </section>
+        </template>
 
-        <!-- The numbers, as a ledger. -->
-        <section class="panel ledger" aria-label="Reading numbers">
-          <div class="ledger-row">
-            <span class="ledger-icon"><i class="ri-speed-up-line"></i></span>
-            <span class="ledger-label">Time per page<small>{{ pageSampleNote }}</small></span>
-            <strong>{{ pageSpeed }}</strong>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-icon"><i class="ri-book-2-line"></i></span>
-            <span class="ledger-label">Time per chapter<small>{{ shownChapterCount ? `${shownChapterCount} chapter${shownChapterCount === 1 ? '' : 's'} finished in order` : 'Finish a chapter to measure' }}</small></span>
-            <strong>{{ chapterSpeed }}</strong>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-icon"><i class="ri-timer-line"></i></span>
-            <span class="ledger-label">Average session<small>{{ sessions ? `${sessions} session${sessions === 1 ? '' : 's'}` : 'Counted from now on' }}</small></span>
-            <strong>{{ averageSession }}</strong>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-icon"><i class="ri-calendar-2-line"></i></span>
-            <span class="ledger-label">{{ completed ? 'Days to finish' : 'Days since you started' }}<small>{{ startedLabel ? `Started ${startedLabel}` : 'No start date yet' }}</small></span>
-            <strong>{{ daysTaken ?? '—' }}</strong>
-          </div>
-          <div class="ledger-row">
-            <span class="ledger-icon"><i class="ri-fire-line"></i></span>
-            <span class="ledger-label">Book streak<small>{{ bestBookStreak > streak ? `Best run: ${bestBookStreak} days` : 'Days in a row with this book' }}</small></span>
-            <strong>{{ streak }}</strong>
+        <!-- The numbers as Health-style tiles: a tinted icon and label on
+             top, the value big underneath, a short note under that. -->
+        <h2 class="group-title">Pace</h2>
+        <section class="tiles" aria-label="Reading numbers">
+          <div v-for="tile in tiles" :key="tile.id" class="tile">
+            <p class="tile-label" :style="{ color: tile.tint }"><i :class="tile.icon" aria-hidden="true"></i>{{ tile.label }}</p>
+            <p class="tile-value">{{ tile.value }}</p>
+            <p class="tile-note">{{ tile.note }}</p>
           </div>
         </section>
 
-        <!-- Where the reader engaged most. -->
-        <section class="panel" aria-labelledby="marks-title">
-          <header class="panel-head">
-            <h2 id="marks-title">Your marks</h2>
-            <span>{{ highlightCount }} highlight{{ highlightCount === 1 ? '' : 's' }} · {{ noteCount }} note{{ noteCount === 1 ? '' : 's' }}</span>
-          </header>
-          <div v-if="topHighlight || topNote" class="marks">
-            <div v-if="topHighlight" class="mark-block">
-              <p class="mark-kicker"><i class="ri-mark-pen-line"></i> Most highlighted</p>
-              <strong>{{ topHighlight.title }}</strong>
-              <span>{{ topHighlight.count }} highlight{{ topHighlight.count === 1 ? '' : 's' }}</span>
-              <blockquote v-if="topHighlight.quote">“{{ topHighlight.quote }}”</blockquote>
-            </div>
-            <div v-if="topNote" class="mark-block">
-              <p class="mark-kicker"><i class="ri-sticky-note-line"></i> Most notes</p>
-              <strong>{{ topNote.title }}</strong>
-              <span>{{ topNote.count }} note{{ topNote.count === 1 ? '' : 's' }}</span>
-            </div>
+        <!-- Where the reader engaged most, as an inset grouped list. -->
+        <h2 class="group-title">Your Marks</h2>
+        <section class="card list" aria-label="Your marks">
+          <div class="list-row">
+            <span class="list-icon hl"><i class="ri-mark-pen-fill"></i></span>
+            <span class="list-label">Highlights</span>
+            <strong>{{ highlightCount }}</strong>
           </div>
-          <p v-else class="empty-metric">Highlights and notes you make while reading will show up here.</p>
+          <div class="list-row">
+            <span class="list-icon note"><i class="ri-sticky-note-fill"></i></span>
+            <span class="list-label">Notes</span>
+            <strong>{{ noteCount }}</strong>
+          </div>
+          <div v-if="topHighlight" class="list-row tall">
+            <span class="list-icon hl"><i class="ri-trophy-fill"></i></span>
+            <span class="list-label">Most highlighted<small>{{ topHighlight.title }} · {{ topHighlight.count }}</small></span>
+          </div>
+          <div v-if="topNote" class="list-row tall">
+            <span class="list-icon note"><i class="ri-quill-pen-fill"></i></span>
+            <span class="list-label">Most notes<small>{{ topNote.title }} · {{ topNote.count }}</small></span>
+          </div>
         </section>
+        <blockquote v-if="topHighlight?.quote" class="quote">“{{ topHighlight.quote }}”</blockquote>
+        <p v-if="!topHighlight && !topNote" class="footnote">Highlights and notes you make while reading will show up here.</p>
 
         <p class="footnote">Activity from before analytics existed is unavailable. Reading time counts while the reader is open; listening time counts while narration plays. Page time leaves out pages left open for more than ten minutes.</p>
       </template>
@@ -236,6 +241,20 @@ const recentDays = computed(() => {
   const peak = Math.max(1, ...rows.map(row => row.read + row.listened))
   return rows.map(row => ({ ...row, height: row.read + row.listened ? Math.max(6, Math.round((row.read + row.listened) / peak * 100)) : 0 }))
 })
+const chartPeak = computed(() => Math.max(1, ...recentDays.value.map(day => day.read + day.listened)))
+// Screen Time draws the average over the whole window, empty days included.
+const dailyAverage = computed(() => recentDays.value.reduce((sum, day) => sum + day.read + day.listened, 0) / 14)
+const averageHeight = computed(() => Math.min(100, dailyAverage.value / chartPeak.value * 100))
+const RING_LENGTH = 97.39
+const ringOffset = computed(() => RING_LENGTH * (1 - (completed.value ? 100 : progress.value) / 100))
+const tiles = computed(() => [
+  { id: "page", icon: "ri-file-text-fill", tint: "#007aff", label: "Per Page", value: pageSpeed.value, note: pageSampleNote.value },
+  { id: "chapter", icon: "ri-book-2-fill", tint: "#5856d6", label: "Per Chapter", value: chapterSpeed.value, note: shownChapterCount.value ? `${shownChapterCount.value} chapter${shownChapterCount.value === 1 ? "" : "s"} timed` : "Finish a chapter to measure" },
+  { id: "session", icon: "ri-timer-fill", tint: "#34c759", label: "Avg Session", value: averageSession.value, note: sessions.value ? `${sessions.value} session${sessions.value === 1 ? "" : "s"}` : "Counted from now on" },
+  { id: "days", icon: "ri-calendar-fill", tint: "#ff2d55", label: completed.value ? "Days to Finish" : "Days Reading", value: daysTaken.value ?? "—", note: startedLabel.value ? `Started ${startedLabel.value}` : "No start date yet" },
+  { id: "streak", icon: "ri-fire-fill", tint: "#ff9500", label: "Streak", value: `${streak.value} ${streak.value === 1 ? "day" : "days"}`, note: bestBookStreak.value > streak.value ? `Best run: ${bestBookStreak.value} days` : "Days in a row" },
+  { id: "active", icon: "ri-pulse-fill", tint: "#32ade6", label: "Active Days", value: String(activeDays.value), note: "Days with reading or listening" },
+])
 const recentActiveDays = computed(() => recentDays.value.filter(day => day.read + day.listened > 0).length)
 const busiestDay = computed(() => {
   const best = [...recentDays.value].sort((a, b) => (b.read + b.listened) - (a.read + a.listened))[0]
@@ -287,86 +306,98 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Apple Health / Screen Time: grey grouped background, white rounded cards
+   without borders, small uppercase captions over each group, system font at
+   regular weight, colour only on icons and data. */
 .analytics-page {
   --series-read: var(--color-brand-primary);
-  --series-listen: #b07a1c;
+  --series-listen: #ff9f0a;
   min-height: 100dvh;
   background: var(--color-background-app, #fff);
   color: var(--color-text-primary, #24232a);
+  font-family: var(--mobile-font-family, inherit);
 }
-:global(:root[data-theme="dark"] .analytics-page) { --series-listen: #c47d22; }
-.analytics-shell { width: min(100%, 780px); margin: 0 auto; padding: 14px 20px calc(var(--mobile-bottom-nav-height, 72px) + 38px); }
+:global(:root[data-theme="dark"] .analytics-page) { --series-listen: #ff9f0a; }
+.analytics-page :is(h1, h2, p, span, strong, small, button, em) { font-weight: 400 !important; }
+.analytics-shell { width: min(100%, 680px); margin: 0 auto; padding: 8px var(--mobile-page-padding-inline, 18px) calc(var(--mobile-bottom-nav-height, 72px) + 38px); }
 .desktop-back { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 24px; color: var(--color-text-secondary, #334155); font-size: .85rem; text-decoration: none; }
 
 /* Masthead */
-.masthead { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; margin-bottom: 22px; }
-.mast-cover { width: 72px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover; background: var(--color-surface-secondary); box-shadow: 0 10px 22px rgba(15, 23, 42, .18); }
-.kicker { margin: 0 0 3px; color: var(--color-text-muted); font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.masthead h1 { margin: 0; font-family: Literata, Georgia, serif; font-size: clamp(1.35rem, 5.4vw, 1.8rem); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.byline { margin: 4px 0 0; color: var(--color-text-secondary); font-size: .9rem; }
-.status-line { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--color-text-muted); font-size: .8rem; }
-.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--series-listen); }
-.status-dot.done { background: #2f9e6f; }
+.masthead { display: grid; justify-items: center; gap: 4px; margin: 6px 0 26px; text-align: center; }
+.mast-cover-wrap { margin-bottom: 12px; }
+.mast-cover { display: block; width: 104px; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; background: var(--color-settings-group); }
+.masthead h1 { max-width: 30ch; margin: 0; font-size: 1.45rem; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.byline { margin: 0; color: var(--color-text-muted); font-size: .95rem; }
+.progress-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 14px 6px 8px; border-radius: 999px; background: var(--color-settings-group); color: var(--color-text-primary); font-size: .88rem; }
+.ring { width: 22px; height: 22px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 4; }
+.ring-track { stroke: color-mix(in srgb, var(--series-read) 18%, transparent); }
+.ring-fill { stroke: var(--series-read); stroke-dasharray: 97.39; stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+.progress-pill.done .ring-fill { stroke: #34c759; }
+.progress-pill.done .ring-track { stroke: color-mix(in srgb, #34c759 18%, transparent); }
+
+/* Groups */
+.group-title { margin: 22px 0 8px 16px; color: var(--color-text-muted); font-size: .8rem; letter-spacing: .02em; text-transform: uppercase; }
+.card { padding: 16px; border-radius: var(--settings-radius, 16px); background: var(--color-settings-group); }
 
 /* Hero */
-.ledger-hero { padding: 4px 2px 22px; border-bottom: 1px solid var(--color-border-subtle); margin-bottom: 18px; }
-.hero-number { margin: 0; font-family: Literata, Georgia, serif; font-size: clamp(3.2rem, 15vw, 4.4rem); font-weight: 600; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.hero-number span { margin-left: 4px; color: var(--color-text-muted); font-family: var(--mobile-font-family); font-size: 1.1rem; font-weight: 500; letter-spacing: 0; }
-.hero-caption { margin: 6px 0 16px; color: var(--color-text-secondary); font-size: .9rem; }
-.split { display: flex; gap: 2px; height: 12px; }
+.hero-number { margin: 0; font-size: clamp(2.6rem, 12vw, 3.3rem); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.hero-number span { margin-left: 4px; color: var(--color-text-muted); font-size: 1.1rem; letter-spacing: 0; }
+.hero-caption { margin: 6px 0 16px; color: var(--color-text-muted); font-size: .9rem; }
+.split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 14%, transparent); }
 .split span { flex-basis: 0; min-width: 4px; }
-.split span:first-child { border-radius: 4px 0 0 4px; }
-.split span:last-child { border-radius: 0 4px 4px 0; }
-.split span:only-child { border-radius: 4px; }
 .split-read { background: var(--series-read); }
 .split-listen { background: var(--series-listen); }
-.split-legend { display: grid; gap: 6px; margin-top: 12px; color: var(--color-text-secondary); font-size: .82rem; }
-.split-legend span { display: flex; align-items: center; gap: 6px; }
-.split-legend strong { color: var(--color-text-primary); font-weight: 600; }
-.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
-.swatch.read { background: var(--series-read); }
-.swatch.listen { background: var(--series-listen); }
-
-/* Panels */
-.panel { margin-bottom: 14px; padding: 18px; border-radius: 20px; background: var(--color-surface-card, #fff); border: 1px solid var(--color-border-card, #eae8eb); }
-.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.panel-head h2 { margin: 0; font-size: 1rem; font-weight: 650; }
-.panel-head span { color: var(--color-text-muted); font-size: .78rem; }
+.split-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.split-legend > div { display: grid; gap: 2px; }
+.legend-label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .82rem; }
+.split-legend strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.dot.read { background: var(--series-read); }
+.dot.listen { background: var(--series-listen); }
 
 /* Chart */
-.chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 132px; align-items: end; padding-bottom: 2px; border-bottom: 1px solid var(--color-border-subtle); }
-.chart-col { display: grid; grid-template-rows: 1fr auto; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
-.bar-stack { display: flex; flex-direction: column; gap: 2px; align-self: end; width: min(100%, 14px); justify-self: center; }
+.chart-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.chart-kicker { margin: 0; color: var(--color-text-muted); font-size: .8rem; }
+.chart-average { margin: 2px 0 0; font-size: 1.5rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.chart-days { color: var(--color-text-muted); font-size: .8rem; }
+.chart { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+.avg-line { position: absolute; right: 0; left: 0; z-index: 1; border-top: 1.5px dashed color-mix(in srgb, #34c759 85%, transparent); pointer-events: none; }
+.avg-line em { position: absolute; top: -9px; right: 0; padding: 0 4px; border-radius: 4px; background: var(--color-settings-group); color: #34c759; font-size: .62rem; font-style: normal; }
+.chart-col { display: grid; grid-template-rows: 120px 22px; padding: 0; border: 0; background: none; cursor: pointer; transition: opacity .15s ease; -webkit-tap-highlight-color: transparent; }
+.chart-col.dim { opacity: .4; }
+.bar-area { position: relative; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--color-border-subtle); }
+.bar-stack { display: flex; flex-direction: column; gap: 1.5px; width: min(100%, 12px); overflow: hidden; border-radius: 4px 4px 0 0; }
 .bar-stack span { flex-basis: 0; min-height: 3px; }
-.bar-stack span:first-child { border-radius: 4px 4px 0 0; }
 .bar-read { background: var(--series-read); }
 .bar-listen { background: var(--series-listen); }
-.chart-col.selected .bar-stack { outline: 2px solid var(--color-text-primary); outline-offset: 2px; border-radius: 4px; }
-.chart-tick { padding-top: 6px; color: var(--color-text-muted); font-size: .66rem; text-align: center; }
-.chart-col.today .chart-tick { color: var(--color-text-primary); font-weight: 700; }
-.chart-readout { min-height: 1.4em; margin: 10px 0 0; color: var(--color-text-secondary); font-size: .8rem; }
+.chart-tick { padding-top: 5px; color: var(--color-text-muted); font-size: .68rem; text-align: center; }
+.chart-col.today .chart-tick { color: var(--series-read); }
+.chart-readout { min-height: 1.4em; margin: 10px 0 0; color: var(--color-text-muted); font-size: .82rem; }
 .chart-readout strong { color: var(--color-text-primary); }
 
-/* Ledger */
-.ledger { padding: 6px 18px; }
-.ledger-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 13px 0; }
-.ledger-row + .ledger-row { border-top: 1px solid var(--color-border-subtle); }
-.ledger-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: var(--color-surface-secondary); color: var(--color-text-secondary); font-size: 1rem; }
-.ledger-label { display: grid; gap: 2px; font-size: .92rem; }
-.ledger-label small { color: var(--color-text-muted); font-size: .74rem; }
-.ledger-row strong { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* Tiles */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 14px; border-radius: var(--settings-radius, 16px); background: var(--color-settings-group); }
+.tile-label { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: .82rem; }
+.tile-label i { font-size: 1rem; }
+.tile-value { margin: 0; font-size: 1.45rem; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile-note { margin: 2px 0 0; color: var(--color-text-muted); font-size: .74rem; line-height: 1.3; }
 
-/* Marks */
-.marks { display: grid; gap: 16px; }
-.mark-block { display: grid; gap: 3px; }
-.mark-block + .mark-block { padding-top: 16px; border-top: 1px solid var(--color-border-subtle); }
-.mark-kicker { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; color: var(--color-text-muted); font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.mark-block strong { font-size: 1.05rem; overflow-wrap: anywhere; }
-.mark-block > span { color: var(--color-text-muted); font-size: .8rem; }
-.mark-block blockquote { margin: 10px 0 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--series-read); color: var(--color-text-secondary); font-family: Literata, Georgia, serif; font-size: .95rem; font-style: italic; line-height: 1.5; }
+/* Marks list */
+.list { padding: 0 var(--settings-row-inset, 16px); }
+.list-row { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; min-height: 50px; padding: 9px 0; }
+.list-row + .list-row { border-top: 1px solid var(--color-border-subtle); }
+.list-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #fff; font-size: .95rem; }
+.list-icon.hl { background: #ffcc00; }
+.list-icon.note { background: #ff9500; }
+.list-label { display: grid; gap: 1px; min-width: 0; font-size: 1rem; }
+.list-label small { overflow: hidden; color: var(--color-text-muted); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.list-row strong { color: var(--color-text-muted); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.quote { margin: 12px 16px 0; color: var(--color-text-secondary); font-size: .92rem; font-style: italic; line-height: 1.5; }
 
-.empty-metric { margin: 0; color: var(--color-text-muted); font-size: .87rem; line-height: 1.45; }
-.footnote { margin: 18px 2px 0; color: var(--color-text-muted); font-size: .74rem; line-height: 1.5; }
-.empty-book { padding: 28px; border: 1px solid var(--color-border-card, #eae8eb); border-radius: 16px; color: var(--color-text-muted, #7a7882); }
+.empty-metric { margin: 0; color: var(--color-text-muted); font-size: .9rem; line-height: 1.45; }
+.footnote { margin: 12px 16px 0; color: var(--color-text-muted); font-size: .76rem; line-height: 1.5; }
+.empty-book { padding: 28px; border-radius: 16px; background: var(--color-settings-group); color: var(--color-text-muted, #7a7882); }
 @media (max-width: 1024px) and (orientation: portrait), (max-width: 768px) { .desktop-back { display: none; } }
 </style>

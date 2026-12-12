@@ -185,7 +185,6 @@ defineProps({
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 10px 22px var(--color-brand-primary-faint);
 }
 
 .empty-action :slotted(a:active),

@@ -12,6 +12,7 @@ import { useDocumentIntelligenceStore } from '~/composables/useDocumentIntellige
 import { metadataEligible as canApplyCatalogMetadata, metadataCandidateMatches } from '~/composables/metadataPolicy'
 import { runDocumentIntelligence } from '~/composables/useDocumentIntelligence'
 import { sourceDocumentIdentity } from '~/composables/sourceBookIdentity'
+import { genreNeedsUpgrade, trustedResultGenre, GENRE_MIND_VERSION } from '~/utils/genreIntelligence'
 
 // ReadERA-style device library sync for the native app.
 //
@@ -208,7 +209,23 @@ export function mergeMetadataIntoBook(book, meta) {
     }
   }
 
-  for (const field of ['author', 'blurb', 'genre', 'series', 'publisher']) fillText(field)
+  for (const field of ['author', 'blurb', 'series', 'publisher']) fillText(field)
+
+  // Genre: only a value the genre mind produced (or cleaned) is stored, and it
+  // may replace a genre written before the mind existed, never a user's own.
+  if (!isLocked('genre')) {
+    const next = trustedResultGenre(meta)
+    const current = String(updated.genre ?? '').trim()
+    if (next && (!current || genreNeedsUpgrade(updated)) && next !== current) {
+      updated.genre = next
+      changed = true
+      provenance.push(`${current ? 'Reclassified' : 'Filled'} genre from ${meta.primarySource || meta.source || 'provider'}`)
+    }
+    if (next && Number(updated.genreVersion) !== GENRE_MIND_VERSION) {
+      updated.genreVersion = GENRE_MIND_VERSION
+      changed = true
+    }
+  }
 
   if (!isLocked('publishYear') && !updated.publishYear && meta.publishYear) {
     updated.publishYear = meta.publishYear

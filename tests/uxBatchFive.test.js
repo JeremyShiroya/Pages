@@ -98,7 +98,8 @@ describe('per-page library filters', () => {
 
     clearUnavailableLibraryFormatFilters(['epub'], storage)
 
-    expect(books.filters.value).toEqual({ status: 'Reading', format: 'all' })
+    // Other filters (e.g. documentType, added in 1.3.17) are left as they were.
+    expect(books.filters.value).toMatchObject({ status: 'Reading', format: 'all' })
     expect(JSON.parse(entries.get('bookish:filters:format-series')).format).toBe('all')
   })
 
@@ -417,9 +418,13 @@ describe('PDF reflow', () => {
     expect(page).toContain("(pdfManifest.value?.chunks?.length || 0) > 0")
     expect(page).toContain('usePdfReflowView.value ? reflowPdfManifest(pdfManifest.value, pdfFigures.value) : null')
 
+    // The Original / Reflow switch lives in the extracted display sheet; the
+    // reader hands it the PDF state.
     const reader = read('components/mobile/ReaderMobile.vue')
-    expect(reader).toContain("prefs.pdfViewMode === mode")
-    expect(reader).toContain('isPdfDocument')
-    expect(reader).toContain('pdfReflowAvailable')
+    expect(reader).toContain(':is-pdf-document="isPdfDocument"')
+    expect(reader).toContain(':pdf-reflow-available="pdfReflowAvailable"')
+    const sheet = read('components/mobile/ReaderDisplaySheet.vue')
+    expect(sheet).toContain('prefs.pdfViewMode === mode')
+    expect(sheet).toContain("mode === 'reflow' && !pdfReflowAvailable")
   })
 })

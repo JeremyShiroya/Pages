@@ -11,10 +11,12 @@ import {
   searchGoodreads,
   splitGoodreadsTitle,
 } from './goodreadsScraper';
+import { resetGoodreadsGate } from './goodreadsGate';
 
 describe('goodreadsScraper parsing helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    resetGoodreadsGate();
   });
 
   it('extracts series and installment from title parentheticals', () => {

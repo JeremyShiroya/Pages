@@ -23,6 +23,8 @@ import { searchLibraryOfCongress } from '~/server/utils/libraryOfCongressApi'
 import { searchKobo, scrapeKoboBook } from '~/server/utils/koboScraper'
 import { buildMetadataResults } from '~/server/utils/metadataAggregator'
 import { searchKnownPublisherSites, searchPublisherMetadata } from '~/server/utils/publisherMetadata'
+import { metadataPlan, fieldsStillMissing, fallbackProviders } from '~/utils/metadataPlan'
+import { normalizeMetadataText } from '~/utils/metadataIdentity'
 
 // The providers live in server/utils and cannot read Nuxt's runtime config
 // themselves, so hand the Books key down before any lookup runs. Without this
@@ -69,6 +71,7 @@ const asSource = (source) => (result) => ({
   seriesInstallment: result.seriesInstallment ?? null,
   seriesTotal: result.seriesTotal ?? null,
   genre: result.genre ?? null,
+  genreTags: result.genreTags ?? null,
   publishYear: result.publishYear ?? null,
   publisher: result.publisher ?? null,
   webReview: result.webReview ?? null,
@@ -85,6 +88,7 @@ const goodreadsSourceFrom = (search, details) => ({
   seriesInstallment: details?.seriesInstallment ?? search.seriesInstallment ?? null,
   seriesTotal: details?.seriesTotal ?? search.seriesTotal ?? null,
   genre: details?.genre ?? null,
+  genreTags: details?.genreTags ?? null,
   publishYear: details?.publishYear ?? null,
   publisher: details?.publisher ?? null,
   webReview: details?.webReview ?? search.webReview ?? null,
@@ -96,13 +100,19 @@ const goodreadsSourceFrom = (search, details) => ({
 // timeout discarded everything — including the perfectly good search results.
 // That was the main reason metadata "didn't work" on a real phone. Now the
 // search results are the baseline and detail scrapes only enrich them.
-async function getGoodreadsSources(title, author) {
+async function getGoodreadsSources(title, author, { detailLimit = 2 } = {}) {
   const searchResults = await withTimeout(searchGoodreads(title, author), [], 25000)
   if (!searchResults.length) return []
 
   // Two, not four: each is a ~900KB page, and the extra pair added latency and
-  // memory pressure for fields the search already mostly provides.
-  const candidates = searchResults.slice(0, 2)
+  // memory pressure for fields the search already mostly provides. A targeted
+  // background lookup reads one page: the first hit whose title is the one
+  // asked for (not a companion or summary edition that ranked above it).
+  const wanted = normalizeMetadataText(String(title || '').split(/\s*[:—]\s*/)[0])
+  const titleFits = (item) => normalizeMetadataText(item?.title).startsWith(wanted)
+  const candidates = detailLimit === 1
+    ? [searchResults.find(titleFits) || searchResults[0]]
+    : searchResults.slice(0, detailLimit)
   const details = await withTimeout(
     Promise.allSettled(candidates.map((item) => scrapeGoodreadsBook(item.url, item))),
     [],
@@ -233,31 +243,56 @@ export async function fetchBookMetadataOnDevice(title, author, publisher, option
     detail: 'Searching Hardcover, Google Books, Open Library, Wikidata, and providers from this device',
   })
 
-  const [
-    hardcoverSources,
-    wikidataSources,
-    openAlexSources,
-    libraryOfCongressSources,
-    internetArchiveResults,
-    openLibraryResults,
-    googleBooksResults,
-    koboSources,
-    goodreadsSources,
-  ] = await Promise.all([
-    withTimeout(searchHardcover(title, author), [], 5000),
-    withTimeout(searchWikidata(title, author), [], 5000),
-    withTimeout(searchOpenAlex(title, author), [], 5000),
-    withTimeout(searchLibraryOfCongress(title, author), [], 5000),
-    withTimeout(searchInternetArchive(title, author), [], 9000),
-    withTimeout(searchOpenLibrary(title, author), [], 9000),
-    withTimeout(searchGoogleBooks(title, author), [], 9000),
-    getKoboSources(title, author),
-    skipGoodreads ? Promise.resolve([]) : getGoodreadsSources(title, author),
-  ])
+  // Background lookups say which fields they need (utils/metadataPlan.js):
+  // the fast catalogs plus each field's primary provider run first, and the
+  // fallbacks only for a field that is still empty afterwards.
+  const plan = metadataPlan({ needs: options.needs, skipGoodreads })
+  // A targeted lookup only needs the best Goodreads match's page.
+  const goodreadsDetails = plan.targeted ? 1 : 2
+  const providers = {
+    hardcover: () => withTimeout(searchHardcover(title, author), [], 5000),
+    openLibrary: () => withTimeout(searchOpenLibrary(title, author), [], 9000).then((list) => list.map(asSource('openLibrary'))),
+    googleBooks: () => withTimeout(searchGoogleBooks(title, author), [], 9000).then((list) => list.map(asSource('googleBooks'))),
+    wikidata: () => withTimeout(searchWikidata(title, author), [], 5000),
+    openAlex: () => withTimeout(searchOpenAlex(title, author), [], 5000),
+    libraryOfCongress: () => withTimeout(searchLibraryOfCongress(title, author), [], 5000),
+    internetArchive: () => withTimeout(searchInternetArchive(title, author), [], 9000).then((list) => list.map(asSource('internetArchive'))),
+    kobo: () => getKoboSources(title, author),
+    goodreads: () => getGoodreadsSources(title, author, { detailLimit: goodreadsDetails }),
+  }
+  const found = {}
+  const run = async (names) => {
+    const lists = await Promise.all(names.map((name) => providers[name]().catch(() => [])))
+    names.forEach((name, index) => { found[name] = lists[index] || [] })
+  }
+  const merged = () => buildMetadataResults(title, author, {
+    goodreadsSources: found.goodreads || [],
+    googleBooksSources: found.googleBooks || [],
+    internetArchiveSources: found.internetArchive || [],
+    openLibrarySources: found.openLibrary || [],
+    koboSources: found.kobo || [],
+    publisherSources: [],
+    hardcoverSources: found.hardcover || [],
+    wikidataSources: found.wikidata || [],
+    openAlexSources: found.openAlex || [],
+    libraryOfCongressSources: found.libraryOfCongress || [],
+  })
 
-  const internetArchiveSources = internetArchiveResults.map(asSource('internetArchive'))
-  const openLibrarySources = openLibraryResults.map(asSource('openLibrary'))
-  const googleBooksSources = googleBooksResults.map(asSource('googleBooks'))
+  await run(['hardcover', 'openLibrary', 'googleBooks', ...plan.first])
+  if (plan.targeted) {
+    const fallback = fallbackProviders(plan, fieldsStillMissing(merged(), plan.needs), Object.keys(found))
+    if (fallback.length) await run(fallback)
+  }
+
+  const hardcoverSources = found.hardcover || []
+  const wikidataSources = found.wikidata || []
+  const openAlexSources = found.openAlex || []
+  const libraryOfCongressSources = found.libraryOfCongress || []
+  const internetArchiveSources = found.internetArchive || []
+  const openLibrarySources = found.openLibrary || []
+  const googleBooksSources = found.googleBooks || []
+  const koboSources = found.kobo || []
+  const goodreadsSources = found.goodreads || []
 
   const coreCount = hardcoverSources.length
     + wikidataSources.length

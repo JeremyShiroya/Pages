@@ -12,7 +12,7 @@ const root = resolve(process.cwd())
 const read = (path) => readFileSync(resolve(root, path), 'utf8')
 
 const complete = {
-  title: 'A Book', author: 'An Author', blurb: 'words', genre: 'Fiction',
+  title: 'A Book', author: 'An Author', blurb: 'words', genre: 'Literary Fiction', genreVersion: 1,
   publishYear: 2020, cover: 'https://x/cover.jpg', webReview: { rating: 4.2 },
   // A standalone whose series has already been resolved.
   seriesChecked: true, seriesStatus: 'standalone',
@@ -66,16 +66,22 @@ describe('skipping the slow source when it has nothing to add', () => {
     // the lookup — the other providers cap at 9s.
     expect(needsGoodreads({ ...complete, cover: '' })).toBe(false)
     expect(needsGoodreads({ ...complete, blurb: '' })).toBe(false)
-    expect(needsGoodreads({ ...complete, genre: '', publishYear: 0 })).toBe(false)
+    expect(needsGoodreads({ ...complete, publishYear: 0 })).toBe(false)
   })
 
-  test('the pipeline actually drops it when asked', () => {
+  test('a missing or pre-classifier genre asks Goodreads, whose voted shelves decide it', () => {
+    expect(needsGoodreads({ ...complete, genre: '' })).toBe(true)
+    expect(needsGoodreads({ ...complete, genre: 'Husbands, Police', genreVersion: undefined })).toBe(true)
+    expect(needsGoodreads({ ...complete, genre: 'Husbands', genreVersion: undefined, userDefined: { genre: true } })).toBe(false)
+  })
+
+  test('the pipeline asks only the providers the missing fields need', () => {
     const device = read('composables/useDeviceMetadataSearch.js')
     expect(device).toContain('const skipGoodreads = options.skipGoodreads === true')
-    expect(device).toContain('skipGoodreads ? Promise.resolve([]) : getGoodreadsSources(title, author)')
-    // The runner decides per book.
-    expect(read('composables/useAutoMetadata.js'))
-      .toContain('skipGoodreads: !needsGoodreads(book)')
+    expect(device).toContain('metadataPlan({ needs: options.needs, skipGoodreads })')
+    expect(device).toContain('fallbackProviders(plan, fieldsStillMissing(merged(), plan.needs)')
+    // The runner passes the fields that are due.
+    expect(read('composables/useAutoMetadata.js')).toContain('{ light: true, needs }')
   })
 })
 
@@ -132,22 +138,24 @@ describe('one shared scheduler', () => {
     expect(auto).not.toContain('BETWEEN_BOOKS_MS')
   })
 
-  test('the series sweep takes its turn in the same loop', () => {
-    const auto = read('composables/useAutoMetadata.js')
+  test('the series sweep and realign take their turns in the same loop', () => {
+    const scheduler = read('composables/useBackgroundScheduler.js')
     const plugin = read('plugins/auto-metadata.client.js')
-    expect(auto).toContain('runSeriesSweep')
+    expect(scheduler).toContain('runSeriesSweep')
+    expect(scheduler).toContain('realignGaps')
     expect(plugin).toContain('runSeriesSuggestionSweep')
-    // Injected, not imported, so the two composables avoid a cycle.
-    expect(auto).not.toContain("from '~/composables/useSeriesSuggestions'")
-    // And it no longer has an independent timer of its own.
+    // Injected, not imported, so the composables avoid a cycle.
+    expect(scheduler).not.toContain("from '~/composables/useSeriesSuggestions'")
+    // No job keeps an independent timer of its own.
     expect(read('plugins/device-library-sync.client.js')).not.toContain('startSeriesSuggestionSweep')
+    expect(read('composables/useSeriesSuggestions.js')).not.toContain('startSeriesSuggestionSweep')
+    expect(plugin).not.toContain('realignEntireLibrarySeries')
   })
 
   test('the loop keeps turning with the book fill switched off', () => {
     // Otherwise turning off metadataAutoFill would silently stop the series
-    // sweep too, since they now share the scheduler.
-    const auto = read('composables/useAutoMetadata.js')
-    expect(auto).toContain('isFillEnabled')
+    // sweep too, since they share the scheduler.
+    expect(read('composables/useBackgroundScheduler.js')).toContain('isFillEnabled')
     expect(read('plugins/auto-metadata.client.js')).toContain('isFillEnabled')
   })
 })

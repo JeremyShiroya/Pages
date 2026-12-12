@@ -1,4 +1,5 @@
 import type { MetadataSource } from './metadataAggregator';
+import { sourceGenreFields } from '~/utils/genreIntelligence';
 
 const compact = (value?: unknown) => String(value || '').replace(/\s+/g, ' ').trim();
 
@@ -23,7 +24,7 @@ export const searchLibraryOfCongress = async (title: string, author?: string): P
     return results.map((item: any): MetadataSource => {
       const itemTitle = Array.isArray(item.title) ? item.title[0] : item.title;
       const itemAuthor = Array.isArray(item.contributor) ? item.contributor[0] : item.contributor;
-      const subjects = Array.isArray(item.subject) ? item.subject.slice(0, 3).join(', ') : item.subject;
+      const { genre, genreTags } = sourceGenreFields('libraryOfCongress', Array.isArray(item.subject) ? item.subject : (item.subject ? [item.subject] : []));
 
       return {
         id: `loc:${item.id || item.url || itemTitle}`,
@@ -35,7 +36,8 @@ export const searchLibraryOfCongress = async (title: string, author?: string): P
         series: null,
         seriesInstallment: null,
         seriesTotal: null,
-        genre: compact(subjects) || null,
+        genre,
+        genreTags,
         publishYear: parseYear(item.date),
         publisher: null,
         webReview: null,

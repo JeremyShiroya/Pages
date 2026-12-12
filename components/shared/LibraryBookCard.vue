@@ -88,6 +88,9 @@
         <button type="button" role="menuitem" @click="runMenuAction('analytics')">
           <i class="ri-bar-chart-line"></i><span>View Analytics</span>
         </button>
+        <button type="button" role="menuitem" @click="runMenuAction('search')">
+          <i class="ri-search-line"></i><span>Search in book</span>
+        </button>
         <button type="button" role="menuitem" @click="runMenuAction('hide')">
           <i class="ri-eye-off-line"></i><span>Hide book</span>
         </button>
@@ -136,9 +139,9 @@
         {{ seriesDisplayLabel(book) }}
       </p>
 
-      <div v-if="book.genre" class="card-genre" :title="`Genre: ${book.genre}`">
+      <div v-if="cardGenre" class="card-genre" :title="`Genre: ${cardGenre}`">
         <i class="ri-price-tag-3-line"></i>
-        <span>{{ book.genre }}</span>
+        <span>{{ cardGenre }}</span>
       </div>
 
       <p v-if="unavailable" class="card-unavailable">Not in your library</p>
@@ -216,6 +219,7 @@ const sharedPlaylistIds = (collections) => {
 
 <script setup>
 import { seriesDisplayLabel } from '~/utils/bookSeriesState'
+import { primaryGenre } from '~/utils/genreIntelligence'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import BookProgressDisplay from './BookProgressDisplay.vue'
 import BookRatingDisplay from './BookRatingDisplay.vue'
@@ -279,6 +283,9 @@ const router = useRouter()
 const { settings } = usePagesSettings()
 const { isTablet } = useDeviceArchitecture()
 const effectiveCollapseActions = computed(() => props.collapseActions || isTablet.value)
+// The card tag names one genre: the primary. Secondary genres live on the
+// book's own page.
+const cardGenre = computed(() => primaryGenre(props.book))
 
 // While selecting, a tap anywhere on the card picks it rather than opening it.
 const onCardClick = () => {
@@ -346,6 +353,7 @@ const toggleMenu = async () => {
 const runMenuAction = (action) => {
   menuOpen.value = false
   if (action === 'analytics') return router.push(`/analytics/${props.book.id}`)
+  if (action === 'search') return router.push(`/search/${encodeURIComponent(props.book.id)}`)
   emit(action, props.book)
 }
 

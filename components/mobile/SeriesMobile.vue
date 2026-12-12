@@ -218,8 +218,6 @@ const openSeries = (series) => {
 }
 
 .add-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 @media (max-width: 640px) {

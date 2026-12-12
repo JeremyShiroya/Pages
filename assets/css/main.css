@@ -283,16 +283,10 @@
   --color-reader-dark-toc-active: color-mix(in srgb, var(--color-brand-primary) 22%, #18171c);
 
   /* Gradients */
-  --gradient-brand-primary: linear-gradient(
-    135deg,
-    var(--color-brand-primary) 0%,
-    var(--color-brand-primary-hover) 100%
-  );
-  --gradient-brand-primary-hover: linear-gradient(
-    135deg,
-    var(--color-brand-primary-hover) 0%,
-    var(--color-brand-primary-pressed) 100%
-  );
+  /* Primary buttons are one flat accent fill, like Start Reading: no
+     gradient, no glow. Kept as gradients so background-image uses still work. */
+  --gradient-brand-primary: linear-gradient(var(--color-brand-primary), var(--color-brand-primary));
+  --gradient-brand-primary-hover: linear-gradient(var(--color-brand-primary-hover), var(--color-brand-primary-hover));
   --gradient-brand-soft: linear-gradient(
     to right,
     var(--color-brand-primary-soft),
@@ -331,8 +325,8 @@
   --shadow-cover-hover: 0 12px 20px -5px rgba(15, 23, 42, 0.26);
   --shadow-text-on-image: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-brand-glow: 0 4px 12px color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  --shadow-brand-button: 0 4px 6px -1px color-mix(in srgb, var(--color-brand-primary) 30%, transparent);
-  --shadow-brand-button-hover: 0 8px 12px -1px color-mix(in srgb, var(--color-brand-primary) 30%, transparent);
+  --shadow-brand-button: none;
+  --shadow-brand-button-hover: none;
   --shadow-reader-page: 0 2px 24px rgba(0, 0, 0, 0.13);
 
   /* Loading */
@@ -533,8 +527,8 @@
   --shadow-cover-hover: 0 12px 20px -5px rgba(0, 0, 0, 0.5);
   --shadow-text-on-image: 0 1px 2px rgba(0, 0, 0, 0.34);
   --shadow-brand-glow: 0 4px 14px color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  --shadow-brand-button: 0 4px 6px -1px color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  --shadow-brand-button-hover: 0 8px 12px -1px color-mix(in srgb, var(--color-brand-primary) 34%, transparent);
+  --shadow-brand-button: none;
+  --shadow-brand-button-hover: none;
   --shadow-reader-page: 0 2px 24px rgba(0, 0, 0, 0.45);
 
   /* Loading */
@@ -1138,6 +1132,22 @@ textarea {
   --color-book-cover-placeholder-one: #9cb897;
   --color-book-cover-placeholder-two: #839f7e;
 }
+:root[data-accent="blue"] {
+  --color-brand-primary: #007aff;
+  --color-brand-primary-hover: #0066d6;
+  --color-brand-primary-pressed: #0052ad;
+  --color-brand-primary-soft: #e5f1ff;
+  --color-book-cover-placeholder-one: #007aff;
+  --color-book-cover-placeholder-two: #0052ad;
+}
+:root[data-theme="dark"][data-accent="blue"] {
+  --color-brand-primary: #0a84ff;
+  --color-brand-primary-hover: #409cff;
+  --color-brand-primary-pressed: #0071e3;
+  --color-brand-primary-soft: #0b2540;
+  --color-book-cover-placeholder-one: #0a84ff;
+  --color-book-cover-placeholder-two: #0071e3;
+}
 :root[data-accent="green"] {
   --color-brand-primary: #2ea44f;
   --color-brand-primary-hover: #258a42;
@@ -1208,6 +1218,8 @@ textarea {
 :root[data-theme="dark"][data-highlight="burgundy"] { --color-highlight-base: #c94b64; }
 :root[data-highlight="sage"] { --color-highlight-base: #6f8f6a; }
 :root[data-theme="dark"][data-highlight="sage"] { --color-highlight-base: #9cb897; }
+:root[data-highlight="blue"] { --color-highlight-base: #007aff; }
+:root[data-theme="dark"][data-highlight="blue"] { --color-highlight-base: #0a84ff; }
 :root[data-highlight="green"] { --color-highlight-base: #2ea44f; }
 :root[data-theme="dark"][data-highlight="green"] { --color-highlight-base: #30d158; }
 :root[data-highlight="pastel-green"] { --color-highlight-base: #5fb87e; }
@@ -1252,6 +1264,8 @@ textarea {
 :root[data-theme="dark"][data-nav-accent="burgundy"] { --color-nav-accent: #c94b64; --color-nav-accent-plain: #c94b64; --color-nav-indicator: color-mix(in srgb, #c94b64 22%, transparent); }
 :root[data-nav-accent="sage"]:not([data-theme="dark"]) { --color-nav-accent: #6f8f6a; --color-nav-accent-plain: #6f8f6a; --color-nav-indicator: color-mix(in srgb, #6f8f6a 22%, transparent); }
 :root[data-theme="dark"][data-nav-accent="sage"] { --color-nav-accent: #9cb897; --color-nav-accent-plain: #9cb897; --color-nav-indicator: color-mix(in srgb, #9cb897 22%, transparent); }
+:root[data-nav-accent="blue"]:not([data-theme="dark"]) { --color-nav-accent: #007aff; --color-nav-accent-plain: #007aff; --color-nav-indicator: color-mix(in srgb, #007aff 22%, transparent); }
+:root[data-theme="dark"][data-nav-accent="blue"] { --color-nav-accent: #0a84ff; --color-nav-accent-plain: #0a84ff; --color-nav-indicator: color-mix(in srgb, #0a84ff 22%, transparent); }
 :root[data-nav-accent="green"]:not([data-theme="dark"]) { --color-nav-accent: #2ea44f; --color-nav-accent-plain: #2ea44f; --color-nav-indicator: color-mix(in srgb, #2ea44f 22%, transparent); }
 :root[data-theme="dark"][data-nav-accent="green"] { --color-nav-accent: #30d158; --color-nav-accent-plain: #30d158; --color-nav-indicator: color-mix(in srgb, #30d158 22%, transparent); }
 :root[data-nav-accent="pastel-green"]:not([data-theme="dark"]) { --color-nav-accent: #5fb87e; --color-nav-accent-plain: #5fb87e; --color-nav-indicator: color-mix(in srgb, #5fb87e 22%, transparent); }

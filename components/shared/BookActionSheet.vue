@@ -118,6 +118,8 @@ const groups = computed(() => [
     label: 'Details',
     items: [
       { action: 'edit', icon: 'ri-edit-line', label: 'Edit Book' },
+      // Only a book with a file has text to search.
+      ...(props.book.suggestion ? [] : [{ action: 'search', icon: 'ri-search-line', label: 'Search in Book' }]),
       { action: 'analytics', icon: 'ri-bar-chart-2-line', label: 'View Analytics' },
       ...(props.accentOption ? [{ action: 'accent', icon: 'ri-palette-line', label: 'Change Accent Colour' }] : []),
     ],

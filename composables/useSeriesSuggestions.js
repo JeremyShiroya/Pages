@@ -1,4 +1,4 @@
-import { metadataEligible } from './metadataPolicy'
+import { metadataEligible, seriesAwareSourceConsulted } from './metadataPolicy'
 // Metadata for the installments of a series the library does not own yet, so
 // the series detail page can show the real cover, title, author, and year of
 // "the book you're missing" rather than a bare number.
@@ -12,19 +12,19 @@ import { metadataEligible } from './metadataPolicy'
 // its series page and reads the whole roster from there (server/util
 // fetchGoodreadsSeriesBooks, on-device via CapacitorHttp).
 //
-// A background sweep (started from the device-sync plugin on native) walks the
-// library every few minutes and fills in any series detail page that still has
-// blank suggestion slots — the user never has to open the page or add a book.
+// The background scheduler (composables/useBackgroundScheduler.js) runs the
+// sweep between book-detail lookups, and fills in any series detail page that
+// still has blank suggestion slots — the user never has to open the page or add a book.
 // Results persist in localStorage AND in a shared reactive store, so an open
 // series page updates live as the sweep resolves its gaps.
 
 import { computed } from 'vue'
 import { useState, useRuntimeConfig } from '#app'
 import { useApiEndpoint } from '~/composables/useApiEndpoint'
-import { usePagesSettings } from '~/composables/usePagesSettings'
 import { fetchBookMetadataResults } from '~/composables/useBookMetadataSearch'
 import { metadataResultMatchesBook } from '~/composables/useAutoMetadata'
 import { mergeMetadataIntoBook } from '~/composables/useDeviceLibrarySync'
+import { seriesMembership } from '~/utils/bookSeriesState'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 import { parseGoodreadsReview } from '~/composables/useGoodreadsRating'
 
@@ -40,7 +40,7 @@ const loadDeviceSearch = () => import('~/composables/useDeviceMetadataSearch')
 // once from a context that is guaranteed valid and hand it down instead.
 let _publicConfig = null
 
-const rememberPublicConfig = () => {
+export const rememberPublicConfig = () => {
   if (_publicConfig) return _publicConfig
   try {
     _publicConfig = useRuntimeConfig()?.public || null
@@ -68,9 +68,6 @@ const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 30 // 30 days
 // Failed lookups get a short TTL: cache them so an offline session doesn't
 // hammer the network, but retry soon — a blank slot must not stick for a month.
 const EMPTY_CACHE_TTL_MS = 1000 * 60 * 15
-
-// Background sweep pacing: one gapped series per cycle, a few minutes apart.
-export const SERIES_SWEEP_INTERVAL_MS = 1000 * 60 * 4
 
 // How far the stored "N works" total may sit above the highest installment the
 // roster actually lists before we stop trusting it. One or two is the usual
@@ -897,6 +894,16 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
   // series that keeps coming back partial tries a different door each cycle.
   const seeds = rotateSeeds(seedBooks.filter((book) => book?.title), seriesName)
   const needed = (neededInstallments || []).map(Number).filter(Number.isFinite)
+  // With no specific gaps to close (a background refresh), a roster that runs
+  // 1..N without holes, covers every owned number and reaches the known total
+  // is the whole series: asking the next owned book would return it again.
+  const ownedNumbers = seedBooks.map((book) => Number(book?.seriesInstallment))
+    .filter((n) => Number.isSafeInteger(n) && n >= 1)
+  const claimedTotal = seriesTotalOf(seedBooks) || 0
+  const rosterComplete = () => {
+    const { max, contiguous } = rosterCoverage(installments)
+    return max > 0 && contiguous && max >= claimedTotal && ownedNumbers.every((n) => installments[n])
+  }
 
   for (const seed of seeds) {
     try {
@@ -907,8 +914,8 @@ export const fetchSeriesInstallments = async (seriesName, seedBooks = [], needed
     } catch {
       // Try the next owned book before giving up.
     }
-    // Stop early only when the gaps are actually closed.
-    if (needed.length && needed.every((n) => installments[n])) break
+    // Stop early once the gaps are actually closed, or the roster is whole.
+    if (needed.length ? needed.every((n) => installments[n]) : rosterComplete()) break
   }
 
   // If gaps remain unfilled after standard roster lookups, automatically
@@ -1322,55 +1329,92 @@ export const reconcileSeriesWithLibrary = async ({
   return { linked }
 }
 
-export const realignEntireLibrarySeries = async ({ books = [], seriesList = [], updateBook, searchFn = fetchBookMetadataResults } = {}) => {
-  if (typeof updateBook !== 'function' || !books.length) return { updated: 0 }
-  let updatedCount = 0
+// ── Whole-library series realign ────────────────────────────────────────────
+// Two parts, run by the background scheduler when the app comes back to the
+// foreground and after a format change refreshes the library.
+//
+// 1. Gaps: link books the library already owns into the roster slots their
+//    series is missing. Local (only a book that gets linked is looked up).
+//    Only REAL gaps count — up to the known total, or the holes below the
+//    highest owned book — never the old speculative "1..max(highest, 6)".
+// 2. Rechecks: a book settled as standalone is asked once more, at
+//    most every 30 days. This used to search every book without a series, one
+//    by one, on every resume — hundreds of lookups that found nothing new.
 
-  const currentSeriesNames = new Set([
-    ...(seriesList || []).map((s) => s?.name).filter(Boolean),
-    ...(books || []).map((b) => b?.series).filter(Boolean),
+const SERIES_RECHECK_MS = 1000 * 60 * 60 * 24 * 30
+
+export const realignSeriesGaps = async ({ books = [], seriesList = [], updateBook, shouldStop } = {}) => {
+  if (typeof updateBook !== 'function' || !books.length) return { linked: 0 }
+  let linked = 0
+  const names = new Set([
+    ...(seriesList || []).map((series) => series?.name).filter(Boolean),
+    ...(books || []).map((book) => book?.series).filter(Boolean),
   ])
-
-  for (const seriesName of currentSeriesNames) {
-    const matchingBooks = books.filter((b) => normalizeSeriesKey(b.series) === normalizeSeriesKey(seriesName))
-    const cached = readCacheRaw(seriesName) || {}
-    const knownInstallments = Object.keys(cached).map(Number).filter(Boolean)
-    const maxInstallment = knownInstallments.length ? Math.max(...knownInstallments) : Math.max(1, matchingBooks.length)
-
-    const missing = []
-    const ownedInstallments = new Set(matchingBooks.map((b) => Number(b.seriesInstallment)).filter(Boolean))
-    for (let n = 1; n <= Math.max(maxInstallment, 6); n++) {
-      if (!ownedInstallments.has(n)) missing.push(n)
-    }
-
-    if (missing.length) {
-      try {
-        const { linked } = await reconcileSeriesWithLibrary({
-          seriesName,
-          missing,
-          allBooks: books,
-          updateBook,
-        })
-        if (linked) updatedCount += linked
-      } catch {}
-    }
-  }
-
-  const unmappedBooks = (books || []).filter((b) => metadataEligible(b) && !String(b?.series ?? '').trim() && b?.title)
-  for (const book of unmappedBooks) {
-    if (isSeriesRepairProtected(book)) continue
+  for (const seriesName of names) {
+    if (shouldStop?.()) break
+    const owned = books.filter((book) => normalizeSeriesKey(book.series) === normalizeSeriesKey(seriesName))
+    const missing = missingSeriesInstallments({
+      books: owned,
+      total: seriesTotalOf(owned),
+      installments: readCacheRaw(seriesName) || {},
+    })
+    if (!missing.length) continue
     try {
-      const results = await searchFn(book.title, book.author || undefined, undefined, { light: true })
-      const match = bestResultForOwnedBook(book, results)
-      if (!match?.series) continue
-      const record = mergeMetadataIntoBook(book, match)
-      if (!record) continue
-      await updateBook(record, { automaticSeriesRepair: true, allowMetadata: true, source: 'series-realignment' })
-      updatedCount += 1
+      const result = await reconcileSeriesWithLibrary({ seriesName, missing, allBooks: books, updateBook, shouldStop })
+      linked += result?.linked || 0
     } catch {}
   }
+  return { linked }
+}
 
-  return { updated: updatedCount }
+export const dueSeriesRechecks = (books = [], { now = Date.now(), recheckAfterMs = SERIES_RECHECK_MS } = {}) => (
+  (books || []).filter((book) => (
+    metadataEligible(book)
+    && book?.title
+    && !String(book?.series ?? '').trim()
+    && !isSeriesRepairProtected(book)
+    // Only books settled as standalone: a book whose series is still unknown
+    // belongs to the book-details loop, with its own backoff.
+    && seriesMembership(book) === 'standalone'
+    && now - (Number(book?.seriesRecheckedAt) || 0) >= recheckAfterMs
+  ))
+)
+
+export const recheckBookSeries = async (book, { updateBook, searchFn = fetchBookMetadataResults, now = Date.now() } = {}) => {
+  const results = await searchFn(book.title, book.author || undefined, undefined, { light: true, needs: ['series'] })
+  const match = bestResultForOwnedBook(book, results)
+  // A series is only believed from a lookup a series-aware source answered.
+  const record = match?.series && seriesAwareSourceConsulted(match) ? mergeMetadataIntoBook(book, match) : null
+  if (record?.series) {
+    await updateBook({ ...record, seriesRecheckedAt: now }, { automaticSeriesRepair: true, allowMetadata: true, source: 'series-realignment' })
+    return true
+  }
+  await updateBook({ ...book, seriesRecheckedAt: now }, { automaticMetadata: true })
+  return false
+}
+
+export const realignEntireLibrarySeries = async ({
+  books = [],
+  seriesList = [],
+  updateBook,
+  searchFn = fetchBookMetadataResults,
+  now = Date.now(),
+  recheckAfterMs = SERIES_RECHECK_MS,
+  recheckLimit = Infinity,
+  shouldStop,
+} = {}) => {
+  if (typeof updateBook !== 'function' || !books.length) return { updated: 0 }
+  const { linked } = await realignSeriesGaps({ books, seriesList, updateBook, shouldStop })
+  let updated = linked
+  for (const book of dueSeriesRechecks(books, { now, recheckAfterMs }).slice(0, recheckLimit)) {
+    if (shouldStop?.()) break
+    try {
+      if (await recheckBookSeries(book, { updateBook, searchFn, now })) updated += 1
+    } catch {
+      // Source down: not stamped, so it is asked again next time.
+    }
+  }
+  return { updated }
 }
 
 let _hydrated = false
@@ -1593,7 +1637,10 @@ export const saveSuggestionEdits = async (seriesName, installment, patch = {}) =
 
 let _sweepInFlight = false
 
-export const runSeriesSuggestionSweep = async ({ seriesList, settings }) => {
+// `maxActions`: how many phase actions one call may take. The scheduler asks
+// for one while the book-details loop is busy and several while it is idle;
+// one action per four-minute cycle took hours to settle a library.
+export const runSeriesSuggestionSweep = async ({ seriesList, settings, maxActions = 1 }) => {
   if (_sweepInFlight) return 'busy'
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
   if (settings?.value?.seriesSuggestions !== true) return 'disabled'
@@ -1612,13 +1659,20 @@ export const runSeriesSuggestionSweep = async ({ seriesList, settings }) => {
       () => topUpSuggestionDetails(list),
       () => fillRosterGapsWithAi(list),
     ]
-    const start = _sweepCycle % phases.length
-    _sweepCycle += 1
-    for (let i = 0; i < phases.length; i += 1) {
-      const outcome = await phases[(start + i) % phases.length]()
-      if (outcome) return outcome
+    const outcomes = []
+    for (let action = 0; action < Math.max(1, maxActions); action += 1) {
+      const start = _sweepCycle % phases.length
+      _sweepCycle += 1
+      let outcome = null
+      for (let i = 0; i < phases.length && !outcome; i += 1) {
+        outcome = await phases[(start + i) % phases.length]()
+      }
+      if (!outcome) break
+      outcomes.push(outcome)
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) break
     }
-    return 'idle'
+    if (!outcomes.length) return 'idle'
+    return maxActions > 1 ? outcomes : outcomes[0]
   } finally {
     _sweepInFlight = false
   }
@@ -1787,32 +1841,4 @@ const topUpSuggestionDetails = async (seriesList) => {
   }
 
   return null
-}
-
-// Start the repeating sweep. Idempotent — safe to call from a plugin on every
-// app start.
-export const startSeriesSuggestionSweep = ({ seriesList }) => {
-  if (_sweepTimer !== null || typeof setInterval !== 'function') return
-  // Started from a plugin, so a Nuxt instance is live — the background sweep
-  // later runs on a timer, where it would not be.
-  rememberPublicConfig()
-  const { settings } = usePagesSettings()
-
-  const tick = () => {
-    // Skip cycles while the app is backgrounded; Android throttles the timers
-    // anyway and the work would just burn battery.
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-    runSeriesSuggestionSweep({ seriesList, settings }).catch(() => {})
-  }
-
-  _sweepTimer = setInterval(tick, SERIES_SWEEP_INTERVAL_MS)
-  // First pass shortly after start, once the library has loaded.
-  setTimeout(tick, 20000)
-}
-
-export const stopSeriesSuggestionSweep = () => {
-  if (_sweepTimer !== null) {
-    clearInterval(_sweepTimer)
-    _sweepTimer = null
-  }
 }

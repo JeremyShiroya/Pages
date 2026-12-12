@@ -1,10 +1,13 @@
 // server/utils/googleBooksApi.ts
 
+import { sourceGenreFields } from '~/utils/genreIntelligence';
+
 export interface GBResult {
   title: string;
   author: string | null;
   blurb: string | null;
   genre: string | null;
+  genreTags?: string[];
   publishYear: number | null;
   publisher: string | null;
   series: string | null;
@@ -222,7 +225,7 @@ export async function searchGoogleBooks(title: string, author?: string): Promise
           title: info.title,
           author: info.authors?.join(', ') || null,
           blurb: info.description || null,
-          genre: info.categories?.slice(0, 3).join(', ') || null,
+          ...sourceGenreFields('googleBooks', Array.isArray(info.categories) ? info.categories : []),
           publishYear,
           publisher: typeof info.publisher === 'string' && info.publisher.trim() ? info.publisher.trim() : null,
           series,

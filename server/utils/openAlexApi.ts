@@ -1,4 +1,5 @@
 import type { MetadataSource } from './metadataAggregator';
+import { sourceGenreFields } from '~/utils/genreIntelligence';
 
 const compact = (value?: unknown) => String(value || '').replace(/\s+/g, ' ').trim();
 
@@ -42,7 +43,7 @@ export const searchOpenAlex = async (title: string, author?: string): Promise<Me
         series: null,
         seriesInstallment: null,
         seriesTotal: null,
-        genre: concepts || null,
+        ...sourceGenreFields('openAlex', concepts),
         publishYear: work.publication_year ? Number(work.publication_year) : null,
         publisher: work.primary_location?.source?.display_name || null,
         webReview: null,

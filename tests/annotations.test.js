@@ -229,12 +229,13 @@ describe('annotation wiring', () => {
   test('the annotations store ships in the library database and its backup', () => {
     expect(read('composables/useLibraryStore.js')).toContain("'annotations'")
     const backup = read('composables/useLibraryBackup.js')
-    expect(backup).toContain('annotations')
     // A backup opening the DB at an older version throws VersionError, so the
-    // two version constants have to move together.
-    const storeVersion = read('composables/useLibraryStore.js').match(/DB_VERSION\s*=\s*(\d+)/)?.[1]
-    const backupVersion = backup.match(/LIBRARY_DB_VERSION\s*=\s*(\d+)/)?.[1]
-    expect(backupVersion).toBe(storeVersion)
+    // backup opens it through the store's own opener and store list instead of
+    // keeping a second version number that could drift.
+    expect(read('composables/useLibraryStore.js')).toMatch(/LIBRARY_STORE_NAMES = Object\.freeze\(\[[^\]]*'annotations'/)
+    expect(backup).toContain('import { openLibraryDB, LIBRARY_STORE_NAMES }')
+    expect(backup).toContain('if (name === LIBRARY_DB_NAME) return openLibraryDB()')
+    expect(backup).not.toMatch(/LIBRARY_DB_VERSION\s*=/)
   })
 })
 

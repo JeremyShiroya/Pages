@@ -512,7 +512,6 @@ const coverFallback = (event, title) => {
 }
 
 .transport-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
 }
 
 .icon-btn:disabled,

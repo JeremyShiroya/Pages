@@ -175,6 +175,8 @@ export const useFormatEnablement = () => {
         if (version !== formatRefreshVersion) return
         await nuxtApp.runWithContext(() => realignEntireLibrarySeries({
           books: [...books.value], seriesList: seriesList.value, updateBook: updateExistingBook,
+          // The full backfill above already looked every book up, series included.
+          recheckLimit: 0,
         }))
         if (settings.value.seriesSuggestions === true && version === formatRefreshVersion) {
           await nuxtApp.runWithContext(() => runSeriesSuggestionSweep({ seriesList, settings }))

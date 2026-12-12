@@ -34,7 +34,10 @@ describe('mobile native app configuration', () => {
     expect(pkg.dependencies['@capacitor/filesystem']).toBeTruthy()
     expect(pkg.dependencies['@capacitor/preferences']).toBeTruthy()
     expect(pkg.devDependencies['@capacitor/cli']).toBeTruthy()
-    expect(pkg.scripts['cap:sync']).toBe('npm run generate && npx cap sync')
+    // speech:prepare fetches and checksum-verifies the on-device voice runtime
+    // (sherpa-onnx .aar) the Android build links against.
+    expect(pkg.scripts['cap:sync']).toBe('npm run speech:prepare && npm run generate && npx cap sync')
+    expect(pkg.scripts['speech:prepare']).toBe('node scripts/prepare-local-speech.mjs')
     expect(pkg.scripts['cap:open:android']).toBe('npx cap open android')
     expect(pkg.scripts['cap:open:ios']).toBe('npx cap open ios')
 

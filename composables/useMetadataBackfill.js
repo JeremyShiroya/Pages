@@ -1,10 +1,11 @@
-import { metadataEligible, metadataCandidateMatches, selectMetadataCandidate } from './metadataPolicy'
+import { metadataEligible, metadataCandidateMatches, normalizeMetadataText, selectMetadataCandidate, seriesAwareSourceConsulted } from './metadataPolicy'
 import { reactive, readonly } from 'vue'
 import { fetchBookMetadataResults } from '~/composables/useBookMetadataSearch'
 import { mergeMetadataIntoBook } from '~/composables/useDeviceLibrarySync'
 import { reconcileAndRepairBookSeries } from '~/composables/useSeriesRepair'
 import { isSeriesRepairProtected } from '~/composables/seriesMutationGuard'
 import { seriesMembership } from '~/utils/bookSeriesState'
+import { cleanGenreValue, genreNeedsUpgrade, GENRE_MIND_VERSION } from '~/utils/genreIntelligence'
 
 // Library-wide metadata backfill & Series Reconciliation used by Settings → Storage.
 
@@ -21,8 +22,13 @@ export function missingMetadataFields(book) {
   for (const field of ['author', 'blurb', 'genre']) {
     if (!String(book[field] ?? '').trim()) missing.push(field)
   }
+  // A genre written before the genre mind ("Husbands, Police") is looked up
+  // again once, so it can be replaced by a real primary + secondary genres.
+  if (genreNeedsUpgrade(book)) missing.push('genre')
   if (!book.publishYear) missing.push('publishYear')
-  if (!book.cover || String(book.cover).startsWith('data:image/svg+xml')) missing.push('cover')
+  // A cover the user removed (Remove Cover locks it) is not "missing".
+  const coverLocked = book.userDefined === true || book.userDefined?.cover === true
+  if (!coverLocked && (!book.cover || String(book.cover).startsWith('data:image/svg+xml'))) missing.push('cover')
   if (!book.webReview || !(Number(book.webReview.rating) > 0)) missing.push('goodreadsRating')
 
   if (needsSeriesLookup(book)) {
@@ -39,11 +45,67 @@ export function bookNeedsMetadata(book) {
   return missingMetadataFields(book).length > 0
 }
 
+// ── What a lookup could not find ────────────────────────────────────────────
+// A field no source has (a rating for an obscure book, a year for a pamphlet)
+// used to be asked for again every 24 hours, forever. Each completed lookup now
+// records the fields it asked for and still could not fill, and that field
+// waits longer each time: 1 day, then 7, then 30. A field that gets filled
+// drops its record; a new title or author starts the record over, since the
+// lookup will be for a different book.
+const DAY_MS = 24 * 60 * 60 * 1000
+const MISS_BACKOFF_MS = [DAY_MS, 7 * DAY_MS, 30 * DAY_MS]
+
+export const missBackoffMs = (count) => MISS_BACKOFF_MS[Math.min(Math.max(Number(count) || 1, 1), MISS_BACKOFF_MS.length) - 1]
+
+const missKey = (book) => `${normalizeMetadataText(book?.title)}|${normalizeMetadataText(book?.author)}`
+
+const currentMisses = (book) => (
+  book?.metaMisses && book.metaMisses.key === missKey(book) ? (book.metaMisses.fields || {}) : {}
+)
+
+// The missing fields worth asking about now.
+export function dueMissingFields(book, now = Date.now()) {
+  const misses = currentMisses(book)
+  return missingMetadataFields(book).filter((field) => {
+    const miss = misses[field]
+    return !miss || now - (Number(miss.at) || 0) >= missBackoffMs(miss.n)
+  })
+}
+
+export function bookHasDueMetadata(book, now = Date.now()) {
+  return dueMissingFields(book, now).length > 0
+}
+
+// Update the record after a completed lookup. `asked` is the list of fields the
+// lookup was for; others keep their record untouched.
+export function recordMetadataMisses(record, { asked = null, now = Date.now() } = {}) {
+  const still = new Set(missingMetadataFields(record))
+  const previous = currentMisses(record)
+  const fields = {}
+  for (const [field, miss] of Object.entries(previous)) {
+    if (still.has(field)) fields[field] = miss
+  }
+  for (const field of asked || [...still]) {
+    if (!still.has(field)) continue
+    fields[field] = { n: (Number(previous[field]?.n) || 0) + 1, at: now }
+  }
+  if (Object.keys(fields).length) record.metaMisses = { key: missKey(record), fields }
+  else record.metaMisses = null
+  return record
+}
+
 export const metadataResultMatchesBook = metadataCandidateMatches
 export const bestMetadataResultForBook = selectMetadataCandidate
 
-export function markMetadataCheck(book, { now = Date.now(), lookedUp = true } = {}) {
+export function markMetadataCheck(book, { now = Date.now(), lookedUp = true, asked = null } = {}) {
   const record = { ...book }
+  // The lookup found the book but no genre evidence: settle for the old value,
+  // cleaned of themes and places, rather than asking again every day.
+  if (lookedUp && genreNeedsUpgrade(record)) {
+    record.genre = cleanGenreValue(record.genre).join(', ')
+    record.genreVersion = GENRE_MIND_VERSION
+  }
+  recordMetadataMisses(record, { asked, now })
   const missing = missingMetadataFields(record)
   if (!missing.length && lookedUp) {
     record.metaCompleteAt = now
@@ -76,14 +138,10 @@ export function applyMetadataResult(book, meta, { didLookup = true, isLightPass 
   // Google Books / Open Library alone has no series because those sources
   // never say — that is silence, not a standalone. (Results without source
   // tags predate tagging and are trusted as before.)
-  const seriesAwareSourceConsulted = !meta?.primarySource && !Array.isArray(meta?.sourceTags)
-    ? true
-    : (Array.isArray(meta?.sourceTags)
-      ? meta.sourceTags.some((tag) => ['goodreads', 'hardcover', 'kobo', 'wikidata'].includes(tag))
-      : Boolean(meta?.primarySource && ['goodreads', 'hardcover', 'kobo', 'wikidata'].includes(meta.primarySource)))
+  const seriesAware = seriesAwareSourceConsulted(meta)
 
   const resolveStandalone = didLookup && !isLightPass && hadNoSeries && stillNoSeries && !book?.seriesChecked
-    && seriesAwareSourceConsulted
+    && seriesAware
     && metadataCandidateMatches(book, meta) && meta?.seriesStatus === 'standalone'
 
   if (!merged && !resolveStandalone) return { record: null, filled: false }

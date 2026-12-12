@@ -22,7 +22,7 @@ const MIN_CONTENT_CHARS = 4096
 
 function isHeavy(field, value) {
   if (value === null || value === undefined) return false
-  if (field === 'cover') return typeof value === 'string' && value.startsWith('data:') && value.length >= MIN_COVER_CHARS
+  if (field === 'cover' || field === 'originalCover') return typeof value === 'string' && value.startsWith('data:') && value.length >= MIN_COVER_CHARS
   if (field === 'content') {
     const length = typeof value === 'string' ? value.length : JSON.stringify(value).length
     return length >= MIN_CONTENT_CHARS
@@ -30,7 +30,7 @@ function isHeavy(field, value) {
   return false
 }
 
-export const HEAVY_BOOK_FIELDS = Object.freeze(['cover', 'content'])
+export const HEAVY_BOOK_FIELDS = Object.freeze(['cover', 'originalCover', 'content'])
 
 /**
  * @returns {{ light: object, heavy: object|null }} heavy is null when the

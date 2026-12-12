@@ -161,16 +161,18 @@ describe('responsive mobile component split', () => {
     expect(readerMobile).toContain('reader-mobile-topbar')
     expect(readerMobile).toContain('reader-mode-toggle')
     expect(readerMobile).toContain('reader-listen-view')
-    expect(readerMobile).toContain('ri-headphone-fill')
-    expect(readerMobile).toContain('ri-equalizer-line')
-    expect(readerMobile).toContain('reader-display-sheet')
+    // Since 1.3.4 the headphone and equalizer buttons are one ⋮ menu per mode,
+    // and the display sheet is its own component.
+    expect(readerMobile).toContain('aria-label="Reading settings"')
+    expect(readerMobile).toContain('aria-label="Listen settings"')
+    expect(readerMobile).toContain('<ReaderDisplaySheet')
     expect(readerMobile).toContain('ReaderPagedEpub')
     expect(readerMobile).toContain('listenSentenceWords')
     expect(readerMobile).toContain('reader-chapter-dock')
     expect(existsSync(resolve(root, 'components/mobile/ReaderPagedEpub.vue'))).toBe(true)
     expect(readerMobile).toContain('chapter-pill')
     expect(readerMobile).toContain('reader-media-sheet')
-    expect(readerMobile).toContain('Switch narrator')
+    expect(readerMobile).toContain('aria-label="Choose narrator"')
     expect(readerMobile).not.toContain('class="chapter-step"')
   })
 
@@ -200,7 +202,10 @@ describe('responsive mobile component split', () => {
 
     expect(loadBook.indexOf('const cached = books.value.find')).toBeGreaterThan(-1)
     expect(loadBook.indexOf('const cached = books.value.find')).toBeLessThan(loadBook.indexOf('await fetchAllData()'))
-    expect(loadBook).toContain('fetchAllData().then')
+    // Since 1.3.5 a cached book is used as-is: merging a later full fetch over
+    // it could replace the live reading position with an older one.
+    expect(loadBook).toContain('if (!initialized.value) await fetchAllData()')
+    expect(loadBook).not.toContain('fetchAllData().then')
   })
 
   test('mobile read actions prewarm reader content before navigation', () => {
@@ -260,7 +265,11 @@ describe('responsive mobile component split', () => {
   test('reader background work is time-boxed rather than dripped', () => {
     const readerPage = read('pages/reader/[id].vue')
 
-    expect(readerPage).toContain('MOUNT_BATCH_BUDGET_MS')
+    // Mounting no longer drips in time-boxed batches: sentence spans are wrapped
+    // offscreen (wrapSectionHtml) and swapped in with one innerHTML write, so
+    // the rest of the book mounts in one step after first paint.
+    expect(readerPage).not.toContain('MOUNT_BATCH_BUDGET_MS')
+    expect(readerPage).toContain('article.innerHTML = wrapSectionHtml(')
     expect(readerPage).toContain('CHUNK_MAP_BUDGET_MS')
     // requestIdleCallback is starved by exactly the scrolling that needs these.
     expect(readerPage).not.toContain('requestIdleCallback(step')

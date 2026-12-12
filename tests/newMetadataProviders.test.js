@@ -39,11 +39,34 @@ describe('New Metadata Provider APIs', () => {
       series: 'Dune Chronicles',
       seriesInstallment: '1',
       seriesTotal: '6',
-      genre: 'Sci-Fi, Classics',
+      genre: 'Science Fiction, Classics',
+      genreTags: ['Sci-Fi', 'Classics'],
       publishYear: 1965,
       publisher: null,
       webReview: '⭐ 4.8/5',
     })
+  })
+
+  it('searchHardcover reads only the Genre group of grouped cached_tags', async () => {
+    const mockBook = {
+      id: '7',
+      title: 'How to Kill Your Family',
+      description: 'A darkly comic novel.',
+      contributions: [{ author: { name: 'Bella Mackie' } }],
+      cached_tags: {
+        Genre: [{ tag: 'Fiction', count: 90 }, { tag: 'Thriller', count: 80 }, { tag: 'Humor', count: 40 }],
+        Mood: [{ tag: 'dark', count: 70 }],
+        Tag: [{ tag: 'Antiheroes', count: 60 }],
+      },
+    }
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: { books: [mockBook] } }),
+    })
+    const [result] = await searchHardcover('How to Kill Your Family', 'Bella Mackie')
+    expect(result.genre?.split(', ')[0]).toBe('Thriller')
+    expect(result.genre).not.toMatch(/Antiheroes|dark/i)
+    expect(result.genreTags).toEqual(['Fiction', 'Thriller', 'Humor'])
   })
 
   it('searchWikidata resolves entity items correctly', async () => {

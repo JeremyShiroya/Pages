@@ -23,7 +23,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class AppIconPlugin extends Plugin {
     // Same ids as ACCENT_COLOR_OPTIONS in composables/usePagesSettings.js.
     static final String[] ICONS = {
-        "purple", "pastel-purple", "pastel-blue", "pastel-pink", "pastel-yellow",
+        "purple", "pastel-purple", "blue", "pastel-blue", "pastel-pink", "pastel-yellow",
         "burgundy", "sage", "green", "pastel-green", "mono",
     };
 

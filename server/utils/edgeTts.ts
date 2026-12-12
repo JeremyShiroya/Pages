@@ -1,5 +1,25 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts'
 
+// msedge-tts 2.0.5 still dials the retired speech.platform.bing.com endpoint,
+// which now refuses every handshake with HTTP 403 — so /api/tts (the web and
+// laptop narration path) failed and silently fell back to the browser voice.
+// Point it at the endpoint the on-device client already uses
+// (composables/useEdgeSpeechClient.js), which takes the same token as
+// Ocp-Apim-Subscription-Key. Keep the GEC version in step with that client.
+export const EDGE_TTS_WSS_URL = 'wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1'
+export const EDGE_TTS_SEC_MS_GEC_VERSION = '1-143.0.3650.96'
+const edgeTts = MsEdgeTTS as unknown as {
+  TRUSTED_CLIENT_TOKEN: string
+  generateUUID: () => string
+  generateSecMsGec: (token: string) => Promise<string>
+  getSynthUrl: () => Promise<string>
+}
+edgeTts.getSynthUrl = async () => {
+  const token = edgeTts.TRUSTED_CLIENT_TOKEN
+  const secMsGec = await edgeTts.generateSecMsGec(token)
+  return `${EDGE_TTS_WSS_URL}?Ocp-Apim-Subscription-Key=${token}&Sec-MS-GEC=${secMsGec}&Sec-MS-GEC-Version=${EDGE_TTS_SEC_MS_GEC_VERSION}&ConnectionId=${edgeTts.generateUUID()}`
+}
+
 interface WordBoundary {
   word: string
   offset: number

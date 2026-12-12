@@ -188,8 +188,6 @@ const confirmDelete = async () => {
 }
 
 .add-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 .books-grid {

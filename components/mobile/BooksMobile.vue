@@ -816,7 +816,6 @@ onUnmounted(() => {
 
 .add-book-btn:hover {
   background: var(--color-brand-primary-hover);
-  transform: translateY(-1px);
 }
 
 .add-book-btn i {

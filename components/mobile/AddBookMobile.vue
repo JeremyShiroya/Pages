@@ -83,6 +83,13 @@
       @upload="triggerCoverInput"
       @search="searchBookCovers"
       @select="selectBookCover"
+      :cover-url="coverPreview || ''"
+      :book-title="newBook.title"
+      :can-remove="!!coverPreview"
+      :can-restore="!!fileCover && coverPreview !== fileCover"
+      @photo="onCoverPhoto"
+      @remove="removeCover"
+      @restore="restoreOriginalCover"
     />
 
     <!-- Blurb chooser — appears after picking metadata when sources disagree on the blurb -->
@@ -276,15 +283,27 @@
               class="form-input"
             />
           </div>
-          <div class="form-group">
-            <label for="genre">Genre</label>
-            <input 
-              type="text" 
-              id="genre" 
-              v-model="newBook.genre" 
-              placeholder="e.g. Fantasy, Adventure"
+          <div class="form-group genre-fields">
+            <label for="genrePrimary">Primary genre</label>
+            <input
+              type="text"
+              id="genrePrimary"
+              v-model="genrePrimary"
+              list="genre-suggestions"
+              placeholder="e.g. Fantasy"
               class="form-input"
             />
+            <label for="genreSecondary" class="genre-secondary-label">Secondary genres</label>
+            <input
+              type="text"
+              id="genreSecondary"
+              v-model="genreSecondary"
+              placeholder="e.g. Adventure, Classics"
+              class="form-input"
+            />
+            <datalist id="genre-suggestions">
+              <option v-for="name in GENRE_SUGGESTIONS" :key="name" :value="name" />
+            </datalist>
           </div>
         </div>
 
@@ -329,6 +348,7 @@
 </template>
 
 <script setup>
+import { useGenreFields, GENRE_SUGGESTIONS } from '~/composables/useGenreFields'
 import { applySeriesChoice } from '~/utils/bookSeriesState'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -370,6 +390,7 @@ const typeChosenManually = ref(false)
 const extractedEmbedded = ref({ title: '', author: '' })
 const chooseDocumentType = (type) => { newBook.value.documentType = type; typeChosenManually.value = true }
 
+const { genrePrimary, genreSecondary, loadGenres, applyResultGenres, commitGenres } = useGenreFields()
 const newBook = ref({
   documentType: 'book',
   title: '',
@@ -391,6 +412,9 @@ const newBook = ref({
 })
 
 const coverPreview = ref(null)
+// The cover built into the chosen file: "Restore Original" brings it back,
+// and the saved book remembers it.
+const fileCover = ref(null)
 // When checked, applying a metadata result leaves the existing cover alone.
 const keepCurrentCover = ref(false)
 const documentFile = ref(null)
@@ -477,6 +501,21 @@ const handleCoverChange = (event) => {
     reader.onload = (e) => { coverPreview.value = e.target.result }
     reader.readAsDataURL(file)
   }
+}
+
+const onCoverPhoto = (event) => {
+  closeCoverModal()
+  handleCoverChange(event)
+}
+
+const removeCover = () => {
+  closeCoverModal()
+  coverPreview.value = null
+}
+
+const restoreOriginalCover = () => {
+  closeCoverModal()
+  coverPreview.value = fileCover.value
 }
 
 const searchBookCovers = async () => {
@@ -601,6 +640,7 @@ const handleDocumentChange = async (event) => {
       newBook.value.pages = result.pages || 0
       // Auto-populate cover from the EPUB's embedded cover image if the user
       // hasn't already selected one manually.
+      fileCover.value = result.cover || null
       if (result.cover && !coverPreview.value) {
         coverPreview.value = result.cover
       }
@@ -749,7 +789,7 @@ const selectMetadata = (result) => {
   newBook.value.seriesInstallment = result.seriesInstallment || newBook.value.seriesInstallment;
   newBook.value.seriesTotal = result.seriesTotal ? Number(result.seriesTotal) : (newBook.value.seriesTotal || null);
   newBook.value.webReview = result.webReview || newBook.value.webReview;
-  newBook.value.genre = result.genre || newBook.value.genre;
+  applyResultGenres(result);
   if (newBook.value.series || newBook.value.seriesInstallment) {
     bookKind.value = 'series';
   }
@@ -810,6 +850,7 @@ const saveBook = async () => {
     intelligence: createIntelligenceSnapshot(evidence, typeChosenManually.value ? newBook.value.documentType : null),
     progress: reconcileStatusProgress(newBook.value.status, newBook.value.progress),
     cover: cachedCover || generateCoverPlaceholder(newBook.value.title || 'Book'),
+    ...(fileCover.value ? { originalCover: fileCover.value } : {}),
     // Kept so a lost cover file (cleared data, restore) can be downloaded again.
     coverSource: isRemoteCoverUrl(coverPreview.value) ? coverPreview.value : (newBook.value.coverSource || ''),
   }, newBook.value.documentType, { automatic: !typeChosenManually.value })
@@ -822,6 +863,7 @@ const saveBook = async () => {
   
   try {
     bookToSave = applySeriesChoice(bookToSave, bookKind.value)
+    commitGenres(bookToSave)
     const savedBook = await addBook(bookToSave);
     try { await useDocumentIntelligenceStore().saveEvidence(savedBook.id, evidence) }
     catch (error) { console.warn('[DocumentIntelligence] Evidence cache failed', error) }
@@ -889,6 +931,10 @@ const saveBook = async () => {
 </script>
 
 <style scoped>
+/* Primary and secondary genre share one column. */
+.genre-fields .genre-secondary-label {
+  margin-top: 0.75rem;
+}
 .add-book-page {
   padding: 0rem;
   max-width: 1200px;
@@ -1181,8 +1227,6 @@ const saveBook = async () => {
 }
 
 .btn-fetch:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 .btn-fetch:disabled {
@@ -1324,23 +1368,28 @@ const saveBook = async () => {
 
 .btn-primary {
   display: flex;
+  min-height: 50px;
+  justify-content: center;
   align-items: center;
   gap: 0.5rem;
   padding: 0.85rem 2rem;
   background: var(--gradient-brand-primary);
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   color: var(--color-text-on-brand);
   font-weight: 400;
   font-size: 1rem;
   cursor: pointer;
   box-shadow: var(--shadow-brand-button);
-  transition: all 0.2s;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+/* Same press feedback as Start Reading. */
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn-primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 .btn-primary:disabled {

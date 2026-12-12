@@ -23,6 +23,18 @@
       "port": 3460
     },
     {
+      "name": "pages-laptop-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nuxt",
+        "dev",
+        "C:/Users/jerem/GitHub/pages_laptop",
+        "--port",
+        "3470"
+      ],
+      "port": 3470
+    },
+    {
       "name": "pages-website-prod",
       "runtimeExecutable": "node",
       "runtimeArgs": [

@@ -69,16 +69,21 @@ describe('profile favourites preferences and daily compliments', () => {
     const actionsPreview = read('components/shared/previews/BookActionsPreview.vue')
     const css = read('assets/css/main.css')
 
-    expect(preferences).toContain("set('profileFavouritesLayout', opt.value)")
+    // The picker left Preferences in the 1.3.9 regroup; a saved choice is still
+    // honoured and new installs get the grid.
+    expect(preferences).not.toContain("set('profileFavouritesLayout'")
+    expect(read('composables/usePagesSettings.js')).toContain("profileFavouritesLayout: 'grid'")
     expect(profile).toContain("profileFavouritesLayout === 'list' ? 'books-list' : 'books-grid'")
     expect(profile).toContain('@pointerdown="(event) => onPointerDown(event, book)"')
     expect(profile.indexOf('class="profile-tabs"')).toBeLessThan(profile.indexOf('<SelectionActionsBar'))
     expect(profile.indexOf('<SelectionActionsBar')).toBeLessThan(profile.indexOf('v-if="favourites.length"'))
     expect(selectionBar).toContain("action.key === 'favourite'")
     expect(selectionBar).toContain('.selection-action.favourite')
-    for (const source of [card, detail, actionsPreview]) {
+    for (const source of [card, detail]) {
       expect(source).toContain('ri-heart-fill favourite-heart-icon')
     }
+    // The Preferences preview is a mock of an un-favourited card (since 1.3.1).
+    expect(actionsPreview).toContain('ri-heart-line')
     expect(css).toContain('.favourite-heart-icon')
     expect(css).toContain('var(--color-status-danger-bright, #dc2626)')
   })

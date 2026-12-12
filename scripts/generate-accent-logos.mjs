@@ -15,6 +15,7 @@ import { dirname, resolve } from 'node:path'
 export const ACCENT_LOGOS = {
   purple: null, // the original artwork
   'pastel-purple': '#a685e2',
+  blue: '#007aff',
   'pastel-blue': '#5f9fd8',
   'pastel-pink': '#e2789f',
   'pastel-yellow': '#d4b13e',

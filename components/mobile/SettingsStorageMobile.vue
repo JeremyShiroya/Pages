@@ -621,7 +621,6 @@ onMounted(() => {
   border: 0;
   background: var(--color-brand-primary);
   color: var(--color-text-on-brand);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-brand-primary) 24%, transparent);
 }
 
 .primary-btn.compact {

@@ -26,6 +26,22 @@ export function metadataCacheKey(title: string, author?: string, isbn?: string) 
 }
 
 /**
+ * A fresh, non-empty cached answer, or null. Lets a narrow background lookup
+ * reuse a full lookup's answer for the same book.
+ */
+export async function readMetadataCache<T>(key: string): Promise<T | null> {
+  try {
+    const storage: any = typeof useStorage === 'function' ? useStorage('cache') : null;
+    if (!storage) return null;
+    const hit = (await storage.getItem(key)) as CacheEntry<T> | null;
+    if (!hit || typeof hit !== 'object' || hit.empty) return null;
+    return Date.now() - (hit.savedAt || 0) < HIT_TTL_MS ? hit.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Run `resolve` unless a fresh cached metadata answer already exists in Nitro storage.
  */
 export async function withMetadataCache<T>(

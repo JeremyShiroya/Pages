@@ -204,12 +204,13 @@ const handleSettingsRow = async (row) => {
 .setting-item:last-of-type { border-radius: 0 0 var(--settings-radius) var(--settings-radius); }
 .setting-item:only-of-type { border-radius: var(--settings-radius); }
 
-/* Dividers start at the label (past the icon) and run to the card's edge. */
+/* Dividers start at the label (past the icon) and stop the same inset short
+   of the right edge, so both ends sit inside the card. */
 .setting-item + .setting-item::before {
   content: '';
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--settings-row-inset);
   left: calc(var(--settings-row-inset) + 34px);
   height: 1px;
   background: var(--color-border-subtle);

@@ -1,4 +1,6 @@
+import { goodreadsFetch } from './goodreadsGate';
 import * as cheerio from 'cheerio';
+import { sourceGenreFields } from '~/utils/genreIntelligence';
 
 const headers = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -40,6 +42,8 @@ export interface GoodreadsBookDetails {
   reviewCount: string | null;
   publishYear: number | null;
   genre: string | null;
+  // Shelves in vote order — the strongest genre signal there is.
+  genreTags?: string[];
 }
 
 const ABSOLUTE = /^https?:\/\//i;
@@ -339,7 +343,7 @@ async function scrapeGoodreadsSeriesPage(targetUrl: string): Promise<GoodreadsSe
   // metadata lookups. One paced retry rides out the throttle.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch(targetUrl, { headers });
+      const response = await goodreadsFetch(targetUrl, { headers });
       if (response.status === 200) {
         const books = parseGoodreadsSeriesBooks(await response.text());
         if (books.length) return books;
@@ -400,7 +404,7 @@ async function scrapeGoodreadsBookByTitle(title: string, author?: string): Promi
   const query = encodeURIComponent(author ? `${title} ${author}` : title);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch(`https://www.goodreads.com/book/title?id=${query}`, { headers });
+      const response = await goodreadsFetch(`https://www.goodreads.com/book/title?id=${query}`, { headers });
       if (response.status === 200) {
         const details = parseGoodreadsBookHtml(await response.text());
         if (details.title || details.seriesUrl) return details;
@@ -738,7 +742,7 @@ async function fetchGoodreadsProxyResult(
       'Goodreads rating ratings reviews',
     ].filter(Boolean).join(' ');
     const proxyUrl = `https://r.jina.ai/http://www.google.com/search?q=${encodeURIComponent(query)}`;
-    const response = await fetch(proxyUrl, { headers });
+    const response = await goodreadsFetch(proxyUrl, { headers });
     if (!response.ok) return null;
     return parseGoodreadsProxySearchText(await response.text(), title, author, resolvedUrl);
   } catch {
@@ -819,7 +823,7 @@ async function fetchGoodreadsSearchFallback(
 
   for (const query of queries) {
     try {
-      const response = await fetch(
+      const response = await goodreadsFetch(
         `https://search.yahoo.com/search?p=${encodeURIComponent(query)}`,
         { headers },
       );
@@ -892,7 +896,7 @@ async function searchGoodreadsTitleRedirects(title: string, author?: string): Pr
 
   for (const value of queries) {
     try {
-      const response = await fetch(`https://www.goodreads.com/book/title?id=${encodeURIComponent(value)}`, { headers });
+      const response = await goodreadsFetch(`https://www.goodreads.com/book/title?id=${encodeURIComponent(value)}`, { headers });
       const url = normalizeGoodreadsPageUrl(response.url);
       // Goodreads serves an HTTP 202 anti-bot interstitial (no book data) when
       // it throttles a request. Treating that as success would short-circuit
@@ -1045,7 +1049,7 @@ export function parseGoodreadsBookHtml(html: string, seed?: Partial<GoodreadsSea
   else if (compact(ldGenre)) genres.add(compact(ldGenre));
   $('div[data-testid="genresList"] a, a[href*="/genres/"], .bookPageGenreLink, a.Button--tag').each((_, el) => {
     const value = compact($(el).find('span.Button__labelItem').text()) || compact($(el).text());
-    if (!value || /^(genres|show more|fiction|audiobook)$/i.test(value) || value.length > 40) return;
+    if (!value || /^(genres|show more|\.\.\.more)$/i.test(value) || value.length > 40) return;
     genres.add(value);
   });
 
@@ -1069,7 +1073,7 @@ export function parseGoodreadsBookHtml(html: string, seed?: Partial<GoodreadsSea
     ratingCount: ratingCount || null,
     reviewCount: reviewCount || null,
     publishYear,
-    genre: [...genres].slice(0, 3).join(', ') || null,
+    ...sourceGenreFields('goodreads', [...genres], { blurb: blurb || '' }),
   };
 }
 
@@ -1107,7 +1111,7 @@ async function searchGoodreadsUncached(title: string, author?: string): Promise<
 
     for (const value of queries) {
       const query = encodeURIComponent(value);
-      const response = await fetch(`https://www.goodreads.com/search?q=${query}`, { headers });
+      const response = await goodreadsFetch(`https://www.goodreads.com/search?q=${query}`, { headers });
       if (response.status !== 200) {
         continue;
       }
@@ -1129,7 +1133,7 @@ async function searchGoodreadsUncached(title: string, author?: string): Promise<
 
     for (const value of discoveryQueries) {
       const query = encodeURIComponent(value);
-      const response = await fetch(`https://duckduckgo.com/html/?q=${query}`, { headers });
+      const response = await goodreadsFetch(`https://duckduckgo.com/html/?q=${query}`, { headers });
       if (!response.ok) continue;
       for (const result of parseGoodreadsDiscoveryHtml(await response.text())) {
         if (seen.has(result.url)) continue;
@@ -1182,13 +1186,13 @@ export async function scrapeGoodreadsBook(bookUrl: string, seed?: Partial<Goodre
   }
 
   try {
-    const response = await fetch(targetUrl, { headers });
+    const response = await goodreadsFetch(targetUrl, { headers });
     if (!response.ok) return null;
     const details = parseGoodreadsBookHtml(await response.text(), seed);
     if (!details.seriesUrl) return details;
 
     try {
-      const seriesResponse = await fetch(details.seriesUrl, { headers });
+      const seriesResponse = await goodreadsFetch(details.seriesUrl, { headers });
       if (!seriesResponse.ok) return details;
       const seriesTotal = parseGoodreadsSeriesTotal(await seriesResponse.text());
       const installment = Number(details.seriesInstallment);
@@ -1208,7 +1212,7 @@ export async function scrapeGoodreadsBook(bookUrl: string, seed?: Partial<Goodre
 export async function searchGoodreadsAuthorImages(name: string): Promise<string[]> {
   try {
     const query = encodeURIComponent(name);
-    const response = await fetch(`https://www.goodreads.com/search?q=${query}&search_type=people`, { headers });
+    const response = await goodreadsFetch(`https://www.goodreads.com/search?q=${query}&search_type=people`, { headers });
     if (!response.ok) return [];
     const html = await response.text();
     const $ = cheerio.load(html);
@@ -1226,7 +1230,7 @@ export async function searchGoodreadsAuthorImages(name: string): Promise<string[
     const images: string[] = [];
     await Promise.all(urls.map(async (url) => {
       try {
-        const authorResponse = await fetch(url, { headers });
+        const authorResponse = await goodreadsFetch(url, { headers });
         if (!authorResponse.ok) return;
         const authorHtml = await authorResponse.text();
         const page = cheerio.load(authorHtml);

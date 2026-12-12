@@ -47,7 +47,10 @@ describe('requested mobile UX updates', () => {
     expect(books).toContain('v-if="!selectionMode" class="library-metrics-summary"')
     expect(books).toMatch(/\.controls-row\.in-container\.selection-toolbar\s*\{[^}]*position: fixed/s)
     expect(books).toMatch(/\.controls-row\.in-container\.selection-toolbar\s*\{[^}]*top:\s*calc\(69px/s)
-    expect(read('components/shared/LibraryBookCard.vue')).toContain("'compact-actions': collapseActions && !restoreOnly")
+    // Tablets always collapse the actions; phones follow the collapseActions prop.
+    const card = read('components/shared/LibraryBookCard.vue')
+    expect(card).toContain("'compact-actions': effectiveCollapseActions && !restoreOnly")
+    expect(card).toContain('const effectiveCollapseActions = computed(() => props.collapseActions || isTablet.value)')
   })
 
   test('settings use muted pages with borderless grouped surfaces', () => {

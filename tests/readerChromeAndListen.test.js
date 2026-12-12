@@ -53,10 +53,12 @@ describe('immersive reader layout', () => {
       reader.indexOf('<header'),
       reader.indexOf('</header>'),
     )
-    // Both buttons hang off ONE guard, so Listen shows neither.
+    // Since 1.3.4 each mode has one menu button: Read opens the reading
+    // settings, Listen opens its own listen settings — never the reading ones.
     expect(header).toMatch(/v-if="readerMode !== 'listen'" class="reader-top-actions"/)
-    expect(header).toContain('Audio and voice options')
-    expect(header).toContain('Display settings')
+    expect(header).toContain('aria-label="Reading settings"')
+    expect(header).toMatch(/<div v-else class="reader-top-actions">\s*<button[^>]*aria-label="Listen settings"[^>]*@click="openListenSettings"/)
+    expect(header).not.toContain('Audio and voice options')
   })
 })
 

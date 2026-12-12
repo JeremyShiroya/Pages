@@ -1,5 +1,7 @@
 import { useApiEndpoint } from '~/composables/useApiEndpoint'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
+import { classifyGenres, GENRE_MIND_VERSION } from '~/utils/genreIntelligence'
+import { answerCoversPlan, metadataPlan, normalizeNeeds, planCacheSuffix } from '~/utils/metadataPlan'
 
 // The native app has no bundled Nuxt server; unless the user configured a
 // server URL in Settings, run the provider pipeline on the device instead
@@ -36,21 +38,12 @@ const normalizeDescription = (value) => normalizeArray(value)
   .map((item) => item.replace(/\s+/g, ' ').trim())
   .find((item) => item.length > 40 && !/^\d+\s+pages?\b/i.test(item)) || null;
 
-const normalizeGenre = (value) => {
-  const seen = new Set();
-  return normalizeArray(value)
-    .flatMap((item) => item.split(';'))
-    .map((item) => item.replace(/\s*--.*$/, '').replace(/\s+/g, ' ').trim())
-    .filter((item) => item && item.length <= 40 && !/(accessible book|internet archive|protected daisy|large type|overdrive|translation)/i.test(item))
-    .filter((item) => {
-      const key = item.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 3)
-    .join(', ') || null;
-};
+// Raw subject tags, uncut — the genre mind decides what they mean.
+const subjectTags = (value) => normalizeArray(value)
+  .flatMap((item) => item.split(';'))
+  .map((item) => item.replace(/\s+/g, ' ').trim())
+  .filter(Boolean)
+  .slice(0, 80);
 
 const scoreResult = (title, author, result) => {
   let score = 0;
@@ -124,7 +117,8 @@ const searchInternetArchive = async (title, author) => {
       series: null,
       seriesInstallment: null,
       seriesTotal: null,
-      genre: normalizeGenre(metadata.subject || doc.subject),
+      source: 'internetArchive',
+      genreTags: subjectTags(metadata.subject || doc.subject),
       publishYear: parseYear(metadata.year, metadata.date, doc.year),
       publisher: publisher || null,
       webReview: null,
@@ -162,7 +156,8 @@ const searchOpenLibrary = async (title, author) => {
       series: doc.series_name?.[0] || null,
       seriesInstallment: doc.series_position?.[0] || null,
       seriesTotal: null,
-      genre: normalizeGenre([...(doc.subject || []), ...(details[index]?.subjects || [])]),
+      source: 'openLibrary',
+      genreTags: subjectTags([...(details[index]?.subjects || []), ...(doc.subject || [])]),
       publishYear: doc.first_publish_year || null,
       publisher: Array.isArray(doc.publisher) ? compact(doc.publisher[0]) : compact(doc.publisher) || null,
       webReview: null,
@@ -170,6 +165,20 @@ const searchOpenLibrary = async (title, author) => {
   } catch {
     return [];
   }
+};
+
+const mergedGenre = (items, blurb) => {
+  const decision = classifyGenres({
+    sources: items.map((item) => ({ source: item.source, genreTags: item.genreTags })),
+    blurb: blurb || '',
+  });
+  return {
+    genre: decision.genre || null,
+    primaryGenre: decision.primary || null,
+    secondaryGenres: decision.secondary,
+    genreConfidence: decision.confidence,
+    genreVersion: decision.genre ? GENRE_MIND_VERSION : null,
+  };
 };
 
 const mergeResults = (title, author, sources) => {
@@ -191,7 +200,7 @@ const mergeResults = (title, author, sources) => {
         series: firstValue(item.series, ...matches.map((match) => match.series)),
         seriesInstallment: firstValue(item.seriesInstallment, ...matches.map((match) => match.seriesInstallment)),
         seriesTotal: firstValue(item.seriesTotal, ...matches.map((match) => match.seriesTotal)),
-        genre: firstValue(item.genre, ...matches.map((match) => match.genre)),
+        ...mergedGenre([item, ...matches], firstValue(item.blurb, ...matches.map((match) => match.blurb))),
         publishYear: firstValue(item.publishYear, ...matches.map((match) => match.publishYear)),
         publisher: firstValue(item.publisher, ...matches.map((match) => match.publisher)),
         webReview: null,
@@ -262,11 +271,29 @@ const readJsonResponse = async (response, label) => {
 const metadataQueryCache = new Map();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+// The cache key carries the whole lookup plan. It used to stop at
+// light/full, so an answer fetched WITHOUT Goodreads was handed to a lookup
+// that needed Goodreads (no rating, no series), and vice versa.
+const lookupSuffix = (options = {}) => {
+  const plan = metadataPlan({ needs: options.needs, skipGoodreads: options.skipGoodreads });
+  return `${options.light ? 'light' : 'full'}:${planCacheSuffix(plan)}`;
+};
+
 export const fetchBookMetadataResults = async (title, author, publisher, options = {}) => {
-  const cacheKey = `${normalizeKey(title)}:${normalizeKey(author)}:${normalizeKey(publisher)}:${options.light ? 'light' : 'full'}`;
-  const cached = metadataQueryCache.get(cacheKey);
-  if (!options.force && cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
-    return cached.results;
+  const base = `${normalizeKey(title)}:${normalizeKey(author)}:${normalizeKey(publisher)}`;
+  const cacheKey = `${base}:${lookupSuffix(options)}`;
+  if (!options.force) {
+    const cached = metadataQueryCache.get(cacheKey);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) return cached.results;
+    // A full lookup's answer serves a narrower one for the same book, as long
+    // as the providers this lookup relies on took part in it.
+    const plan = metadataPlan({ needs: options.needs, skipGoodreads: options.skipGoodreads });
+    for (const key of [`${base}:full:full`, `${base}:light:full`]) {
+      const broader = metadataQueryCache.get(key);
+      if (broader && (Date.now() - broader.timestamp < CACHE_TTL_MS) && answerCoversPlan(broader.results, plan)) {
+        return broader.results;
+      }
+    }
   }
 
   const { apiUrl, apiBaseUrl } = useApiEndpoint();
@@ -289,6 +316,11 @@ export const fetchBookMetadataResults = async (title, author, publisher, options
   if (author) params.set('author', author);
   if (publisher) params.set('publisher', publisher);
   if (options.onProgress) params.set('stream', '1');
+  // The server used to ignore these and run every background lookup in full.
+  if (options.light) params.set('light', '1');
+  if (options.skipGoodreads) params.set('skipGoodreads', '1');
+  const needs = normalizeNeeds(options.needs);
+  if (needs) params.set('needs', needs.join(','));
 
   try {
     const response = await fetch(apiUrl(`/api/books/metadata?${params.toString()}`));

@@ -17,7 +17,7 @@ const read = (path) => readFileSync(resolve(root, path), 'utf8')
 
 describe('missing-details detection', () => {
   const complete = {
-    title: 'A Book', author: 'An Author', blurb: 'words', genre: 'Fiction',
+    title: 'A Book', author: 'An Author', blurb: 'words', genre: 'Literary Fiction', genreVersion: 1,
     publishYear: 2020, cover: 'https://x/cover.jpg', webReview: { rating: 4.2 },
     // A standalone whose series has already been determined — otherwise the
     // unknown series name is itself a gap.
@@ -141,7 +141,7 @@ describe('auto-target selection', () => {
   test('only books with gaps are picked', () => {
     const books = [
       { id: 'a', title: 'Gap', author: '' },
-      { id: 'b', title: 'Full', author: 'Auth', blurb: 'b', genre: 'g', publishYear: 2000, cover: 'http://c', webReview: { rating: 4 }, seriesChecked: true, seriesStatus: 'standalone' },
+      { id: 'b', title: 'Full', author: 'Auth', blurb: 'b', genre: 'g', genreVersion: 1, publishYear: 2000, cover: 'http://c', webReview: { rating: 4 }, seriesChecked: true, seriesStatus: 'standalone' },
     ]
     expect(pickAutoTargets(books, { now }).map((b) => b.id)).toEqual(['a'])
   })
@@ -163,7 +163,7 @@ describe('auto-target selection', () => {
 describe('wiring', () => {
   test('the background loop is started by a client plugin, gated on the setting', () => {
     const plugin = read('plugins/auto-metadata.client.js')
-    expect(plugin).toContain('startAutoMetadata')
+    expect(plugin).toContain('startBackgroundScheduler')
     expect(plugin).toContain('metadataAutoFill')
     // The loop starts once and re-reads the setting every cycle, so toggling
     // it takes effect without an app restart AND without stopping the series
@@ -173,13 +173,14 @@ describe('wiring', () => {
 
   test('the runner cross-checks sources and never fights the manual sweep', () => {
     const auto = read('composables/useAutoMetadata.js')
+    const scheduler = read('composables/useBackgroundScheduler.js')
     // Uses the multi-source engine (Google Books, Open Library, Internet
     // Archive, Goodreads) rather than a single provider.
     expect(auto).toContain('fetchBookMetadataResults')
     expect(auto).toContain('metadataResultMatchesBook')
-    expect(auto).toContain('isBackfillRunning')
+    expect(scheduler).toContain('isBackfillRunning')
     // Rests between cycles — for as long as the backlog and the sources warrant.
-    expect(auto).toContain('nextCooldownMs')
+    expect(scheduler).toContain('nextCooldownMs')
   })
 
   test('Settings → Storage exposes the automatic toggle', () => {

@@ -88,6 +88,13 @@
         @upload="triggerCoverInput"
         @search="searchBookCovers"
         @select="selectBookCover"
+        :cover-url="coverPreview || editBook.cover || ''"
+        :book-title="editBook.title"
+        :can-remove="hasRealCover"
+        :can-restore="canRestoreOriginal"
+        @photo="handleCoverChange"
+        @remove="removeCover"
+        @restore="restoreOriginalCover"
       />
 
       <!-- Blurb chooser — opens when picking metadata reveals multiple distinct blurbs -->
@@ -268,15 +275,27 @@
                 class="form-input"
               />
             </div>
-            <div class="form-group">
-              <label for="genre">Genre</label>
-              <input 
-                type="text" 
-                id="genre" 
-                v-model="editBook.genre" 
-                placeholder="e.g. Fantasy, Adventure"
+            <div class="form-group genre-fields">
+              <label for="genrePrimary">Primary genre</label>
+              <input
+                type="text"
+                id="genrePrimary"
+                v-model="genrePrimary"
+                list="genre-suggestions"
+                placeholder="e.g. Fantasy"
                 class="form-input"
               />
+              <label for="genreSecondary" class="genre-secondary-label">Secondary genres</label>
+              <input
+                type="text"
+                id="genreSecondary"
+                v-model="genreSecondary"
+                placeholder="e.g. Adventure, Classics"
+                class="form-input"
+              />
+              <datalist id="genre-suggestions">
+                <option v-for="name in GENRE_SUGGESTIONS" :key="name" :value="name" />
+              </datalist>
             </div>
           </div>
 
@@ -324,6 +343,7 @@
 </template>
 
 <script setup>
+import { useGenreFields, GENRE_SUGGESTIONS } from '~/composables/useGenreFields'
 import { seriesMembership, applySeriesChoice } from '~/utils/bookSeriesState'
 import { computed, ref, onMounted, watch } from 'vue'
 import { isAuthorGroup, readSuggestion, saveSuggestionEdits, suggestionAsBook, suggestionPath } from '~/composables/useSeriesSuggestions'
@@ -337,6 +357,8 @@ import { hasManualSeriesDecisionChanged, protectManualSeriesDecision } from '~/c
 import { isRemoteCoverUrl, useCoverImageCache } from '~/composables/useCoverImageCache'
 import PagesSelect from '~/components/shared/PagesSelect.vue'
 import CoverImageModal from '~/components/shared/CoverImageModal.vue'
+import { coverPlaceholder } from '~/composables/useCoverFallback'
+import { canRestoreOriginalCover, resolveOriginalCover } from '~/composables/useOriginalCover'
 import GoodreadsRatingDisplay from '~/components/shared/GoodreadsRatingDisplay.vue'
 import BookRatingDisplay from '~/components/shared/BookRatingDisplay.vue'
 import PersonalRatingInput from '~/components/shared/PersonalRatingInput.vue'
@@ -370,6 +392,7 @@ const { addToast } = useToast()
 const { cacheCoverImage } = useCoverImageCache()
 const { settings } = usePagesSettings()
 
+const { genrePrimary, genreSecondary, loadGenres, applyResultGenres, commitGenres } = useGenreFields()
 const editBook = ref({
   title: '',
   author: '',
@@ -487,6 +510,7 @@ const loadSuggestion = () => {
     publishYear: asBook.publishYear || null,
   }
   bookKind.value = isAuthorSuggestion.value ? 'standalone' : 'series'
+  loadGenres(editBook.value)
 }
 
 onMounted(async () => {
@@ -510,6 +534,7 @@ onMounted(async () => {
       }
     }
     bookKind.value = seriesMembership(editBook.value)
+    loadGenres(editBook.value)
     editBook.value.documentType = documentTypeOf(editBook.value)
     originalDocumentType.value = editBook.value.documentType
     originalSeriesState.value = {
@@ -538,6 +563,47 @@ const handleCoverChange = (event) => {
     }
     reader.readAsDataURL(file)
   }
+}
+
+const shownCover = () => coverPreview.value || editBook.value.cover
+const hasRealCover = computed(() => {
+  const cover = shownCover()
+  return !!cover && !String(cover).startsWith('data:image/svg')
+})
+const canRestoreOriginal = computed(() => canRestoreOriginalCover(editBook.value, shownCover()))
+
+// A removed cover is locked so the background fill does not put one back;
+// choosing the original again lifts the lock.
+const lockCover = (locked) => {
+  const current = editBook.value.userDefined
+  if (current === true) return
+  const next = { ...(current && typeof current === 'object' ? current : {}) }
+  if (locked) next.cover = true
+  else delete next.cover
+  editBook.value.userDefined = next
+}
+
+const removeCover = () => {
+  closeCoverModal()
+  const placeholder = coverPlaceholder(editBook.value.title || 'Book')
+  editBook.value.cover = placeholder
+  coverPreview.value = placeholder
+  // No source either, or the cover cache would download the old one back.
+  editBook.value.coverSource = ''
+  lockCover(true)
+}
+
+const restoreOriginalCover = async () => {
+  closeCoverModal()
+  const original = await resolveOriginalCover(editBook.value)
+  if (!original) {
+    addToast('The original cover could not be found.', 'error')
+    return
+  }
+  editBook.value.cover = original
+  coverPreview.value = original
+  editBook.value.coverSource = ''
+  lockCover(false)
 }
 
 const searchBookCovers = async () => {
@@ -693,7 +759,7 @@ const selectMetadata = (result) => {
   editBook.value.seriesInstallment = result.seriesInstallment || editBook.value.seriesInstallment;
   editBook.value.seriesTotal = result.seriesTotal ? Number(result.seriesTotal) : (editBook.value.seriesTotal || null);
   editBook.value.webReview = result.webReview || editBook.value.webReview;
-  editBook.value.genre = result.genre || editBook.value.genre;
+  applyResultGenres(result);
   if (editBook.value.series || editBook.value.seriesInstallment) {
     bookKind.value = 'series';
   }
@@ -759,7 +825,7 @@ const saveSuggestion = async () => {
       title: String(editBook.value.title || '').trim(),
       author: String(editBook.value.author || '').trim(),
       blurb: editBook.value.blurb || '',
-      genre: editBook.value.genre || '',
+      genre: commitGenres({ ...editBook.value }).genre || '',
       publisher: editBook.value.publisher || '',
       year: Number.isFinite(year) && year > 0 ? year : null,
       rating: Number(editBook.value.rating) || 0,
@@ -804,6 +870,7 @@ const handleUpdateBook = async () => {
   
   try {
     if (seriesChoiceChanged.value) bookToUpdate = applySeriesChoice(bookToUpdate, bookKind.value)
+    commitGenres(bookToUpdate)
     await updateBook(bookToUpdate);
     if (bookToUpdate.series && Number(bookToUpdate.seriesTotal) > 0) {
       await propagateSeriesTotal({
@@ -825,6 +892,10 @@ const handleUpdateBook = async () => {
 </script>
 
 <style scoped>
+/* Primary and secondary genre share one column. */
+.genre-fields .genre-secondary-label {
+  margin-top: 0.75rem;
+}
 .add-book-page {
   padding: 0rem;
   max-width: 1200px;
@@ -1082,8 +1153,6 @@ const handleUpdateBook = async () => {
 }
 
 .btn-fetch:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 .form-row {
@@ -1215,23 +1284,28 @@ const handleUpdateBook = async () => {
 
 .btn-primary {
   display: flex;
+  min-height: 50px;
+  justify-content: center;
   align-items: center;
   gap: 0.5rem;
   padding: 0.85rem 2rem;
   background: var(--gradient-brand-primary);
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   color: var(--color-text-on-brand);
   font-weight: 400;
   font-size: 1rem;
   cursor: pointer;
   box-shadow: var(--shadow-brand-button);
-  transition: all 0.2s;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+/* Same press feedback as Start Reading. */
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn-primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-button-hover);
 }
 
 .btn-primary:disabled {

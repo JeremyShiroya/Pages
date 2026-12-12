@@ -24,6 +24,25 @@ describe('library series grouping', () => {
     expect(normalizeLibrarySeriesName('  the   wheel of time  ')).toBe('the wheel of time')
   })
 
+  test('keeps one series together across author spelling variants', () => {
+    const groups = groupBooksBySeries([
+      { id: '1', title: 'The Snowman', author: 'Jo Nesbø', series: 'Harry Hole', seriesTotal: 14 },
+      { id: '2', title: 'Police', author: 'Jo Nesbo', series: 'Harry Hole' },
+      { id: '3', title: 'The Leopard', author: 'Nesbø, Jo', series: 'Harry Hole' },
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].books.map((book) => book.id)).toEqual(['1', '2', '3'])
+    expect(groups[0].sharedName).toBe(false)
+  })
+
+  test('still splits a shared series name between unrelated authors', () => {
+    const groups = groupBooksBySeries([
+      { id: '1', title: 'A', author: 'Jo Nesbø', series: 'Legacy' },
+      { id: '2', title: 'B', author: 'Karin Slaughter', series: 'Legacy' },
+    ])
+    expect(groups).toHaveLength(2)
+  })
+
   test('promotes the highest known total onto the series group', () => {
     const groups = groupBooksBySeries([
       { id: '1', title: 'First', author: 'Author', series: 'Grant County' },
@@ -88,7 +107,7 @@ describe('series suggestion placeholders', () => {
     expect(suggestions).toContain('series-books')
     // A shared reactive store lets the background sweep update an open page.
     expect(suggestions).toContain("useState('series-suggestions-store'")
-    expect(suggestions).toContain('startSeriesSuggestionSweep')
+    expect(suggestions).toContain('runSeriesSuggestionSweep')
   })
 
   test('the background sweep and silent device rescan are wired from the plugins', () => {

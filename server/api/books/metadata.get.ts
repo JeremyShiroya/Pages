@@ -11,7 +11,9 @@ import { searchLibraryOfCongress } from '../../utils/libraryOfCongressApi';
 import { buildMetadataResults, evaluateResultsConfidence, type MetadataSource } from '../../utils/metadataAggregator';
 import { searchPublisherMetadata, type PublisherMetadataResult } from '../../utils/publisherMetadata';
 import { verifyBookMetadataResults } from '../../utils/aiMetadataVerifier';
-import { metadataCacheKey, withMetadataCache } from '../../utils/canonicalMetadataCache';
+import { metadataCacheKey, readMetadataCache, withMetadataCache } from '../../utils/canonicalMetadataCache';
+import { CORE_PROVIDERS, answerCoversPlan, metadataPlan, fieldsStillMissing, fallbackProviders, planCacheSuffix } from '~/utils/metadataPlan';
+import { normalizeMetadataText } from '~/utils/metadataIdentity';
 
 function firstValue<T>(...values: Array<T | null | undefined>) {
   return values.find((value) => value !== null && value !== undefined && value !== '') ?? null;
@@ -29,6 +31,7 @@ function fromGoodreads(searchResult: GoodreadsSearchResult, details: GoodreadsBo
     seriesInstallment: firstValue(details?.seriesInstallment, searchResult.seriesInstallment),
     seriesTotal: firstValue(details?.seriesTotal, searchResult.seriesTotal),
     genre: details?.genre ?? null,
+    genreTags: details?.genreTags ?? null,
     publishYear: details?.publishYear ?? null,
     publisher: (details as unknown as { publisher?: string | null })?.publisher ?? null,
     webReview: firstValue(details?.webReview, searchResult.webReview),
@@ -47,6 +50,7 @@ function fromGoogleBooks(result: GBResult): MetadataSource {
     seriesInstallment: result.seriesInstallment,
     seriesTotal: result.seriesTotal,
     genre: result.genre,
+    genreTags: result.genreTags ?? null,
     publishYear: result.publishYear,
     publisher: result.publisher,
   };
@@ -64,6 +68,7 @@ function fromOpenLibrary(result: OLResult): MetadataSource {
     seriesInstallment: result.seriesInstallment,
     seriesTotal: result.seriesTotal,
     genre: result.genre,
+    genreTags: result.genreTags ?? null,
     publishYear: result.publishYear,
     publisher: result.publisher,
   };
@@ -81,6 +86,7 @@ function fromInternetArchive(result: IAResult): MetadataSource {
     seriesInstallment: result.seriesInstallment,
     seriesTotal: result.seriesTotal,
     genre: result.genre,
+    genreTags: result.genreTags ?? null,
     publishYear: result.publishYear,
     publisher: result.publisher,
   };
@@ -98,6 +104,7 @@ function fromKobo(result: NonNullable<Awaited<ReturnType<typeof scrapeKoboBook>>
     seriesInstallment: result.seriesInstallment,
     seriesTotal: result.seriesTotal,
     genre: result.genre,
+    genreTags: result.genreTags ?? null,
     publishYear: result.publishYear,
     publisher: (result as unknown as { publisher?: string | null }).publisher ?? null,
   };
@@ -163,7 +170,7 @@ async function withTimeout<T>(label: string, task: Promise<T>, fallback: T, time
   }
 }
 
-async function getGoodreadsSources(title: string, author?: string) {
+async function getGoodreadsSources(title: string, author?: string, detailLimit = 4) {
   const goodreadsResults = await withTimeout(
     'Goodreads search',
     searchGoodreads(title, author),
@@ -173,7 +180,7 @@ async function getGoodreadsSources(title: string, author?: string) {
 
   const details = await withTimeout(
     'Goodreads details',
-    Promise.allSettled(goodreadsResults.slice(0, 4).map(async (item) => ({
+    Promise.allSettled(pickGoodreadsCandidates(goodreadsResults, title, detailLimit).map(async (item) => ({
       search: item,
       details: await scrapeGoodreadsBook(item.url, item),
     }))),
@@ -186,13 +193,86 @@ async function getGoodreadsSources(title: string, author?: string) {
     .map((entry) => fromGoodreads(entry.value.search, entry.value.details));
 }
 
+// A single-page lookup reads the first hit whose title is the one asked for,
+// not a companion or summary edition that ranked above it.
+function pickGoodreadsCandidates(results: GoodreadsSearchResult[], title: string, limit: number) {
+  if (limit !== 1) return results.slice(0, limit);
+  const wanted = normalizeMetadataText(String(title || '').split(/\s*[:—]\s*/)[0]);
+  const fits = results.find((item) => normalizeMetadataText(item?.title).startsWith(wanted));
+  return [fits || results[0]].filter(Boolean) as GoodreadsSearchResult[];
+}
+
+type LookupOptions = { needs?: string[] | null; skipGoodreads?: boolean; light?: boolean };
+
+// Background lookups name the fields they need (utils/metadataPlan.js): the
+// fast catalogs plus each field's primary provider first, then the fallbacks
+// only for a field still empty. No publisher crawl, one Goodreads page.
+async function getTargetedResults(title: string, author: string | undefined, plan: ReturnType<typeof metadataPlan>, onProgress?: ProgressReporter) {
+  onProgress?.({ id: 'core', status: 'active', detail: 'Searching the providers that can fill the missing fields' });
+  const providers: Record<string, () => Promise<MetadataSource[]>> = {
+    hardcover: () => withTimeout('Hardcover', searchHardcover(title, author), [] as MetadataSource[], 5000),
+    openLibrary: () => withTimeout('Open Library', searchOpenLibrary(title, author), [] as OLResult[], 9000).then((list) => list.map(fromOpenLibrary)),
+    googleBooks: () => withTimeout('Google Books', searchGoogleBooks(title, author), [] as GBResult[], 9000).then((list) => list.map(fromGoogleBooks)),
+    wikidata: () => withTimeout('Wikidata', searchWikidata(title, author), [] as MetadataSource[], 5000),
+    openAlex: () => withTimeout('OpenAlex', searchOpenAlex(title, author), [] as MetadataSource[], 5000),
+    libraryOfCongress: () => withTimeout('Library of Congress', searchLibraryOfCongress(title, author), [] as MetadataSource[], 5000),
+    internetArchive: () => withTimeout('Internet Archive', searchInternetArchive(title, author), [] as IAResult[], 9000).then((list) => list.map(fromInternetArchive)),
+    kobo: () => getKoboSources(title, author),
+    goodreads: () => getGoodreadsSources(title, author, 1),
+  };
+  const found: Record<string, MetadataSource[]> = {};
+  const run = async (names: string[]) => {
+    const lists = await Promise.all(names.map((name) => providers[name]().catch(() => [] as MetadataSource[])));
+    names.forEach((name, index) => { found[name] = lists[index] || []; });
+  };
+  const merged = () => buildMetadataResults(title, author, {
+    goodreadsSources: found.goodreads || [],
+    googleBooksSources: found.googleBooks || [],
+    internetArchiveSources: found.internetArchive || [],
+    openLibrarySources: found.openLibrary || [],
+    koboSources: found.kobo || [],
+    publisherSources: [],
+    hardcoverSources: found.hardcover || [],
+    wikidataSources: found.wikidata || [],
+    openAlexSources: found.openAlex || [],
+    libraryOfCongressSources: found.libraryOfCongress || [],
+  });
+
+  await run([...CORE_PROVIDERS, ...plan.first]);
+  const fallback = fallbackProviders(plan, fieldsStillMissing(merged(), plan.needs), Object.keys(found));
+  if (fallback.length) {
+    onProgress?.({ id: 'core', status: 'active', detail: 'Asking fallback providers for fields still missing' });
+    await run(fallback);
+  }
+  onProgress?.({ id: 'merge', status: 'active', detail: 'Combining and verifying metadata options' });
+  return verifyBookMetadataResults(title, author, merged());
+}
+
+async function getKoboSources(title: string, author?: string) {
+  const koboUrls = await withTimeout('Kobo search', searchKobo(title, author), [] as string[], 7000);
+  const koboDetails = await withTimeout(
+    'Kobo details',
+    Promise.allSettled(koboUrls.slice(0, 4).map((url) => scrapeKoboBook(url))),
+    [] as PromiseSettledResult<NonNullable<Awaited<ReturnType<typeof scrapeKoboBook>>>>[],
+    7000,
+  );
+  return koboDetails
+    .filter((entry): entry is PromiseFulfilledResult<NonNullable<Awaited<ReturnType<typeof scrapeKoboBook>>>> => entry.status === 'fulfilled' && entry.value !== null)
+    .map((entry) => fromKobo(entry.value));
+}
+
 async function getMetadataResults(
   title: string,
   author: string | undefined,
   requestedPublisher: string | undefined,
   isbn: string | undefined,
   onProgress?: ProgressReporter,
+  options: LookupOptions = {},
 ) {
+  const plan = metadataPlan({ needs: options.needs, skipGoodreads: options.skipGoodreads });
+  if (plan.targeted && !requestedPublisher) return getTargetedResults(title, author, plan, onProgress);
+  const light = options.light === true;
+
   // Tier 1: Fast & Free APIs (Google Books, Open Library, Hardcover)
   onProgress?.({ id: 'core', status: 'active', detail: 'Searching Tier 1 providers (Hardcover, Google Books, Open Library)' });
 
@@ -260,26 +340,20 @@ async function getMetadataResults(
   let goodreadsSources: MetadataSource[] = [];
   let publisherSources: MetadataSource[] = [];
 
-  // Tier 3: Heavy Scrapers & Publisher Research (if confidence below 80 or requested)
+  // Tier 3: Heavy Scrapers & Publisher Research (if confidence below 80 or
+  // requested).
   if (confidence < 80 || requestedPublisher || !intermediateResults.length) {
     onProgress?.({ id: 'core', status: 'active', detail: 'Escalating to Tier 3 scrapers (Goodreads, Kobo, Publisher sites)' });
-    const koboSourcesPromise = (async () => {
-      const koboUrls = await withTimeout('Kobo search', searchKobo(title, author), [] as string[], 7000);
-      const koboDetails = await withTimeout(
-        'Kobo details',
-        Promise.allSettled(koboUrls.slice(0, 4).map((url) => scrapeKoboBook(url))),
-        [] as PromiseSettledResult<NonNullable<Awaited<ReturnType<typeof scrapeKoboBook>>>>[],
-        7000,
-      );
-      return koboDetails
-        .filter((entry): entry is PromiseFulfilledResult<NonNullable<Awaited<ReturnType<typeof scrapeKoboBook>>>> => entry.status === 'fulfilled' && entry.value !== null)
-        .map((entry) => fromKobo(entry.value));
-    })();
-
     [koboSources, goodreadsSources] = await Promise.all([
-      koboSourcesPromise,
-      getGoodreadsSources(title, author),
+      getKoboSources(title, author),
+      options.skipGoodreads ? Promise.resolve([] as MetadataSource[]) : getGoodreadsSources(title, author),
     ]);
+  } else if (!options.skipGoodreads
+    && (!intermediateResults[0]?.genre || Number(intermediateResults[0]?.genreConfidence || 0) < 0.6)) {
+    // The catalogs agree on the book but not on its genre. Only Goodreads'
+    // voted shelves settle that — one page, not the whole Tier 3.
+    onProgress?.({ id: 'core', status: 'active', detail: 'Reading Goodreads shelves to settle the genre' });
+    goodreadsSources = await getGoodreadsSources(title, author, 1);
   }
 
   const publisherCandidates = uniquePublishers([
@@ -304,7 +378,7 @@ async function getMetadataResults(
     ...goodreadsSources,
   ]);
 
-  if (publisherCandidates.length && confidence < 80) {
+  if (publisherCandidates.length && confidence < 80 && !light) {
     onProgress?.({ id: 'publisherSearch', status: 'active', detail: 'Finding official publisher book pages' });
     publisherSources = await withTimeout(
       'Publisher site',
@@ -344,7 +418,26 @@ export default defineEventHandler(async (event) => {
   }
 
   const searchTitle = title || isbn || '';
-  const cacheKey = metadataCacheKey(searchTitle, author, isbn);
+  // Background lookups say what they need; the answer is cached per plan, and
+  // a full lookup's cached answer serves every narrower plan.
+  const options: LookupOptions = {
+    needs: query.needs?.toString().split(',').filter(Boolean) || null,
+    skipGoodreads: query.skipGoodreads?.toString() === '1',
+    light: query.light?.toString() === '1',
+  };
+  const plan = metadataPlan({ needs: options.needs, skipGoodreads: options.skipGoodreads });
+  const fullKey = metadataCacheKey(searchTitle, author, isbn);
+  const suffix = plan.targeted || options.skipGoodreads ? planCacheSuffix(plan) : (options.light ? 'light' : '');
+  const cacheKey = suffix ? `${fullKey}:${suffix}` : fullKey;
+  const fullAnswer = suffix ? await readMetadataCache<unknown[]>(fullKey) : null;
+  if (fullAnswer?.length && answerCoversPlan(fullAnswer, plan)) {
+    if (query.stream?.toString() === '1') {
+      event.node.res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      event.node.res.end(`${JSON.stringify({ type: 'result', results: fullAnswer })}\n`);
+      return;
+    }
+    return { results: fullAnswer };
+  }
 
   if (query.stream?.toString() === '1') {
     const res = event.node.res;
@@ -363,7 +456,7 @@ export default defineEventHandler(async (event) => {
         (res) => !res || !res.length,
         () => getMetadataResults(searchTitle, author, requestedPublisher, isbn, (progress) => {
           send({ type: 'step', ...progress });
-        }),
+        }, options),
       );
       send({ type: 'result', results });
     } catch (error) {
@@ -382,7 +475,7 @@ export default defineEventHandler(async (event) => {
   const { value: results } = await withMetadataCache(
     cacheKey,
     (res) => !res || !res.length,
-    () => getMetadataResults(searchTitle, author, requestedPublisher, isbn),
+    () => getMetadataResults(searchTitle, author, requestedPublisher, isbn, undefined, options),
   );
   return { results };
 });

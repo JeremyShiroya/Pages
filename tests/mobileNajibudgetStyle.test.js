@@ -18,7 +18,9 @@ describe('mobile Najibudget style transfer', () => {
     expect(css).toContain('--mobile-caption-size: 12px')
     expect(css).toContain('--mobile-icon-size: 24px')
     expect(css).toContain('--mobile-list-icon-size: 44px')
-    expect(css).toContain('--mobile-bottom-nav-height: 70px')
+    // Since 1.3.1 this is the space pages reserve under the floating bar
+    // (72px bar + 12px offset + 12px gap), not the bar's own height.
+    expect(css).toContain('--mobile-bottom-nav-height: 96px')
     expect(css).toContain('--mobile-card-radius: 20px')
   })
 
@@ -31,20 +33,26 @@ describe('mobile Najibudget style transfer', () => {
 
     expect(topNav).toContain('var(--mobile-top-avatar-size)')
     expect(topNav).toContain('var(--mobile-icon-size)')
-    expect(bottomNav).toContain('height: var(--mobile-bottom-nav-height)')
+    // The bar sizes itself per style (floating / standard / compact); pages
+    // pad by --mobile-bottom-nav-height to clear it.
+    expect(bottomNav).toContain('height: 72px')
+    expect(bottomNav).toContain('height: calc(70px + env(safe-area-inset-bottom))')
+    expect(read('components/mobile/BooksMobile.vue')).toContain('var(--mobile-bottom-nav-height, 72px)')
     expect(bottomNav).toContain('(orientation: portrait)')
     expect(bottomNav).toContain('font-size: var(--mobile-caption-size)')
     expect(home).toContain('font-size: var(--mobile-section-title-size)')
     expect(home).toContain('padding: 0 var(--mobile-page-padding-inline)')
     expect(settings).toContain('class="profile"')
     expect(settings).toContain('class="profile-container"')
-    expect(settings).toContain('padding: 14px 0')
+    // Since 1.3.9 the grouped settings rows size themselves from the shared
+    // --settings-* tokens rather than fixed pixel values.
+    expect(settings).toContain('padding: 6px var(--settings-gutter) 100px')
     expect(settings).toContain('grid-template-columns: minmax(0, 1fr) auto')
-    expect(settings).toContain('grid-template-columns: 20px minmax(0, 1fr)')
-    expect(settings).toContain('padding-left: 14px')
-    expect(settings).toContain('padding-right: 16px')
-    expect(settings).toContain('font-size: 18px')
-    expect(settings).toContain('font-size: 20px')
+    expect(settings).toContain('grid-template-columns: 22px minmax(0, 1fr)')
+    expect(settings).toContain('padding: var(--settings-row-pad-y) var(--settings-row-inset)')
+    expect(settings).toContain('font-size: var(--settings-label-size)')
+    expect(settings).toContain('font-size: var(--settings-header-size)')
+    expect(read('assets/css/main.css')).toMatch(/--settings-row-inset:/)
     expect(settings).not.toContain('<button')
     expect(profile).not.toContain('profile-header')
     expect(profile).toContain('flex-direction: row')

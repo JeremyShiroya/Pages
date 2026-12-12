@@ -14,6 +14,51 @@ import { sha256Hex } from '~/utils/backupCodec'
 
 const sessionState = ref(null)
 const readyState = ref(false)
+
+// Who is signed in, kept on the device. Offline, Supabase cannot refresh an
+// expired access token, so getSession() answers "no session" until the network
+// is back: Profile then showed the signed-out Backup prompt to someone who is
+// signed in. The remembered account stands in until the server answers, and is
+// forgotten only on a real sign-out (ours, or one the server confirms online).
+const REMEMBERED_ACCOUNT_KEY = 'bookish:account-user'
+const rememberedUserState = ref(readRememberedUser())
+
+function readRememberedUser() {
+  if (!import.meta.client) return null
+  try {
+    const parsed = JSON.parse(localStorage.getItem(REMEMBERED_ACCOUNT_KEY) || 'null')
+    if (parsed?.id) return parsed
+    // Installs signed in before this was kept: Supabase's own stored session
+    // (kept when a refresh fails for lack of network) still names the user.
+    const stored = JSON.parse(localStorage.getItem('bookish:auth') || 'null')
+    const user = stored?.user || stored?.currentSession?.user
+    return user?.id ? { id: user.id, email: user.email || '', user_metadata: user.user_metadata || {} } : null
+  } catch {
+    return null
+  }
+}
+
+function rememberUser(user) {
+  if (!import.meta.client || !user?.id) return
+  const kept = { id: user.id, email: user.email || '', user_metadata: user.user_metadata || {} }
+  rememberedUserState.value = kept
+  try { localStorage.setItem(REMEMBERED_ACCOUNT_KEY, JSON.stringify(kept)) } catch {}
+}
+
+function forgetUser() {
+  rememberedUserState.value = null
+  if (!import.meta.client) return
+  try { localStorage.removeItem(REMEMBERED_ACCOUNT_KEY) } catch {}
+}
+
+const isOffline = () => import.meta.client && typeof navigator !== 'undefined' && navigator.onLine === false
+
+// A session arrived or went away. Only an online "gone" means signed out.
+function applySession(session, { authoritative = !isOffline() } = {}) {
+  sessionState.value = session ?? null
+  if (session?.user) rememberUser(session.user)
+  else if (authoritative) forgetUser()
+}
 let clientPromise = null
 let initPromise = null
 
@@ -67,13 +112,14 @@ export function initAccount() {
       return
     }
     try {
-      const { data } = await supabase.auth.getSession()
-      sessionState.value = data?.session ?? null
+      const { data, error } = await supabase.auth.getSession()
+      // An error here is the refresh failing (usually no network): not an answer.
+      applySession(data?.session ?? null, { authoritative: !error && !isOffline() })
     } catch (error) {
       console.warn('[Account] Could not restore the session:', error)
     }
     supabase.auth.onAuthStateChange((_event, session) => {
-      sessionState.value = session ?? null
+      applySession(session)
     })
     readyState.value = true
   })()
@@ -119,14 +165,15 @@ async function signInNativeGoogle(supabase) {
     nonce: rawNonce,
   })
   if (error) throw error
-  sessionState.value = data.session
+  applySession(data.session)
   return data.session
 }
 
 export const useAccount = () => {
   if (import.meta.client) initAccount()
 
-  const user = computed(() => sessionState.value?.user ?? null)
+  // The live session first; offline, the account remembered on this device.
+  const user = computed(() => sessionState.value?.user ?? rememberedUserState.value ?? null)
   const signedIn = computed(() => Boolean(user.value))
 
   // What Google tells us about the person, used to pre-fill the name step.
@@ -165,6 +212,7 @@ export const useAccount = () => {
     const supabase = await getSupabase()
     if (supabase) await supabase.auth.signOut().catch(() => {})
     sessionState.value = null
+    forgetUser()
     if (isNativeCapacitorPlatform() && Capacitor.isPluginAvailable('SocialLogin')) {
       try {
         const { SocialLogin } = await import('@capgo/capacitor-social-login')

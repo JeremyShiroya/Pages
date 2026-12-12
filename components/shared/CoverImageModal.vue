@@ -1,37 +1,83 @@
 <template>
-  <div v-if="visible" class="cover-modal-overlay" @click="$emit('close')">
+  <!-- Choice: an action sheet in the style of the book "more" sheet. Groups
+       follow what an action does: get a new cover (most used first — a web
+       search needs nothing from the user, then a file, then the camera), go
+       back to the book's own cover, and last, apart and red, take it away. -->
+  <Teleport to="body">
+    <Transition name="cas" appear>
+      <div v-if="visible && mode === 'choice'" class="cas-layer">
+        <button type="button" class="cas-backdrop" aria-label="Close cover options" @click="$emit('close')"></button>
+        <section
+          ref="sheetRef"
+          class="cas-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Change book cover"
+          :style="dragOffset ? { transform: `translateY(${dragOffset}px)`, transition: 'none' } : undefined"
+          @touchstart.passive="onTouchStart"
+          @touchmove.passive="onTouchMove"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
+        >
+          <span class="cas-grabber" aria-hidden="true"></span>
+          <header class="cas-head">
+            <img v-if="coverUrl" class="cas-cover" :src="coverUrl" alt="" />
+            <span v-else class="cas-cover cas-cover-empty" aria-hidden="true"><i class="ri-book-2-line"></i></span>
+            <div class="cas-head-copy">
+              <p class="cas-title">Change Book Cover</p>
+              <p class="cas-subtitle">{{ bookTitle || 'Choose how to update the cover' }}</p>
+            </div>
+          </header>
+
+          <div v-for="group in groups" :key="group.id" class="cas-group" role="group" :aria-label="group.label">
+            <button
+              v-for="item in group.items"
+              :key="item.action"
+              type="button"
+              class="cas-item"
+              :class="{ destructive: item.destructive }"
+              @click="choose(item.action)"
+            >
+              <i :class="item.icon" aria-hidden="true"></i>
+              <span class="cas-item-copy">
+                <span class="cas-item-label">{{ item.label }}</span>
+                <span class="cas-item-hint">{{ item.hint }}</span>
+              </span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </Transition>
+  </Teleport>
+
+  <!-- The camera opens through the system file chooser (capture), so no
+       camera plugin is needed; the photo comes back like an upload. -->
+  <input
+    ref="cameraInput"
+    class="cas-camera-input"
+    type="file"
+    accept="image/*"
+    capture="environment"
+    tabindex="-1"
+    aria-hidden="true"
+    @change="onPhoto"
+  />
+
+  <div v-if="visible && mode === 'picker'" class="cover-modal-overlay" @click="$emit('close')">
     <div class="cover-modal search-dialog-glass" @click.stop>
       <div class="cover-modal-header">
         <div>
-          <h3>{{ mode === 'choice' ? 'Change Book Cover' : searchInProgress ? 'Searching for book covers' : 'Select Book Cover' }}</h3>
-          <p v-if="mode === 'picker' && searchInProgress">{{ checkingImages ? 'Checking cover images...' : 'Searching the web for covers...' }}</p>
-          <p v-else-if="mode === 'picker' && visibleImages.length">Found {{ visibleImages.length }} cover options</p>
-          <p v-else-if="mode === 'picker'">No usable cover options found</p>
-          <p v-else>Choose how you want to update the cover</p>
+          <h3>{{ searchInProgress ? 'Searching for book covers' : 'Select Book Cover' }}</h3>
+          <p v-if="searchInProgress">{{ checkingImages ? 'Checking cover images...' : 'Searching the web for covers...' }}</p>
+          <p v-else-if="visibleImages.length">Found {{ visibleImages.length }} cover options</p>
+          <p v-else>No usable cover options found</p>
         </div>
         <button class="cover-modal-close" type="button" @click="$emit('close')">
           <i class="ri-close-line"></i>
         </button>
       </div>
 
-      <div v-if="mode === 'choice'" class="cover-choice-grid">
-        <button class="cover-choice-btn" type="button" @click="$emit('upload')">
-          <i class="ri-upload-2-line"></i>
-          <span>
-            <strong>Upload Cover</strong>
-            <small>Choose an image from this device</small>
-          </span>
-        </button>
-        <button class="cover-choice-btn" type="button" @click="$emit('search')">
-          <i class="ri-global-line"></i>
-          <span>
-            <strong>Search Web</strong>
-            <small>Find covers using book metadata</small>
-          </span>
-        </button>
-      </div>
-
-      <div v-else class="cover-modal-body">
+      <div class="cover-modal-body">
         <div v-if="searchInProgress" class="cover-picker-loading">
           <MultiStepLoader
             :loading="searchInProgress"
@@ -72,7 +118,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import MultiStepLoader from './MultiStepLoader.vue'
 
 const props = defineProps({
@@ -81,7 +127,82 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
   // Accepts either ["url", ...] (legacy) or [{ url, source, label }, ...] (current).
   images: { type: Array, default: () => [] },
+  // The cover shown now and the book's title, for the sheet header.
+  coverUrl: { type: String, default: '' },
+  bookTitle: { type: String, default: '' },
+  // Offered only when they would do something: a cover to remove, and an
+  // original (the book file's own cover) that differs from the one shown.
+  canRemove: { type: Boolean, default: false },
+  canRestore: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['close', 'upload', 'search', 'select', 'photo', 'remove', 'restore'])
+
+const groups = computed(() => [
+  {
+    id: 'new',
+    label: 'New cover',
+    items: [
+      { action: 'search', icon: 'ri-global-line', label: 'Search Web', hint: 'Find covers using the book details' },
+      { action: 'upload', icon: 'ri-image-add-line', label: 'Upload Cover', hint: 'Choose an image from this device' },
+      { action: 'camera', icon: 'ri-camera-line', label: 'Take Photo', hint: 'Photograph a printed cover' },
+    ],
+  },
+  ...(props.canRestore ? [{
+    id: 'restore',
+    label: 'Original',
+    items: [{ action: 'restore', icon: 'ri-history-line', label: 'Restore Original', hint: 'Use the cover from the book file' }],
+  }] : []),
+  ...(props.canRemove ? [{
+    id: 'remove',
+    label: 'Remove',
+    items: [{ action: 'remove', icon: 'ri-delete-bin-line', label: 'Remove Cover', hint: 'Show a plain title cover instead', destructive: true }],
+  }] : []),
+])
+
+const sheetRef = ref(null)
+const cameraInput = ref(null)
+
+const choose = (action) => {
+  if (action === 'camera') {
+    // The sheet stays up until the photo comes back, then the page closes it.
+    if (cameraInput.value) cameraInput.value.value = ''
+    cameraInput.value?.click()
+    return
+  }
+  emit(action)
+}
+
+const onPhoto = (event) => {
+  if (event.target.files?.[0]) emit('photo', event)
+}
+
+// Pull the sheet down to dismiss it.
+const dragOffset = ref(0)
+let startY = null
+const onTouchStart = (event) => { startY = event.touches[0].clientY }
+const onTouchMove = (event) => {
+  if (startY === null) return
+  dragOffset.value = Math.max(0, event.touches[0].clientY - startY)
+}
+const onTouchEnd = () => {
+  const height = sheetRef.value?.offsetHeight || 400
+  if (dragOffset.value > Math.min(140, height * 0.3)) emit('close')
+  dragOffset.value = 0
+  startY = null
+}
+
+const onKey = (event) => { if (event.key === 'Escape') emit('close') }
+watch(() => props.visible, (open) => {
+  if (!import.meta.client) return
+  if (open) {
+    document.addEventListener('keydown', onKey)
+    nextTick(() => sheetRef.value?.querySelector('.cas-item')?.focus({ preventScroll: true }))
+  } else {
+    document.removeEventListener('keydown', onKey)
+  }
+}, { immediate: true })
+onBeforeUnmount(() => { if (import.meta.client) document.removeEventListener('keydown', onKey) })
 
 const failedImages = ref(new Set())
 const readyImages = ref(new Set())
@@ -163,8 +284,6 @@ const markImageFailed = (url) => {
   next.add(url)
   failedImages.value = next
 }
-
-defineEmits(['close', 'upload', 'search', 'select'])
 </script>
 
 <style scoped>
@@ -235,59 +354,6 @@ defineEmits(['close', 'upload', 'search', 'select'])
 .cover-modal-close:hover {
   background: var(--color-surface-secondary);
   color: var(--color-text-primary);
-}
-
-.cover-choice-grid {
-  padding: 1.5rem;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.cover-choice-btn {
-  min-height: 110px;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-primary);
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.cover-choice-btn:hover {
-  border-color: var(--color-brand-primary);
-  background: var(--color-surface-secondary);
-}
-
-.cover-choice-btn i {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-surface-active);
-  color: var(--color-brand-primary);
-  font-size: 1.5rem;
-}
-
-.cover-choice-btn strong,
-.cover-choice-btn small {
-  display: block;
-}
-
-.cover-choice-btn strong {
-  color: var(--color-text-primary);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.cover-choice-btn small {
-  color: var(--color-text-muted);
-  margin-top: 0.25rem;
 }
 
 .cover-picker-loading,
@@ -365,9 +431,211 @@ defineEmits(['close', 'upload', 'search', 'select'])
   opacity: 0.85;
 }
 
-@media (max-width: 640px) {
-  .cover-choice-grid {
-    grid-template-columns: 1fr;
+/* ---- Choice sheet: the same look as BookActionSheet ---- */
+.cas-camera-input {
+  position: fixed;
+  left: -100px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cas-layer,
+.cas-layer :is(button, span, p) {
+  font-weight: 400 !important;
+}
+
+.cas-layer {
+  --cas-bg: #f2f2f7;
+  --cas-text: #000;
+  --cas-muted: #8a8a8e;
+  --cas-line: rgba(60, 60, 67, 0.16);
+  --cas-press: rgba(60, 60, 67, 0.1);
+  --cas-tint: var(--color-brand-primary);
+  --cas-destructive: #ff3b30;
+  position: fixed;
+  inset: 0;
+  z-index: 3200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-family: var(--mobile-font-family, inherit);
+}
+
+:global(html[data-theme="dark"] .cas-layer) {
+  --cas-bg: #1c1c1e;
+  --cas-text: #fff;
+  --cas-muted: #98989f;
+  --cas-line: rgba(84, 84, 88, 0.55);
+  --cas-press: rgba(255, 255, 255, 0.08);
+  --cas-destructive: #ff453a;
+}
+
+.cas-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.cas-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 0 0 calc(18px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--cas-bg);
+  color: var(--cas-text);
+  transition: transform 0.2s ease;
+  overscroll-behavior: contain;
+}
+
+.cas-grabber {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cas-muted) 55%, transparent);
+}
+
+.cas-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 19px 18px;
+}
+
+.cas-cover {
+  flex: none;
+  width: 44px;
+  height: 66px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--cas-press);
+}
+
+.cas-cover-empty {
+  display: grid;
+  place-items: center;
+  color: var(--cas-muted);
+  font-size: 20px;
+}
+
+.cas-head-copy {
+  min-width: 0;
+}
+
+.cas-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.cas-subtitle {
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: var(--cas-muted);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cas-group {
+  display: grid;
+  padding: 7px 0;
+  border-top: 1px solid var(--cas-line);
+}
+
+.cas-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 54px;
+  padding: 6px 19px;
+  border: 0;
+  background: transparent;
+  color: var(--cas-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cas-item:active {
+  background: var(--cas-press);
+}
+
+.cas-item:focus-visible {
+  outline: 2px solid var(--cas-tint);
+  outline-offset: -2px;
+}
+
+.cas-item i {
+  width: 22px;
+  color: var(--cas-tint);
+  font-size: 22px;
+  line-height: 1;
+  text-align: center;
+}
+
+.cas-item-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cas-item-label {
+  font-size: 17px;
+}
+
+.cas-item-hint {
+  color: var(--cas-muted);
+  font-size: 13px;
+}
+
+.cas-item.destructive .cas-item-label,
+.cas-item.destructive i {
+  color: var(--cas-destructive);
+}
+
+/* Wide screens: the same sheet, as a centred card. */
+@media (min-width: 768px) {
+  .cas-layer {
+    align-items: center;
+    padding: 1rem;
   }
+
+  .cas-sheet {
+    width: min(100%, 420px);
+    border-radius: 20px;
+    padding-bottom: 12px;
+  }
+
+  .cas-grabber {
+    display: none;
+  }
+}
+
+.cas-enter-active,
+.cas-leave-active {
+  transition: opacity 0.22s ease;
+}
+
+.cas-enter-active .cas-sheet,
+.cas-leave-active .cas-sheet {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cas-enter-from,
+.cas-leave-to {
+  opacity: 0;
+}
+
+.cas-enter-from .cas-sheet,
+.cas-leave-to .cas-sheet {
+  transform: translateY(100%);
 }
 </style>

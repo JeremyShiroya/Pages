@@ -1,3 +1,5 @@
+import { sourceGenreFields } from '~/utils/genreIntelligence';
+
 export interface IAResult {
   id: string;
   title: string;
@@ -8,6 +10,7 @@ export interface IAResult {
   seriesInstallment: string | null;
   seriesTotal: string | null;
   genre: string | null;
+  genreTags?: string[];
   publishYear: number | null;
   publisher: string | null;
 }
@@ -47,24 +50,6 @@ function normalizeDescription(value: unknown) {
     .map((item) => item.replace(/\s+/g, ' ').trim())
     .filter((item) => item.length > 40 && !/^\d+\s+pages?\b/i.test(item));
   return descriptions[0] || null;
-}
-
-function normalizeGenre(value: unknown) {
-  const seen = new Set<string>();
-  const rejected = /(accessible book|internet archive|in library|protected daisy|large type|overdrive|translation|juvenile|conduct of life)/i;
-
-  return normalizeArray(value)
-    .flatMap((item) => item.split(';'))
-    .map((item) => item.replace(/\s*--.*$/, '').replace(/\s+/g, ' ').trim())
-    .filter((item) => item && item.length <= 40 && !rejected.test(item))
-    .filter((item) => {
-      const key = item.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 3)
-    .join(', ') || null;
 }
 
 function solrValue(value: string) {
@@ -115,7 +100,7 @@ function toResult(doc: any, details: any): IAResult | null {
     series: null,
     seriesInstallment: null,
     seriesTotal: null,
-    genre: normalizeGenre(metadata.subject || doc.subject),
+    ...sourceGenreFields('internetArchive', normalizeArray(metadata.subject || doc.subject).flatMap((item) => item.split(';'))),
     publishYear: parseYear(metadata.year, metadata.date, doc.year),
     publisher,
   };

@@ -54,7 +54,9 @@
            the accent). It
            follows the accent until one is picked here; it never changes the
            accent itself. -->
-      <section aria-labelledby="theme-icon-title">
+      <!-- Only the installed app has a launcher icon to swap; on the web the
+           choice would be stored and change nothing. -->
+      <section v-if="native" aria-labelledby="theme-icon-title">
         <h2 id="theme-icon-title" class="theme-section-title">App Icon</h2>
         <div class="icon-card">
           <button type="button" class="icon-match" role="radio" :aria-checked="followsAccent" @click="chooseIcon('accent')">

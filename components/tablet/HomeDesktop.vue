@@ -43,7 +43,7 @@
               <div><h2>{{ book.title }}</h2><p class="recent-author">{{ book.author }}</p><p class="recent-blurb">{{ truncate(book.blurb, 135) }}</p></div>
             </article>
           </div>
-          <p v-else class="no-results">No books match “{{ query }}”.</p>
+          <p v-else class="no-results">{{ query.trim() ? `No books match “${query}”.` : 'No books yet.' }}</p>
         </section>
       </div>
 
@@ -51,7 +51,7 @@
         <div class="section-heading"><h1>Series</h1><NuxtLink to="/series">See all</NuxtLink></div>
         <div class="series-stack">
           <SeriesCollageCard v-for="group in visibleSeries" :key="group.id" :series="group" @open="openSeries" />
-          <p v-if="!visibleSeries.length" class="no-results">No series match “{{ query }}”.</p>
+          <p v-if="!visibleSeries.length" class="no-results">{{ query.trim() ? `No series match “${query}”.` : 'Books that belong to a series appear here.' }}</p>
         </div>
       </aside>
     </div>

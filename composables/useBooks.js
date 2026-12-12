@@ -6,12 +6,14 @@ import { useDeviceAssets } from '~/composables/useDeviceAssets';
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform';
 import { useToast } from '~/composables/useToast';
 import { coverPlaceholder } from '~/composables/useCoverFallback';
+import { withOriginalCover } from '~/composables/useOriginalCover';
 import { getBookRating } from '~/composables/useBookRating';
 import { useLibraryStore } from '~/composables/useLibraryStore';
 import { documentTypeOf } from '~/composables/useDocumentReview';
 import { documentAnalysisDue, runDocumentIntelligence, setDocumentIntelligenceListener } from '~/composables/useDocumentIntelligence';
-import { wakeAutoMetadata } from '~/composables/useAutoMetadata';
+import { wakeBackgroundScheduler as wakeAutoMetadata } from '~/composables/useBackgroundScheduler';
 import { useApiEndpoint } from '~/composables/useApiEndpoint';
+import { bookGenres as genresOfBook } from '~/utils/genreIntelligence';
 import { readPagesSettings, usePagesSettings } from '~/composables/usePagesSettings';
 import { appendSeriesRepairAudit, validateAutomaticSeriesMutation } from '~/composables/seriesMutationGuard';
 import { AUTHOR_DETAILS_VERSION, newestAuthorRecordFirst } from '~/utils/authorIntelligence';
@@ -50,11 +52,39 @@ export const canonicalLibrarySeriesName = (value) => String(value || '')
 // Words in an author credit that never identify a person.
 const AUTHOR_FILLER = new Set(['and', 'the', 'with', 'von', 'van', 'der', 'den', 'del', 'de', 'la', 'le', 'jr', 'sr', 'ed', 'eds', 'editor']);
 
+// Letters NFKD does not decompose. Without this "Jo Nesbø" (token "nesbø")
+// and "Jo Nesbo" ("nesbo") shared no token, and one Harry Hole series split
+// into two cards.
+const LETTER_FOLDS = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i', ŀ: 'l' };
+const foldLetters = (value) => String(value || '').toLowerCase().replace(/[øæœßłđðþıŀ]/g, (ch) => LETTER_FOLDS[ch]);
+
 const authorTokens = (value) => new Set(
-  normalizeLibrarySeriesName(value)
+  normalizeLibrarySeriesName(foldLetters(value))
     .split(' ')
     .filter((token) => token.length >= 3 && !AUTHOR_FILLER.has(token)),
 );
+
+// One edit apart, for names long enough that a single slip is a spelling
+// variant rather than another person ("Nesbø"/"Nesbo", "Larsson"/"Larson").
+const withinOneEdit = (a, b) => {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+};
+
+const sharesAuthorToken = (tokens, clusterTokens) => [...tokens].some((token) => (
+  clusterTokens.has(token) || [...clusterTokens].some((other) => withinOneEdit(token, other))
+));
 
 // Books that share a series name but no author name at all are two different
 // series ("Legacy" by one writer, "Legacy" by another). Co-written and
@@ -67,7 +97,7 @@ const splitByAuthor = (books) => {
   for (const book of books) {
     const tokens = authorTokens(book?.author);
     if (!tokens.size) { anonymous.push(book); continue; }
-    const joined = clusters.filter((cluster) => [...tokens].some((token) => cluster.tokens.has(token)));
+    const joined = clusters.filter((cluster) => sharesAuthorToken(tokens, cluster.tokens));
     if (!joined.length) {
       clusters.push({ tokens, books: [book] });
       continue;
@@ -188,9 +218,7 @@ export const useBooks = () => {
     const seen = new Set();
     const result = [];
     for (const book of books.value) {
-      const bookGenres = book.genres?.length
-        ? book.genres
-        : (book.genre ? book.genre.split(',').map(g => g.trim()).filter(Boolean) : []);
+      const bookGenres = book.genres?.length ? book.genres : genresOfBook(book);
       for (const name of bookGenres) {
         if (name && !seen.has(name)) {
           seen.add(name);
@@ -517,9 +545,17 @@ export const useBooks = () => {
   // On the phone a cover picture is stored as a file, never inline in the
   // record (see storeEmbeddedCover). Web keeps data: URLs in IndexedDB.
   const withFileCover = async (record) => {
-    if (!record || !isNativeCapacitorPlatform() || !isEmbeddedRasterCover(record.cover)) return record;
-    const cover = await useCoverImageCache().storeEmbeddedCover(record.cover);
-    return cover === record.cover ? record : { ...record, cover };
+    if (!record || !isNativeCapacitorPlatform()) return record;
+    const { storeEmbeddedCover } = useCoverImageCache();
+    let next = record;
+    // The cover and the remembered original (Restore Original) both move to
+    // files; the same picture lands on the same file, so this costs nothing.
+    for (const field of ["cover", "originalCover"]) {
+      if (!isEmbeddedRasterCover(next[field])) continue;
+      const stored = await storeEmbeddedCover(next[field]);
+      if (stored !== next[field]) next = { ...next, [field]: stored };
+    }
+    return next;
   };
 
   const addBook = async (incoming) => {
@@ -544,7 +580,7 @@ export const useBooks = () => {
 
   const addDeviceBook = async (incoming) => {
     const store = useLibraryStore();
-    const book = await withFileCover(incoming);
+    const book = await withFileCover(withOriginalCover(incoming));
     const normalized = {
       ...book,
       series: book?.series ? canonicalLibrarySeriesName(book.series) : book?.series,

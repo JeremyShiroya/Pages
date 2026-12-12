@@ -123,7 +123,7 @@
               </p>
               <div class="cell-book-tags">
                 <span class="cell-chip" :class="{ standalone: !book.series }">{{ seriesDisplayLabel(book) }}</span>
-                <span v-if="book.genre" class="cell-chip genre"><i class="ri-price-tag-3-line"></i>{{ book.genre }}</span>
+                <span v-if="primaryGenre(book)" class="cell-chip genre"><i class="ri-price-tag-3-line"></i>{{ primaryGenre(book) }}</span>
               </div>
             </div>
           </div>
@@ -208,6 +208,7 @@
 
 <script setup>
 import { seriesDisplayLabel } from '~/utils/bookSeriesState'
+import { primaryGenre } from '~/utils/genreIntelligence'
 import { computed, ref, watch } from 'vue';
 import AddToPlaylistModal from './AddToPlaylistModal.vue';
 import DeleteConfirmModal from './DeleteConfirmModal.vue';

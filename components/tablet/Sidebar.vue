@@ -104,12 +104,17 @@ const isHighlightActive = ref(false);
 const getActiveRouteIndex = () => {
   if (route.path.startsWith("/settings")) return menuItems.length;
   if (route.path === "/") return 0;
+  // A book and everything opened from it belong under Books, not the Home
+  // fallback at the end.
   if (
     route.path === "/add" ||
-    route.path.startsWith("/edit") ||
-    route.path.startsWith("/reader")
+    ["/edit", "/reader", "/book/", "/highlights/", "/notes/", "/analytics/", "/search/", "/listen-settings/"]
+      .some((prefix) => route.path.startsWith(prefix))
   ) {
     return menuItems.findIndex((item) => item.path === "/books");
+  }
+  if (route.path.startsWith("/suggestion/")) {
+    return menuItems.findIndex((item) => item.path === "/series");
   }
   if (route.path.startsWith("/author/")) {
     return menuItems.findIndex((item) => item.path === "/authors");

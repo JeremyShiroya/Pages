@@ -41,7 +41,9 @@ describe('PDF review state', () => {
     const result = { title: 'My notes', author: 'Someone Else', blurb: 'Wrong description' }
     expect(missingMetadataFields(pdf)).toEqual([])
     expect(mergeMetadataIntoBook(pdf, result)).toBeNull()
-    expect(metadataResultMatchesBook({ ...pdf, documentType: 'book' }, result)).toBe(false)
+    // A known author must agree; a book with no author may discover one (the
+    // ambiguity between several catalog authors is handled by selection).
+    expect(metadataResultMatchesBook({ ...pdf, documentType: 'book', author: 'Jane Writer' }, result)).toBe(false)
     expect(metadataResultMatchesBook({ ...pdf, documentType: 'book', author: 'Someone Else' }, result)).toBe(true)
   })
 

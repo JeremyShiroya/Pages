@@ -1,4 +1,5 @@
 import { metadataCandidateMatches } from '~/utils/metadataIdentity'
+import { classifyGenres, GENRE_MIND_VERSION } from '~/utils/genreIntelligence'
 export type MetadataSourceName = 'goodreads' | 'googleBooks' | 'openLibrary' | 'internetArchive' | 'kobo' | 'publisher' | 'hardcover' | 'wikidata' | 'openAlex' | 'libraryOfCongress';
 
 export type MetadataSource = {
@@ -12,6 +13,8 @@ export type MetadataSource = {
   seriesInstallment: string | null;
   seriesTotal: string | null;
   genre: string | null;
+  // Every raw genre/subject tag the provider gave, uncut, for the genre mind.
+  genreTags?: string[] | null;
   publishYear: number | null;
   publisher?: string | null;
   searchedPublisher?: string | null;
@@ -261,8 +264,29 @@ function collectPublisherSource(sources: MetadataSource[]) {
   };
 }
 
+// One vote across every matched source (and the blurb) instead of taking the
+// first source that had anything: see utils/genreIntelligence.js.
+function decideGenre(sources: MetadataSource[], blurb: string | null) {
+  const decision = classifyGenres({
+    sources: sources.map((item) => ({ source: item.source, genreTags: item.genreTags || undefined, genre: item.genre })),
+    blurb: blurb || '',
+  });
+  return {
+    genre: decision.genre || null,
+    primaryGenre: decision.primary || null,
+    secondaryGenres: decision.secondary,
+    genreConfidence: decision.confidence,
+    genreVersion: decision.genre ? GENRE_MIND_VERSION : null,
+  };
+}
+
 function mergeMetadata(primary: MetadataSource, matches: MetadataSource[], goodreadsMatch: MetadataSource | null) {
   const sources = [primary, ...matches.filter((item) => item.id !== primary.id)];
+  // Goodreads is matched separately; its shelves are the best genre evidence.
+  const genreSources = goodreadsMatch && !sources.some((item) => item.id === goodreadsMatch.id)
+    ? [...sources, goodreadsMatch]
+    : sources;
+  const genreBlurb = firstValue(...sources.map((item) => item.blurb)) as string | null;
   const goodreads = goodreadsMatch?.webReview ? goodreadsMatch : null;
   const hardcoverRating = sources.find((item) => item.source === 'hardcover' && item.webReview)?.webReview;
   const blurbOptions = collectBlurbOptions(sources);
@@ -312,16 +336,7 @@ function mergeMetadata(primary: MetadataSource, matches: MetadataSource[], goodr
       ...sources.filter((item) => item.source === 'googleBooks').map((item) => item.seriesTotal),
       ...sources.filter((item) => item.source === 'internetArchive').map((item) => item.seriesTotal),
     ),
-    genre: firstValue(
-      ...sources.filter((item) => item.source === 'hardcover').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'googleBooks').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'openLibrary').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'openAlex').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'libraryOfCongress').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'internetArchive').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'goodreads').map((item) => item.genre),
-      ...sources.filter((item) => item.source === 'kobo').map((item) => item.genre),
-    ),
+    ...decideGenre(genreSources, genreBlurb),
     publishYear: firstValue(
       ...sources.filter((item) => item.source === 'openLibrary').map((item) => item.publishYear),
       ...sources.filter((item) => item.source === 'libraryOfCongress').map((item) => item.publishYear),

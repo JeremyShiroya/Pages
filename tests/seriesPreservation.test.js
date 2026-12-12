@@ -8,11 +8,11 @@ describe('Series Metadata Preservation & Standalone Protection', () => {
     ['Indelible', 'Karin Slaughter', 'Grant County', 6],
   ])('discovers the series for %s using its title and author', async (title, author, series, total) => {
     const { realignEntireLibrarySeries } = await import('../composables/useSeriesSuggestions')
-    const book = { id: title, title, author, format: 'pdf', documentType: 'book', series: null, seriesChecked: true }
+    const book = { id: title, title, author, format: 'pdf', documentType: 'book', series: null, seriesChecked: true, seriesStatus: 'standalone' }
     const searchFn = vi.fn().mockResolvedValue([{ title, author, series, seriesTotal: total }])
     const updateBook = vi.fn()
     const result = await realignEntireLibrarySeries({ books: [book], updateBook, searchFn })
-    expect(searchFn).toHaveBeenCalledWith(title, author, undefined, { light: true })
+    expect(searchFn).toHaveBeenCalledWith(title, author, undefined, { light: true, needs: ['series'] })
     expect(updateBook).toHaveBeenCalledWith(expect.objectContaining({ series, seriesTotal: total }), expect.objectContaining({ automaticSeriesRepair: true }))
     expect(result.updated).toBe(1)
   })

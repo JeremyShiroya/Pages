@@ -1,4 +1,18 @@
 import type { MetadataSource } from './metadataAggregator';
+import { sourceGenreFields } from '~/utils/genreIntelligence';
+
+// cached_tags is an object of tag groups ({ Genre: [{ tag, count }], Mood: [...],
+// "Content Warning": [...], Tag: [...] }), each ordered by votes. Only the Genre
+// group names genres; moods and free tags ("Antiheroes") are not.
+function hardcoverGenreTags(cachedTags: unknown): string[] {
+  const label = (item: any) => (typeof item === 'string' ? item : item?.tag || item?.name || '');
+  if (Array.isArray(cachedTags)) return cachedTags.map(label).filter(Boolean);
+  if (!cachedTags || typeof cachedTags !== 'object') return [];
+  const groups = cachedTags as Record<string, unknown>;
+  const genreKey = Object.keys(groups).find((key) => /^genres?$/i.test(key));
+  const list = genreKey ? groups[genreKey] : null;
+  return Array.isArray(list) ? list.map(label).filter(Boolean) : [];
+}
 
 let _hardcoverApiKey: string | null = null;
 
@@ -73,7 +87,7 @@ export const searchHardcover = async (title: string, author?: string): Promise<M
       const seriesPosition = seriesObj?.position ? String(seriesObj.position) : null;
       const seriesTotal = seriesObj?.series?.books_count ? String(seriesObj.series.books_count) : null;
       const rating = book.rating ? `⭐ ${Number(book.rating).toFixed(1)}/5` : null;
-      const genre = Array.isArray(book.cached_tags) ? book.cached_tags.slice(0, 3).join(', ') : null;
+      const { genre, genreTags } = sourceGenreFields('hardcover', hardcoverGenreTags(book.cached_tags), { blurb: compact(book.description) });
 
       return {
         id: `hardcover:${book.id}`,
@@ -86,6 +100,7 @@ export const searchHardcover = async (title: string, author?: string): Promise<M
         seriesInstallment: seriesPosition,
         seriesTotal,
         genre,
+        genreTags,
         publishYear: parseYear(book.release_date),
         publisher: null,
         webReview: rating,

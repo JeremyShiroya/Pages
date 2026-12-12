@@ -5,6 +5,7 @@
 export const ACCENT_SWATCHES = Object.freeze([
   { id: 'purple', label: 'Purple', light: '#8a2be2', dark: '#a855f7' },
   { id: 'pastel-purple', label: 'Pastel Purple', light: '#a685e2', dark: '#c9b3f5' },
+  { id: 'blue', label: 'Blue', light: '#007aff', dark: '#0a84ff' },
   { id: 'pastel-blue', label: 'Pastel Blue', light: '#5f9fd8', dark: '#a9cdf0' },
   { id: 'pastel-pink', label: 'Pastel Pink', light: '#e2789f', dark: '#f4a7c4' },
   { id: 'pastel-yellow', label: 'Pastel Yellow', light: '#d4b13e', dark: '#f3df8f' },
@@ -39,6 +40,7 @@ export const accentSolid = (id, dark) => {
 const ACCENT_PALETTES = Object.freeze({
   purple: { light: ['#8a2be2', '#6a0dad', '#590a96', '#f3e8ff'], dark: ['#a855f7', '#c084fc', '#7e22ce', 'color-mix(in srgb, #a855f7 22%, #141317)'] },
   'pastel-purple': { light: ['#a685e2', '#9370d6', '#7f5cc4', '#f3edfc'], dark: ['#c9b3f5', '#d9c9f8', '#b49ae8', '#2a2236'] },
+  blue: { light: ['#007aff', '#0066d6', '#0052ad', '#e5f1ff'], dark: ['#0a84ff', '#409cff', '#0071e3', '#0b2540'] },
   'pastel-blue': { light: ['#5f9fd8', '#4c8bc4', '#3d78ae', '#eaf3fb'], dark: ['#a9cdf0', '#c1dbf4', '#8fbbe6', '#1d2a36'] },
   'pastel-pink': { light: ['#e2789f', '#cc5f88', '#b54d75', '#fdeef4'], dark: ['#f4a7c4', '#f8c2d6', '#e38bae', '#3a2430'] },
   'pastel-yellow': { light: ['#d4b13e', '#bf9d31', '#a68826', '#fbf5dd'], dark: ['#f3df8f', '#f7e8ad', '#e6cd70', '#343020'] },

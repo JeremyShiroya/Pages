@@ -317,6 +317,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { loadAnnotations } from "~/composables/useAnnotations";
 import { useBooks } from "~/composables/useBooks";
+import { primaryGenre, secondaryGenres } from "~/utils/genreIntelligence";
 import { usePagesSettings } from "~/composables/usePagesSettings";
 import { useToast } from "~/composables/useToast";
 import { useShareBook } from "~/composables/useShareBook";
@@ -405,6 +406,7 @@ const runDetailAction = async (action) => {
   }
   if (action === 'edit') return router.push(bookEditLocation(book.value.id, route.fullPath));
   if (action === 'analytics') return router.push(`/analytics/${book.value.id}`);
+  if (action === 'search') return router.push(`/search/${encodeURIComponent(book.value.id)}`);
   if (action === 'accent') {
     showAccentSheet.value = true;
     return;
@@ -855,7 +857,9 @@ const infoRows = computed(() => {
     { label: 'Author', value: item.author },
     { label: 'Series', value: seriesEyebrow.value },
     { label: 'Published', value: item.publishYear ? String(item.publishYear) : '' },
-    { label: 'Genre', value: item.genre },
+    // One primary genre, then the secondary ones on their own line.
+    { label: 'Genre', value: primaryGenre(item) },
+    { label: 'Secondary genres', value: secondaryGenres(item).join(', ') },
     { label: 'Publisher', value: item.publisher },
     { label: 'Pages', value: pages > 0 ? String(pages) : '' },
     { label: 'Format', value: item.format ? String(item.format).toUpperCase() : '' },
