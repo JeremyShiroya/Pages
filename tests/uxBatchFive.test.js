@@ -416,7 +416,10 @@ describe('PDF reflow', () => {
     // Availability is a cheap manifest check, not a full reflow — otherwise
     // every PDF open would pay for a pass over every page before painting.
     expect(page).toContain("(pdfManifest.value?.chunks?.length || 0) > 0")
-    expect(page).toContain('usePdfReflowView.value ? reflowPdfManifest(pdfManifest.value, pdfFigures.value) : null')
+    // Reflow is the PDF converted to a real EPUB and opened like one; the
+    // text-only manifest reflow only stands in when the conversion fails.
+    expect(page).toContain('if (pdfReflowEpub.value?.sections?.length) return pdfReflowEpub.value')
+    expect(page).toContain('if (pdfReflowFailed.value) return reflowPdfManifest(pdfManifest.value, null)')
 
     // The Original / Reflow switch lives in the extracted display sheet; the
     // reader hands it the PDF state.

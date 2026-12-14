@@ -156,6 +156,17 @@ export const useDeviceAssets = () => {
     }
   }
 
+  // Bytes on disk, or null when the file is missing.
+  const size = async (subdir, name) => {
+    if (!assetsAvailable()) return null
+    try {
+      const stat = await Filesystem.stat({ path: fullPath(subdir, name), directory: Directory.Data })
+      return Number(stat?.size) > 0 ? Number(stat.size) : null
+    } catch {
+      return null
+    }
+  }
+
   const remove = async (subdir, name) => {
     if (!assetsAvailable()) return
     try {
@@ -165,5 +176,5 @@ export const useDeviceAssets = () => {
     }
   }
 
-  return { saveBase64, saveArrayBuffer, readArrayBuffer, readBase64, getUri, exists, remove }
+  return { saveBase64, saveArrayBuffer, readArrayBuffer, readBase64, getUri, exists, size, remove }
 }

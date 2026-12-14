@@ -1,3 +1,4 @@
+import { pagesBookFromOpf } from '~/utils/bookCarry.js'
 import JSZip from 'jszip'
 import { isRenderableSection } from '~/composables/useTTS'
 import { sanitizeBookHtml } from '~/composables/useHtmlSanitizer'
@@ -252,6 +253,10 @@ export async function extractEpub(file) {
     }
     const bookTitle = dcValue('title')
     const bookAuthor = dcValue('creator')
+    // A book converted by Pages carries its whole library record, so another
+    // install imports it with the same details (see utils/bookCarry.js).
+    const pagesBook = pagesBookFromOpf([...opfDoc.getElementsByTagName('meta')]
+      .find((el) => el.getAttribute('name') === 'pages:book')?.getAttribute('content') || '')
 
     const manifest = {}
     opfDoc.querySelectorAll('manifest item').forEach(el => {
@@ -487,6 +492,7 @@ export async function extractEpub(file) {
       tocTitles: sections.map(section => section.title),
       title: bookTitle,
       author: bookAuthor,
+      pagesBook,
     }
   } catch (err) {
     throw new Error(`Failed to parse EPUB: ${err.message}`)

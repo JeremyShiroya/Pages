@@ -376,6 +376,68 @@ public class DeviceBooksPlugin extends Plugin {
         }).start();
     }
 
+    /**
+     * Copies a file the app wrote to its own storage (e.g. a PDF converted to
+     * EPUB) out to shared storage as a real document, so every reader on the
+     * phone - and every Pages install - finds it like any other book. Never
+     * overwrites: an existing name gets " (2)", " (3)"... Resolves the final
+     * path with its size and modified time, for the import registry.
+     */
+    @PluginMethod
+    public void exportFile(PluginCall call) {
+        String from = call.getString("from");
+        String to = call.getString("to");
+        if (from == null || from.isEmpty() || to == null || to.isEmpty()) {
+            call.reject("Both a source and a destination are required");
+            return;
+        }
+        if (!hasFullAccess()) {
+            call.reject("Storage permission has not been granted");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                String sourcePath = from.startsWith("file:") ? Uri.parse(from).getPath() : from;
+                File source = new File(sourcePath);
+                if (!source.isFile()) {
+                    call.reject("The converted file is missing: " + sourcePath);
+                    return;
+                }
+                File target = new File(to);
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    call.reject("Could not create the folder: " + parent.getAbsolutePath());
+                    return;
+                }
+                String name = target.getName();
+                int dot = name.lastIndexOf('.');
+                String stem = dot > 0 ? name.substring(0, dot) : name;
+                String ext = dot > 0 ? name.substring(dot) : "";
+                for (int n = 2; target.exists() && n < 1000; n++) {
+                    target = new File(parent, stem + " (" + n + ")" + ext);
+                }
+                try (FileInputStream in = new FileInputStream(source);
+                     java.io.FileOutputStream out = new java.io.FileOutputStream(target)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+                }
+                android.media.MediaScannerConnection.scanFile(
+                    getContext(), new String[] { target.getAbsolutePath() }, new String[] { "application/epub+zip" }, null
+                );
+                JSObject ret = new JSObject();
+                ret.put("path", target.getAbsolutePath());
+                ret.put("name", target.getName());
+                ret.put("size", target.length());
+                ret.put("modified", target.lastModified());
+                call.resolve(ret);
+            } catch (java.io.IOException | RuntimeException | OutOfMemoryError t) {
+                // An Error escaping this thread would kill the app.
+                call.reject("Failed to save the file: " + t.getMessage());
+            }
+        }).start();
+    }
+
     /** Check known imported paths independently of the capped discovery scan. */
     @PluginMethod
     public void checkFiles(PluginCall call) {

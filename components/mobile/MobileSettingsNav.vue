@@ -53,6 +53,7 @@ const pageTitle = computed(() => {
     '/settings/preferences': 'Preferences',
     '/settings/preferences/bottom-navigation': 'Bottom navigation',
     '/settings/storage': 'Storage',
+    '/settings/convert': 'Convert to EPUB',
     '/settings/about': 'About',
     '/settings/privacy': 'Privacy Policy',
   }

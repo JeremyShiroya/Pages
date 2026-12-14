@@ -378,6 +378,7 @@ const settingsShortcuts = computed(() => [
   { label: 'Profile', description: 'Your reader identity and avatar', icon: 'ri-user-3-line', to: '/profile' },
   { label: 'Preferences', description: 'Ratings, cards, reading, and interface', icon: 'ri-equalizer-2-line', to: '/settings/preferences' },
   { label: 'Storage', description: 'Device library, scans, and hidden books', icon: 'ri-database-2-line', to: '/settings/storage' },
+  { label: 'Convert to EPUB', description: 'Turn a PDF into a reflowing EPUB', icon: 'ri-file-transfer-line', to: '/settings/convert' },
   ...(settings.value.developerMode ? [{ label: 'Connection test', description: 'Check local and remote services', icon: 'ri-base-station-line', to: '/settings/connection' }] : []),
   ...(canShareApp() ? [{ label: 'Share Pages', description: 'Send the app to another device', icon: 'ri-share-line', action: 'share' }] : []),
   { label: 'About', description: 'Version and app information', icon: 'ri-information-line', to: '/settings/about' },

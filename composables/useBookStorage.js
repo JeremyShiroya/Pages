@@ -10,6 +10,13 @@ const DB_VERSION = 2
 // filesystem instead of in IndexedDB (native app).
 const DEVICE_FILE_MARKER = { __deviceFile: 'pdf' }
 const pdfFileName = (bookId) => `${bookId}.pdf`
+// A PDF's Reflow is a real EPUB converted from it (utils/pdfToEpub.js), kept
+// beside the PDF so the conversion runs once. The version is in the name: a
+// better converter makes old copies simply unused.
+const reflowEpubName = (bookId, version) => `${bookId}.reflow-v${version}.epub`
+const reflowEpubKey = (bookId) => `${bookId}::reflow-epub`
+// Highest converter version whose reflow copies may exist on disk (cleanup).
+const REFLOW_EPUB_VERSIONS = 4
 
 // Convert whatever the caller passed as a PDF source into an ArrayBuffer,
 // without pulling in pdf.js.
@@ -256,11 +263,47 @@ export const useBookStorage = () => {
     })
   }
 
+  // ── Reflow EPUB (a converted copy of a PDF) ────────────────────────────────
+  const saveReflowEpub = async (bookId, version, bytes) => {
+    if (assetsAvailable()) {
+      const saved = await deviceAssets.saveArrayBuffer('pdfs', reflowEpubName(bookId, version), bytes)
+      if (saved) return
+    }
+    await putPdfSourceRecord(reflowEpubKey(bookId), { version, bytes: cloneForStorage(bytes) })
+  }
+
+  const getReflowEpub = async (bookId, version) => {
+    if (assetsAvailable()) {
+      const name = reflowEpubName(bookId, version)
+      if (await deviceAssets.exists('pdfs', name)) {
+        // Streamed from disk: base64 through the bridge would double a 35 MB book.
+        const uri = await deviceAssets.getUri('pdfs', name)
+        try {
+          const response = await fetch(assetWebSrc(uri))
+          if (response.ok) return await response.arrayBuffer()
+        } catch {}
+        return await deviceAssets.readArrayBuffer('pdfs', name)
+      }
+    }
+    const db = await openDB()
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(PDF_SOURCE_STORE_NAME, 'readonly')
+      const req = tx.objectStore(PDF_SOURCE_STORE_NAME).get(reflowEpubKey(bookId))
+      req.onsuccess = (e) => resolve(e.target.result ?? null)
+      req.onerror = (e) => reject(e.target.error)
+    })
+    return record?.version === version ? record.bytes : null
+  }
+
   const deleteBookContent = async (bookId) => {
-    // Remove the on-device PDF file too (native).
+    // Remove the on-device PDF file (and its Reflow copies) too (native).
     if (assetsAvailable()) {
       await deviceAssets.remove('pdfs', pdfFileName(bookId))
+      for (let version = 1; version <= REFLOW_EPUB_VERSIONS; version += 1) {
+        await deviceAssets.remove('pdfs', reflowEpubName(bookId, version))
+      }
     }
+    try { await putPdfSourceRecord(reflowEpubKey(bookId), null) } catch {}
     const db = await openDB()
     return new Promise((resolve, reject) => {
       const stores = db.objectStoreNames.contains(PDF_SOURCE_STORE_NAME)
@@ -275,6 +318,32 @@ export const useBookStorage = () => {
       tx.onerror = (e) => reject(e.target.error)
       tx.onabort = (e) => reject(e.target.error ?? new DOMException('Transaction aborted'))
     })
+  }
+
+  // Size of the book's original file (the EPUB or PDF it was imported from),
+  // for books saved before the size was recorded on the book itself.
+  const getSourceSize = async (bookId) => {
+    if (assetsAvailable()) {
+      const onDisk = await deviceAssets.size('pdfs', pdfFileName(bookId))
+      if (onDisk) return onDisk
+    }
+    const db = await openDB()
+    if (!db.objectStoreNames.contains(PDF_SOURCE_STORE_NAME)) return null
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(PDF_SOURCE_STORE_NAME, 'readonly')
+      const req = tx.objectStore(PDF_SOURCE_STORE_NAME).get(bookId)
+      req.onsuccess = (e) => resolve(e.target.result ?? null)
+      req.onerror = (e) => reject(e.target.error)
+    })
+    if (!record || record.__deviceFile) return null
+    if (record instanceof ArrayBuffer) return record.byteLength || null
+    if (ArrayBuffer.isView(record)) return record.byteLength || null
+    if (typeof Blob !== 'undefined' && record instanceof Blob) return record.size || null
+    if (typeof record === 'string' && !/^(https?:|capacitor:|file:|blob:)/i.test(record)) {
+      const base64 = record.includes(',') ? record.split(',')[1] : record
+      return Math.floor(base64.replace(/=+$/, '').length * 3 / 4) || null
+    }
+    return null
   }
 
   const hasBookContent = async (bookId) => {
@@ -307,11 +376,14 @@ export const useBookStorage = () => {
   }
 
   return {
+    saveReflowEpub,
+    getReflowEpub,
     saveBookContent,
     getBookContent,
     getBookText,
     deleteBookContent,
     hasBookContent,
+    getSourceSize,
     savePdfSource,
     getStorageSummary,
   }

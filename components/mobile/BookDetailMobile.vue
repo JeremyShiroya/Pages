@@ -3,6 +3,7 @@
        soft cover bleed runs up under it, and its icons follow the theme. -->
   <div
     class="book-detail-page"
+    :class="{ 'own-accent': !!detailAccent }"
     :style="accentVars"
     data-system-bar-color="transparent"
     :data-system-bar-icons="isDark ? 'light' : 'dark'"
@@ -303,6 +304,7 @@
     <BookAccentSheet
       v-if="book && !isSuggestion"
       :open="showAccentSheet"
+      v-model:book-only="accentBookOnly"
       :value="detailAccent"
       :app-accent="settings.accentColor"
       :dark="isDark"
@@ -318,6 +320,8 @@ import { useRoute, useRouter } from "vue-router";
 import { loadAnnotations } from "~/composables/useAnnotations";
 import { useBooks } from "~/composables/useBooks";
 import { primaryGenre, secondaryGenres } from "~/utils/genreIntelligence";
+import { formatBookSize } from "~/utils/fileSize";
+import { useBookStorage } from "~/composables/useBookStorage";
 import { usePagesSettings } from "~/composables/usePagesSettings";
 import { useToast } from "~/composables/useToast";
 import { useShareBook } from "~/composables/useShareBook";
@@ -361,7 +365,7 @@ const props = defineProps({
 
 const route = useRoute();
 const router = useRouter();
-const { books, seriesList, collections, loading, toggleFavourite, hideBook, deleteBook } = useBooks();
+const { books, seriesList, collections, loading, toggleFavourite, hideBook, deleteBook, updateBook } = useBooks();
 const { play: playTTS, ttsBook, ttsStatus } = useTTS();
 const { addToast } = useToast();
 
@@ -408,6 +412,7 @@ const runDetailAction = async (action) => {
   if (action === 'analytics') return router.push(`/analytics/${book.value.id}`);
   if (action === 'search') return router.push(`/search/${encodeURIComponent(book.value.id)}`);
   if (action === 'accent') {
+    accentBookOnly.value = true;
     showAccentSheet.value = true;
     return;
   }
@@ -479,10 +484,20 @@ const shareVideo = async (video) => {
 };
 
 // ── The book pages' accent ───────────────────────────────────────────────
-// "Change Accent Colour" in the More sheet sets one accent for EVERY book
-// detail page (Settings `bookDetailAccent`); 'accent' follows the app's.
+// "Change Accent Colour" in the More sheet sets this book's own accent
+// (book.detailAccent, "This Book Only", the default) or one for EVERY book
+// page (Settings `bookDetailAccent`). 'accent' follows the app's; a book's
+// own choice, 'accent' included, wins over the all-books one.
 const isDark = computed(() => settings.value.readerTheme === 'dark');
-const detailAccent = computed(() => (isAccentId(settings.value.bookDetailAccent) ? settings.value.bookDetailAccent : null));
+const accentBookOnly = ref(true);
+const ownAccent = computed(() => {
+  const value = book.value?.detailAccent;
+  return value === 'accent' || isAccentId(value) ? value : null;
+});
+const detailAccent = computed(() => {
+  const value = ownAccent.value || settings.value.bookDetailAccent;
+  return isAccentId(value) ? value : null;
+});
 const accentVars = computed(() => {
   if (!detailAccent.value) return {};
   const vars = accentScopeVars(detailAccent.value, isDark.value);
@@ -494,9 +509,24 @@ const accentVars = computed(() => {
   }
   return vars;
 });
-const setPageAccent = (id) => {
+const setPageAccent = async (id) => {
   const next = isAccentId(id) ? id : 'accent';
-  if (next !== settings.value.bookDetailAccent) updateSettings({ bookDetailAccent: next });
+  const current = book.value;
+  if (!current) return;
+  try {
+    if (accentBookOnly.value) {
+      if (current.detailAccent !== next) await updateBook({ ...current, detailAccent: next });
+      return;
+    }
+    if (next !== settings.value.bookDetailAccent) updateSettings({ bookDetailAccent: next });
+    // Every book now: this one stops keeping a colour of its own.
+    if (current.detailAccent) {
+      const { detailAccent: _own, ...rest } = current;
+      await updateBook({ ...rest, detailAccent: null });
+    }
+  } catch (error) {
+    console.warn('[BookDetail] Could not save the accent:', error);
+  }
 };
 
 
@@ -849,6 +879,23 @@ const fileType = computed(() => {
   return 'Book';
 });
 
+// The original file's size. New imports record it on the book; older books
+// read it from the stored EPUB/PDF once per open.
+const storedFileSize = ref(null);
+watch(
+  () => (isSuggestion.value ? null : book.value?.id),
+  async (id) => {
+    storedFileSize.value = null;
+    if (!id || Number(book.value?.fileSize) > 0) return;
+    try {
+      const bytes = await useBookStorage().getSourceSize(id);
+      if (book.value?.id === id) storedFileSize.value = bytes;
+    } catch {}
+  },
+  { immediate: true },
+);
+const fileSizeLabel = computed(() => formatBookSize(Number(book.value?.fileSize) || storedFileSize.value));
+
 const infoRows = computed(() => {
   const item = book.value;
   if (!item) return [];
@@ -864,6 +911,7 @@ const infoRows = computed(() => {
     { label: 'Pages', value: pages > 0 ? String(pages) : '' },
     { label: 'Format', value: item.format ? String(item.format).toUpperCase() : '' },
     { label: 'File type', value: fileType.value },
+    { label: 'Size', value: isSuggestion.value ? '' : fileSizeLabel.value },
   ].filter((row) => row.value);
 });
 
@@ -958,12 +1006,14 @@ watch(
 }
 
 /* Black & White: progress is white, so the text on it is black. */
-:global(html[data-accent="mono"] .book-detail-page) {
+/* (Only when the page has no accent of its own: these used to outrank it,
+   so on a Black & White app every other accent coloured just the Read button.) */
+:global(html[data-accent="mono"] .book-detail-page:not(.own-accent)) {
   --color-progress-ink: #000000;
 }
 
 /* …but white vanishes on the light page, so there the fill is ink. */
-:global(html:not([data-theme="dark"])[data-accent="mono"] .book-detail-page) {
+:global(html:not([data-theme="dark"])[data-accent="mono"] .book-detail-page:not(.own-accent)) {
   --detail-progress-fill: #1c1c1e;
   --color-progress-ink: #ffffff;
 }

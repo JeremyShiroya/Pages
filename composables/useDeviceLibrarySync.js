@@ -109,6 +109,45 @@ export async function deleteDeviceImport(book) {
   return true
 }
 
+// Where a converted EPUB is written in shared storage: beside its PDF when the
+// PDF came from the device, otherwise in the Books folder. Either way it must
+// sit inside a scanned folder, or this install would re-find nothing and other
+// installs would never see it.
+export function convertedEpubPath(fileName, { sourcePath = '', folders = readScanFolders() } = {}) {
+  const sourceDir = String(sourcePath || '').replace(/\/[^/]*$/, '')
+  const candidates = [sourceDir, '/storage/emulated/0/Books', ...folders]
+    .filter((dir) => dir && dir.startsWith('/storage/emulated/0'))
+  const dir = candidates.find((candidate) => !folders.length || fileInScanFolders(`${candidate}/${fileName}`, folders))
+    || '/storage/emulated/0/Books'
+  return `${dir.replace(/\/+$/, '')}/${fileName}`
+}
+
+// Writes a converted EPUB out of the app as a real device file and records it
+// in the import registry under `bookId`, exactly as a scan would have, so the
+// next scan neither re-imports nor drops it. Resolves null when shared storage
+// is not available (web, or file access not granted).
+export async function exportConvertedEpub(bytes, fileName, { sourcePath = '', deviceAssets } = {}) {
+  if (!import.meta.client || !isNativeCapacitorPlatform() || !deviceAssets) return null
+  try {
+    const { granted } = await DeviceBooks.check()
+    if (!granted) return null
+  } catch { return null }
+  const temp = await deviceAssets.saveArrayBuffer('shared-books', fileName, bytes)
+  if (!temp?.uri) return null
+  try {
+    return await DeviceBooks.exportFile({ from: temp.uri, to: convertedEpubPath(fileName, { sourcePath }) })
+  } finally {
+    try { await deviceAssets.remove('shared-books', fileName) } catch {}
+  }
+}
+
+export function registerDeviceImport(file, bookId) {
+  if (!file?.path) return
+  const registry = readImportRegistry()
+  registry[file.path] = { size: file.size, modified: file.modified, bookId }
+  writeImportRegistry(registry)
+}
+
 export function fileInScanFolders(path, folders) {
   const target = String(path || '')
   return (folders || []).some((folder) => (
@@ -378,12 +417,15 @@ export async function importDocumentFile(documentFile, extension, { addBook, add
     deviceImport: !!deviceImportPath,
     deviceImportPath,
     sourceFileName: documentFile.name,
+    fileSize: Number(documentFile.size) > 0 ? Number(documentFile.size) : null,
     fileCreatedAt: Number(deviceCreatedAt) > 0 ? new Date(Number(deviceCreatedAt)).toISOString() : null,
     documentType: snapshot.kind,
     intelligence: snapshot,
     documentTypeClassificationVersion: 4,
     documentTypeChosenByUser: false,
     reviewState: snapshot.review === 'conflict' ? 'new' : null,
+    // An EPUB Pages converted brings its library details along.
+    ...(extension === 'epub' && extracted.pagesBook ? { ...extracted.pagesBook, documentType: 'book', reviewState: null } : {}),
   }
   const inserted = existingBook
     ? { book: existingBook, created: false }

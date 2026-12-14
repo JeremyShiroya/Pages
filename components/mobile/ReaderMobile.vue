@@ -315,6 +315,24 @@
         <h2>Book not found</h2>
       </div>
 
+      <!-- First visit to Reflow: the PDF is being rebuilt as an EPUB. -->
+      <div
+        v-else-if="pdfFiguresLoading && !isPdfRenderable && !fullSections.length"
+        class="reader-state reflow-preparing"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="reflow-preparing-inner">
+          <i class="ri-text-wrap"></i>
+          <h2>Preparing Reflow</h2>
+          <p>Rebuilding this PDF as a book that fits your screen. This only happens once.</p>
+          <div class="reflow-progress" aria-hidden="true">
+            <span :style="{ width: `${pdfFiguresProgress}%` }"></span>
+          </div>
+          <p class="hint">{{ pdfFiguresProgress }}%</p>
+        </div>
+      </div>
+
       <template v-else>
         <div
           v-if="isPdfRenderable"
@@ -4161,6 +4179,41 @@ onUnmounted(() => {
 
 .reader-state i {
   font-size: 2rem;
+}
+
+.reflow-preparing-inner {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  max-width: 300px;
+}
+
+.reflow-preparing h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--mobile-reader-text);
+}
+
+.reflow-preparing p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.reflow-progress {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-reader-highlight-border, rgba(0, 0, 0, 0.12));
+}
+
+.reflow-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand-primary);
+  transition: width 0.3s ease;
 }
 
 .hint {

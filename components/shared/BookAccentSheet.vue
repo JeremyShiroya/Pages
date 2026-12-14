@@ -20,8 +20,25 @@
 
           <header class="bac-head">
             <p id="bac-title" class="bac-title">Accent Colour</p>
-            <p class="bac-subtitle">For every book's page. The rest of the app keeps its accent.</p>
+            <p class="bac-subtitle">{{ bookOnly ? 'For this book\'s page only.' : 'For every book\'s page.' }} The rest of the app keeps its accent.</p>
           </header>
+
+          <div class="bac-card bac-scope">
+            <div class="bac-switch-row">
+              <span class="bac-label">This Book Only</span>
+              <button
+                type="button"
+                class="bac-toggle"
+                role="switch"
+                aria-label="This book only"
+                :aria-checked="bookOnly"
+                :class="{ on: bookOnly }"
+                @click="emit('update:bookOnly', !bookOnly)"
+              >
+                <span class="bac-knob"></span>
+              </button>
+            </div>
+          </div>
 
           <!-- Match Accent first: the default, and the way back after
                picking a colour of its own (the Highlight and Bottom navigation
@@ -72,8 +89,8 @@
 </template>
 
 <script setup>
-// The accent of every book detail page. `value` is that accent
-// id, or null when book pages follow the app's accent.
+// The accent of a book detail page: this book's own (bookOnly), or every
+// book's. `value` is the accent id shown, or null when it follows the app's.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ACCENT_SWATCHES, accentLabel } from '~/utils/accentPalette'
 
@@ -82,8 +99,9 @@ const props = defineProps({
   value: { type: String, default: null },
   appAccent: { type: String, default: 'purple' },
   dark: { type: Boolean, default: false },
+  bookOnly: { type: Boolean, default: true },
 })
-const emit = defineEmits(['close', 'select'])
+const emit = defineEmits(['close', 'select', 'update:bookOnly'])
 
 const sheetRef = ref(null)
 const followsApp = computed(() => !props.value)
@@ -203,6 +221,47 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 .bac-card + .bac-card {
   margin-top: 12px;
+}
+
+.bac-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+}
+
+.bac-toggle {
+  position: relative;
+  flex: none;
+  width: var(--settings-switch-width, 51px);
+  height: var(--settings-switch-height, 31px);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bac-muted) 35%, transparent);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.bac-toggle.on { background: var(--color-switch-on); }
+
+.bac-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: var(--settings-switch-knob, 27px);
+  height: var(--settings-switch-knob, 27px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.bac-toggle.on .bac-knob {
+  background: var(--color-switch-knob-on);
+  transform: translateX(calc(var(--settings-switch-width, 51px) - var(--settings-switch-knob, 27px) - 4px));
 }
 
 .bac-match {

@@ -140,14 +140,17 @@ describe('PDF figures in reflow', () => {
     expect(reflowPdfManifest(manifest).sections[0].html).toContain('Just some prose here.')
   })
 
-  test('figures are extracted once, cached, and only when Reflow is used', () => {
+  test('the Reflow EPUB is converted once, cached, and only when Reflow is used', () => {
     const page = read('pages/reader/[id].vue')
-    // Extracting means rendering every page, so a reader who stays in Original
-    // View must never pay for it.
-    expect(page).toContain('watch(usePdfReflowView, (reflowing) => {')
-    expect(page).toContain('ensurePdfFigures()')
-    expect(page).toContain('pdfFigures: figures')
-    expect(page).toContain('stored.pdfFigures')
+    // Converting reads every page, so a reader who stays in Original View must
+    // never pay for it.
+    expect(page).toContain('watch([usePdfReflowView, pdfSource], ([reflowing]) => {')
+    expect(page).toContain('if (reflowing) ensurePdfReflowEpub()')
+    const glue = read('composables/usePdfToEpub.js')
+    expect(glue).toContain('storage.getReflowEpub(bookId, PDF_EPUB_VERSION)')
+    expect(glue).toContain('storage.saveReflowEpub(bookId, PDF_EPUB_VERSION, bytes)')
+    // Opened exactly like an imported EPUB.
+    expect(glue).toContain('extractEpub(new File([bytes]')
 
     const figures = read('composables/usePdfFigures.js')
     // Crops are capped and yield between pages: this runs on a phone and the

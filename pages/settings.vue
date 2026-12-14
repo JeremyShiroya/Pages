@@ -39,6 +39,7 @@ const settingsPages = computed(() => [
   { label: 'Preferences', to: '/settings/preferences', icon: 'ri-equalizer-2-line' },
   { label: 'Storage', to: '/settings/storage', icon: 'ri-database-2-line' },
   { label: 'Hidden books', to: '/settings/hidden', icon: 'ri-eye-off-line' },
+  { label: 'Convert to EPUB', to: '/settings/convert', icon: 'ri-file-transfer-line' },
   { label: 'About', to: '/settings/about', icon: 'ri-information-line' },
   { label: 'Privacy Policy', to: '/settings/privacy', icon: 'ri-lock-line' },
   ...(settings.value.developerMode ? [{ label: 'Connection test', to: '/settings/connection', icon: 'ri-base-station-line' }] : []),

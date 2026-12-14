@@ -697,7 +697,9 @@ export const useBooks = () => {
     if (import.meta.client && book) {
       try {
         const name = coverAssetName(book.cover);
-        if (name && isLocalAssetCover(book.cover)) {
+        // Another book may share the file (a PDF's EPUB conversion keeps its cover).
+        const shared = books.value.some(b => b.cover === book.cover || b.originalCover === book.cover);
+        if (name && isLocalAssetCover(book.cover) && !shared) {
           await useDeviceAssets().remove('covers', name);
         }
       } catch (err) {

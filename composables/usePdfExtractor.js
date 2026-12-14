@@ -165,7 +165,7 @@ function bucketTextLines(items, tolerance = 3) {
     .filter(line => line.text)
 }
 
-async function loadPdfDocument(source) {
+export async function loadPdfDocument(source) {
   const bytes = await pdfSourceToBytes(source)
   if (!bytes?.byteLength) return null
 

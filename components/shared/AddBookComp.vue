@@ -861,6 +861,7 @@ const saveBook = async () => {
     embeddedTitle: extractedEmbedded.value.title, embeddedAuthor: extractedEmbedded.value.author })
   let bookToSave = withDocumentType({
     ...newBook.value,
+    fileSize: Number(documentFile.value.size) > 0 ? Number(documentFile.value.size) : null,
     intelligence: createIntelligenceSnapshot(evidence, typeChosenManually.value ? newBook.value.documentType : null),
     progress: reconcileStatusProgress(newBook.value.status, newBook.value.progress),
     cover: cachedCover || generateCoverPlaceholder(newBook.value.title || 'Book'),

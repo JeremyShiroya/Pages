@@ -377,7 +377,6 @@ import {
 import { getPrewarmedReaderContent } from '~/composables/useReaderPrewarm'
 import {
   extractPdfContentFromSource,
-  extractPdfFiguresFromSource,
   extractPdfTocFromSource,
   formatPdfTocTitle,
   inferPdfChapterToc,
@@ -385,6 +384,7 @@ import {
 } from '~/composables/usePdfExtractor'
 import { PDF_MANIFEST_VERSION, firstChunkForPage, pageForChunk } from '~/composables/usePdfManifest'
 import { reflowPdfManifest } from '~/composables/usePdfReflow'
+import { loadPdfReflowEpub, conversionPercent } from '~/composables/usePdfToEpub'
 import { useMobileReaderPrefs } from '~/composables/useMobileReaderPrefs'
 import { pdfProgressForPage } from '~/composables/useReaderPosition'
 import { openReadingPosition, POSITION_FIELDS } from '~/composables/readingPositionStore'
@@ -406,7 +406,8 @@ const tabletPortraitReaderComponent = ReaderTabletPortrait
 const route = useRoute()
 const router = useRouter()
 const { books, initialized, fetchAllData, fetchBookById } = useBooks()
-const { getBookContent, saveBookContent } = useBookStorage()
+const bookStorage = useBookStorage()
+const { getBookContent, saveBookContent } = bookStorage
 const { settings, updateSettings } = usePagesSettings()
 const {
   ttsBook,
@@ -541,62 +542,154 @@ const usePdfReflowView = computed(() => (
   && pdfReflowAvailable.value
 ))
 
-// The reflow itself is derived from the manifest the app already stores, so it
-// costs one pass over data that is in memory anyway — but only once the reader
-// is actually in Reflow. Vue caches it, so page turns never recompute it.
-const pdfReflow = computed(() => (
-  usePdfReflowView.value ? reflowPdfManifest(pdfManifest.value, pdfFigures.value) : null
-))
+// Reflow IS the book as an EPUB: the PDF is converted once (utils/pdfToEpub.js
+// rebuilds the publisher's structure — headings, figures at full resolution,
+// sidebars, tables, footnotes, links) and that EPUB is opened through the same
+// extractor an imported EPUB goes through, so a reflowed PDF reads like the
+// EPUB edition of the same book. The converted file is kept beside the PDF;
+// only the first visit to Reflow pays for the conversion.
+//
+// Until it is ready the reader shows the conversion's progress. Should the
+// conversion fail, the older text-only reflow of the stored manifest stands in.
+const pdfReflowEpub = shallowRef(null)
+const pdfReflowFailed = ref(false)
+const pdfReflow = computed(() => {
+  if (!usePdfReflowView.value) return null
+  if (pdfReflowEpub.value?.sections?.length) return pdfReflowEpub.value
+  if (pdfReflowFailed.value) return reflowPdfManifest(pdfManifest.value, null)
+  return { sections: [], preparing: true }
+})
 
-// Figures (images, diagrams, tables) are cropped out of the rendered pages once
-// and then cached with the book — see usePdfFigures. Extracting them means
-// rendering every page, so it happens the FIRST time Reflow is opened rather
-// than on every PDF open, and never for a reader who stays in Original View.
-const pdfFigures = ref(null)
+// The pages of the PDF, located in the reflowed text: every block the
+// converter starts a page with carries data-pdf-page, so each page maps to the
+// chunk its first block begins (computed per section, only while reflowing).
+const reflowPageMarks = computed(() => {
+  const sections = pdfReflowEpub.value?.sections
+  if (!usePdfReflowView.value || !sections?.length) return []
+  const marks = []
+  let offset = 0
+  sections.forEach((section, index) => {
+    // Image data never makes text: drop it once so the per-mark passes stay cheap.
+    const html = (section.html || '').replace(/src="data:[^"]*"/g, 'src=""')
+    const pattern = /<[a-z][^>]*\sdata-pdf-page="(\d+)"/gi
+    let match
+    while ((match = pattern.exec(html))) {
+      const before = buildReadableChunks(`${html.slice(0, match.index)}`).chunks.length
+      marks.push({ page: Number(match[1]), chunk: offset + before, section: index })
+    }
+    offset += epubSectionCounts.value[index] || 0
+  })
+  return marks
+})
+
+function reflowChunkForPage(page) {
+  const marks = reflowPageMarks.value
+  if (!marks.length) return 0
+  let best = marks[0]
+  for (const mark of marks) {
+    if (mark.page <= page) best = mark
+    else break
+  }
+  return best.chunk
+}
+
+function reflowPageForChunk(chunk) {
+  const marks = reflowPageMarks.value
+  let page = marks[0]?.page || 1
+  for (const mark of marks) {
+    if (mark.chunk <= chunk) page = mark.page
+    else break
+  }
+  return page
+}
+
+function reflowSectionForChunk(chunk) {
+  const counts = epubSectionCounts.value || []
+  let offset = 0
+  for (let i = 0; i < counts.length; i += 1) {
+    offset += counts[i] || 0
+    if (chunk < offset) return i
+  }
+  return Math.max(0, counts.length - 1)
+}
+
+// Kept under their old names: the reading surface already shows this progress.
 const pdfFiguresLoading = ref(false)
 const pdfFiguresProgress = ref(0)
-let _figuresRequestedFor = null
+let _reflowRequestedFor = null
 
-async function ensurePdfFigures() {
+async function ensurePdfReflowEpub() {
   if (!isPdfBook.value || !pdfSource.value) return
-  if (pdfFigures.value || pdfFiguresLoading.value) return
+  if (pdfReflowEpub.value || pdfFiguresLoading.value) return
 
   const id = route.params.id
-  // One attempt per book per visit: a PDF whose figures fail to extract must
-  // not retry the whole render on every switch back into Reflow.
-  if (_figuresRequestedFor === id) return
-  _figuresRequestedFor = id
+  // One attempt per book per visit: a PDF that fails to convert must not
+  // retry the whole conversion on every switch back into Reflow.
+  if (_reflowRequestedFor === id) return
+  _reflowRequestedFor = id
 
   pdfFiguresLoading.value = true
   pdfFiguresProgress.value = 0
   try {
-    const figures = await extractPdfFiguresFromSource(pdfSource.value, {
-      onProgress: (done, total) => {
-        pdfFiguresProgress.value = total ? Math.round((done / total) * 100) : 0
-      },
+    const reflow = await loadPdfReflowEpub({
+      bookId: id,
+      source: pdfSource.value,
+      title: book.value?.title,
+      author: book.value?.author,
+      storage: bookStorage,
+      onProgress: (progress) => { pdfFiguresProgress.value = conversionPercent(progress) },
     })
-    pdfFigures.value = figures
-    await saveBookContent(id, {
-      content: rawContent.value || null,
-      pages: totalPages.value || book.value?.pages || 0,
-      tocTitles: tocTitles.value,
-      tocItems: tocItems.value,
-      format: bookFormat.value,
-      pdfTocChecked: pdfTocChecked.value,
-      pdfManifest: pdfManifest.value,
-      pdfFigures: figures,
-    })
+    if (route.params.id !== id) return
+    pdfReflowEpub.value = {
+      sections: reflow.sections.map((section, i) => ({
+        ...section,
+        title: section.title || extractTitle(section.html, i),
+      })),
+    }
   } catch (error) {
-    // Reflow still works without figures — it just falls back to text only.
-    console.warn('[Reader] Could not extract PDF figures for reflow:', error)
-    pdfFigures.value = { version: 0, pages: {} }
+    console.warn('[Reader] Could not convert this PDF for Reflow:', error)
+    pdfReflowFailed.value = true
   } finally {
     pdfFiguresLoading.value = false
   }
 }
 
-watch(usePdfReflowView, (reflowing) => {
-  if (reflowing) ensurePdfFigures()
+watch([usePdfReflowView, pdfSource], ([reflowing]) => {
+  if (reflowing) ensurePdfReflowEpub()
+}, { immediate: true })
+
+// A failed conversion falls back to the text-only reflow: land on the page's
+// section there instead.
+watch(pdfReflowFailed, (failed) => {
+  if (!failed || !usePdfReflowView.value) return
+  const page = Math.max(1, Number(reflowPageInView.value) || Number(currentPdfPage.value) || 1)
+  const token = ++_modeSwitchToken
+  _scrollRestoringPosition = true
+  nextTick(() => {
+    const sections = pdfReflow.value?.sections || []
+    const index = sections.findIndex((section) => section.page >= page)
+    const target = index === -1 ? Math.max(0, sections.length - 1) : index
+    const chunk = sectionStartChunk(target)
+    currentChapterIdx.value = target
+    currentReadingChunk.value = chunk
+    void landTextSurface(chunk, token)
+  })
+})
+
+// The conversion lands after the switch into Reflow already ran: take the
+// reader to the page it was on now that the pages can be located.
+watch(() => pdfReflowEpub.value, (reflow) => {
+  if (!reflow || !usePdfReflowView.value) return
+  const page = Math.max(1, Number(reflowPageInView.value) || Number(currentPdfPage.value) || Number(book.value?.readingPdfPage) || 1)
+  const token = ++_modeSwitchToken
+  _scrollRestoringPosition = true
+  nextTick(() => {
+    const chunk = reflowChunkForPage(page)
+    currentChapterIdx.value = reflowSectionForChunk(chunk)
+    currentReadingChunk.value = chunk
+    reflowPageInView.value = page
+    void landTextSurface(chunk, token)
+  })
 })
 
 // Only the canvas viewer counts as "renderable" — in reflow the PDF is read
@@ -786,21 +879,23 @@ function _mountRemainingSections() {
 
 // The chunk this book should open at. Narration wins while it is playing;
 // otherwise it is the saved reading position, which both surfaces write.
+// Where a PDF page begins in the reflowed text: exact for the converted EPUB
+// (page marks), per section for the text-only fallback.
+function reflowStartChunk(page) {
+  if (pdfReflowEpub.value) return reflowChunkForPage(page)
+  const section = chapterList.value.findIndex(section => section.page >= page)
+  return sectionStartChunk(Math.max(0, section))
+}
+
 function initialReadingChunk() {
   if (openToChunk >= 0) return openToChunk
-  if (openToPdfPage && usePdfReflowView.value) {
-    const section = chapterList.value.findIndex(section => section.page >= openToPdfPage)
-    return sectionStartChunk(Math.max(0, section))
-  }
+  if (openToPdfPage && usePdfReflowView.value) return reflowStartChunk(openToPdfPage)
   if (narrationCompatible.value && ttsBook.value?.id === book.value?.id && ttsStatus.value === 'playing') {
     return Math.max(0, Number(ttsChunkIdx.value) || 0)
   }
   if (isPdfBook.value && book.value?.readingPdfView !== mobileReaderPrefs.value.pdfViewMode) {
     const page = book.value?.readingPdfPage || Math.round((Number(book.value?.progress) || 0) / 100 * Math.max(0, totalPages.value - 1)) + 1
-    if (usePdfReflowView.value) {
-      const section = chapterList.value.findIndex(section => section.page >= page)
-      return sectionStartChunk(Math.max(0, section))
-    }
+    if (usePdfReflowView.value) return reflowStartChunk(page)
     return firstChunkForPage(pdfManifest.value, page)?.id || 0
   }
   if (validReadingLocation(resumeLocation.value)) {
@@ -1799,7 +1894,8 @@ function captureReadingLocation(position) {
   const span = !paged && readsAsEpub.value ? _readerDom().chunkEls[targetChunk] : null
   const rect = span?.getBoundingClientRect()
   const pdfPage = position?.pdfPage ?? pdf?.pdfPage ?? (usePdfReflowView.value
-    ? chapterList.value[currentChapterIdx.value]?.page : currentPdfPage.value)
+    ? (pdfReflowEpub.value ? reflowPageForChunk(targetChunk) : chapterList.value[currentChapterIdx.value]?.page)
+    : currentPdfPage.value)
   return {
     version: 1, format: isPdfBook.value ? 'pdf' : 'epub',
     view: isPdfBook.value ? mobileReaderPrefs.value.pdfViewMode : 'epub',
@@ -1961,7 +2057,6 @@ function applyStoredReaderContent(stored) {
   pdfTocChecked.value = !!stored.pdfTocChecked
   pdfSource.value = stored.source ?? null
   pdfManifest.value = stored.pdfManifest ?? null
-  pdfFigures.value = stored.pdfFigures ?? null
   totalPages.value = stored.pages || book.value?.pages || 0
   book.value = { ...book.value, content: stored.content ?? '', tocTitles: stored.tocTitles ?? [] }
   // Seed the mobile mounting window before the DOM renders so the first paint
@@ -2354,9 +2449,11 @@ async function landTextSurface(target, token, charOffset = 0) {
 // than read back after the fact.
 const reflowPageInView = ref(0)
 
-watch([currentChapterIdx, usePdfReflowView], () => {
-  if (!usePdfReflowView.value) return
-  const page = pdfReflow.value?.sections?.[currentChapterIdx.value]?.page
+watch([currentChapterIdx, currentReadingChunk, usePdfReflowView], () => {
+  if (!usePdfReflowView.value || pdfReflow.value?.preparing) return
+  const page = pdfReflowEpub.value
+    ? reflowPageForChunk(Number(currentReadingChunk.value) || 0)
+    : pdfReflow.value?.sections?.[currentChapterIdx.value]?.page
   if (page) reflowPageInView.value = page
 })
 
@@ -2367,6 +2464,16 @@ watch(usePdfReflowView, (reflowing, wasReflowing) => {
 
   if (reflowing) {
     const page = Math.max(1, Number(currentPdfPage.value) || Number(book.value?.readingPdfPage) || 1)
+    reflowPageInView.value = page
+    // Still converting: the reader lands on this page once it is ready.
+    if (pdfReflow.value?.preparing) return
+    if (pdfReflowEpub.value) {
+      const chunk = reflowChunkForPage(page)
+      currentChapterIdx.value = reflowSectionForChunk(chunk)
+      currentReadingChunk.value = chunk
+      void landTextSurface(chunk, token)
+      return
+    }
     const sections = pdfReflow.value?.sections || []
     const index = sections.findIndex((section) => section.page >= page)
     const target = index === -1 ? Math.max(0, sections.length - 1) : index
