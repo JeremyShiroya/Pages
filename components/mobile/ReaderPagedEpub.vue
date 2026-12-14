@@ -33,7 +33,7 @@
 // unmounted sections used to freeze the reader mid-scroll.
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { wrapSectionHtml, collectChunkSpans, chunkTextIndex, charRectInChunk } from "~/composables/useChunkSpans";
+import { wrapSectionHtml, collectChunkSpans, chunkTextIndex, chunkFragments, charRectInChunk } from "~/composables/useChunkSpans";
 
 const props = defineProps({
   bookId: { type: [String, Number], default: "" },
@@ -416,11 +416,12 @@ const firstChunkOnCurrentPage = () => {
 
 // ── Narration highlight + follow ────────────────────────────────────────────
 
-let highlightedEl = null;
+// A sentence crossing blocks is several spans; all of them are painted.
+let highlightedEls = [];
 
 const clearChunkHighlight = () => {
-  highlightedEl?.classList.remove("tts-active");
-  highlightedEl = null;
+  for (const el of highlightedEls) el.classList.remove("tts-active");
+  highlightedEls = [];
 };
 
 const applyChunkHighlight = () => {
@@ -428,8 +429,8 @@ const applyChunkHighlight = () => {
   if (!props.highlightEnabled || props.activeChunkIndex < 0) return;
   const el = chunkEls.get(props.activeChunkIndex);
   if (!el) return;
-  el.classList.add("tts-active");
-  highlightedEl = el;
+  highlightedEls = chunkFragments(el);
+  for (const fragment of highlightedEls) fragment.classList.add("tts-active");
 };
 
 const followNarration = async (chunkIdx) => {

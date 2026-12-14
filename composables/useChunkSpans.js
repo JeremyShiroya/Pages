@@ -118,20 +118,137 @@ export function mapSectionChunks(sectionEl, chunks, baseIdx, registerSpan) {
     const startPt = resolveRangePoint(map, info.start, 1)
     const endPt = resolveRangePoint(map, info.end, -1)
     if (!startPt || !endPt) continue
-
-    const endOffset = Math.min(endPt.node.nodeValue.length, endPt.offset + 1)
-    try {
-      range.setStart(startPt.node, startPt.offset)
-      range.setEnd(endPt.node, endOffset)
-      const span = doc.createElement('span')
-      span.dataset.ttsChunk = String(info.chunkIdx)
-      span.appendChild(range.extractContents())
-      range.insertNode(span)
-      registerSpan?.(info.chunkIdx, span)
-    } catch {
-      // Overlapping or detached range — skip this chunk's highlight.
+    const runs = blockRuns(map, info.start, info.end, startPt, endPt, sectionEl)
+    // Last run first, so earlier runs' boundary nodes stay where they were.
+    for (let r = runs.length - 1; r >= 0; r--) {
+      const run = runs[r]
+      try {
+        setRunBoundaries(range, run, sectionEl)
+        if (range.collapsed) continue
+        const span = doc.createElement('span')
+        span.dataset.ttsChunk = String(info.chunkIdx)
+        span.appendChild(range.extractContents())
+        range.insertNode(span)
+        registerSpan?.(info.chunkIdx, span)
+      } catch {
+        // Overlapping or detached range — skip this piece's highlight.
+      }
     }
   }
+}
+
+// Elements that start a new block. A sentence's span must never contain one:
+// wrapping a heading and a blockquote in one <span> moved them out of place
+// and left empty shells (a stray quote bar, an empty bullet, a split <h1>).
+const BLOCK_TAGS = new Set([
+  'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'BODY', 'CAPTION', 'DD', 'DETAILS', 'DIV',
+  'DL', 'DT', 'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4',
+  'H5', 'H6', 'HEADER', 'HGROUP', 'HR', 'HTML', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE',
+  'SECTION', 'SUMMARY', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL',
+])
+const isBlock = (el) => !!el && el.nodeType === 1 && BLOCK_TAGS.has(el.nodeName.toUpperCase())
+
+function blockOf(node, root) {
+  let el = node.parentNode
+  while (el && el !== root && !isBlock(el)) el = el.parentNode
+  return el || root
+}
+
+// Split one chunk's character range into runs of text nodes that share a block.
+// Each run becomes its own span, so text from a heading and the quote after it
+// is wrapped twice in place instead of once around both blocks.
+function blockRuns(map, start, end, startPt, endPt, root) {
+  const runs = []
+  let current = null
+  let lastNode = null
+  for (let k = start; k <= end; k++) {
+    const entry = map[k]
+    if (!entry || entry.synthetic || entry.node === lastNode) continue
+    lastNode = entry.node
+    const block = blockOf(entry.node, root)
+    if (current && current.block === block) {
+      current.endNode = entry.node
+    } else {
+      current = { block, startNode: entry.node, endNode: entry.node }
+      runs.push(current)
+    }
+  }
+  for (const run of runs) {
+    run.startOffset = run.startNode === startPt.node ? startPt.offset : 0
+    run.endOffset = run.endNode === endPt.node
+      ? Math.min(endPt.node.nodeValue.length, endPt.offset + 1)
+      : run.endNode.nodeValue.length
+  }
+  // A block nested inside a run's block (text, <p>, more text) sits between its
+  // nodes: split there too, so the span never swallows the inner block.
+  return runs.flatMap((run) => splitAroundInnerBlocks(run))
+}
+
+function splitAroundInnerBlocks(run) {
+  if (run.startNode === run.endNode) return [run]
+  const pieces = []
+  let piece = { ...run, endNode: run.startNode, endOffset: run.startNode.nodeValue.length }
+  const doc = run.startNode.ownerDocument
+  const walker = doc.createTreeWalker(run.block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+  walker.currentNode = run.startNode
+  let crossedBlock = false
+  let node
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === 1) {
+      if (isBlock(node)) crossedBlock = true
+      continue
+    }
+    if (!node.nodeValue?.trim()) { if (node === run.endNode) break; else continue }
+    if (crossedBlock) {
+      pieces.push(piece)
+      piece = { ...run, startNode: node, startOffset: 0 }
+      crossedBlock = false
+    }
+    piece.endNode = node
+    piece.endOffset = node === run.endNode ? run.endOffset : node.nodeValue.length
+    if (node === run.endNode) break
+  }
+  pieces.push(piece)
+  return pieces
+}
+
+// Set the range to one run, widened past inline wrappers the run fully covers
+// (<span class="label">Chapter 1. </span>) so extracting it leaves no empty
+// inline shell behind — never past the run's block.
+function setRunBoundaries(range, run, root) {
+  // Whitespace at the edge of an inline wrapper belongs to no sentence: take it
+  // in, so <span class="label">Chapter 1. </span> isn't split into a
+  // whitespace-only copy. Bare whitespace between sentences stays outside.
+  const inWrapper = (node) => node.parentNode !== run.block && node.parentNode !== root
+    && !isBlock(node.parentNode)
+  if (inWrapper(run.startNode) && !run.startNode.previousSibling
+    && !run.startNode.nodeValue.slice(0, run.startOffset).trim()) run.startOffset = 0
+  if (inWrapper(run.endNode) && !run.endNode.nextSibling
+    && !run.endNode.nodeValue.slice(run.endOffset).trim()) run.endOffset = run.endNode.nodeValue.length
+  let startContainer = run.startNode
+  let startOffset = run.startOffset
+  if (startOffset === 0) {
+    let node = run.startNode
+    while (node.parentNode && node.parentNode !== run.block && node.parentNode !== root
+      && !isBlock(node.parentNode) && !node.previousSibling) node = node.parentNode
+    if (node !== run.startNode) {
+      startContainer = node.parentNode
+      startOffset = Array.prototype.indexOf.call(node.parentNode.childNodes, node)
+    }
+  }
+  let endContainer = run.endNode
+  let endOffset = run.endOffset
+  if (endOffset === run.endNode.nodeValue.length) {
+    let node = run.endNode
+    while (node.parentNode && node.parentNode !== run.block && node.parentNode !== root
+      && !isBlock(node.parentNode) && !node.nextSibling) node = node.parentNode
+    if (node !== run.endNode) {
+      endContainer = node.parentNode
+      endOffset = Array.prototype.indexOf.call(node.parentNode.childNodes, node) + 1
+    }
+  }
+  range.setStart(startContainer, startOffset)
+  range.setEnd(endContainer, endOffset)
 }
 
 // ── Offscreen wrapping ─────────────────────────────────────────────────────
@@ -202,6 +319,19 @@ export function collectChunkSpans(container, registerSpan) {
   return count
 }
 
+// Every span of the chunk `el` belongs to, in document order. A sentence that
+// runs across blocks is one span per block, so highlighting paints all of them.
+export function chunkFragments(el) {
+  if (!el) return []
+  if (!el.isConnected) return [el]
+  const idx = el.dataset?.ttsChunk
+  const root = el.closest('[id^="ch-"]') || el.closest('.paged-content') || el.parentElement
+  const fragments = idx !== undefined && root
+    ? [...root.querySelectorAll('span[data-tts-chunk="' + idx + '"]')]
+    : [el]
+  return fragments.length ? fragments : [el]
+}
+
 // Character-exact reading position inside one chunk. A sentence that runs
 // across paragraphs is wrapped as several spans with the same data-tts-chunk;
 // offsets count across ALL of them, in document order, so any fragment can be
@@ -210,12 +340,7 @@ export function collectChunkSpans(container, registerSpan) {
 // coordinate.
 export function chunkTextIndex(el) {
   if (!el?.isConnected) return { map: [], text: '' }
-  const idx = el.dataset?.ttsChunk
-  const root = el.closest('[id^="ch-"]') || el.closest('.paged-content') || el.parentElement
-  const fragments = idx !== undefined && root
-    ? [...root.querySelectorAll('span[data-tts-chunk="' + idx + '"]')]
-    : [el]
-  if (!fragments.length) fragments.push(el)
+  const fragments = chunkFragments(el)
   if (fragments.length === 1) return buildTextIndex(fragments[0])
   const map = []
   let text = ''

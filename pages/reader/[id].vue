@@ -366,10 +366,11 @@ import { recordBookActivity } from '~/composables/useBookAnalytics'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { sanitizeBookHtml } from '~/composables/useHtmlSanitizer'
 import {
-  buildTextIndex,
   resolveRangePoint,
   wrapSectionHtml,
   collectChunkSpans,
+  chunkFragments,
+  chunkTextIndex,
   charOffsetAtLine,
   charTopAt,
 } from '~/composables/useChunkSpans'
@@ -1462,8 +1463,10 @@ let _ttsWordHighlight = null
 function clearHtmlHighlight() {
   const state = _readerDom()
   if (state.activeEl) {
-    state.activeEl.classList.remove('tts-active')
+    // A sentence crossing blocks is several spans; all were painted.
+    for (const el of state.activeEls || [state.activeEl]) el.classList.remove('tts-active')
     state.activeEl = null
+    state.activeEls = null
   }
 }
 
@@ -1652,7 +1655,8 @@ function _highlightChunk(index, { forceScroll = false, instant = false } = {}) {
   // Only paint the highlight band when the preference is on; still scroll so
   // "Jump to narration" works with highlighting disabled.
   if (highlightEnabled.value) {
-    el.classList.add('tts-active')
+    state.activeEls = chunkFragments(el)
+    for (const fragment of state.activeEls) fragment.classList.add('tts-active')
     state.activeEl = el
   }
 
@@ -1689,7 +1693,8 @@ function _updateEpubWordHighlight() {
   if (!el?.isConnected) return
 
   if (state.activeWordMapIdx !== chunkIdx || !state.activeWordMap) {
-    state.activeWordMap = buildTextIndex(el)
+    // Word offsets count across every fragment of a sentence that crosses blocks.
+    state.activeWordMap = chunkTextIndex(el)
     state.activeWordMapIdx = chunkIdx
   }
 

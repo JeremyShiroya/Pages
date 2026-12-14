@@ -3,6 +3,7 @@
 export const createMobileReaderDomState = () => ({
   chunkEls: [],
   activeEl: null,
+  activeEls: null,
   activeWordMap: null,
   activeWordMapIdx: -1,
 })
