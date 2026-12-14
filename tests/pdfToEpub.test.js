@@ -63,7 +63,7 @@ describe('Convert to EPUB page', () => {
     expect(page).not.toContain('Add to library</')
     expect(page).toContain('exportConvertedEpub(converted.bytes, fileName')
     expect(page).toContain('registerDeviceImport(deviceFile, saved.id)')
-    expect(page).toContain("localStorage.getItem(DELETE_AFTER_KEY) !== '0'")
+    expect(read('utils/convertToEpub.js')).toContain("storage?.getItem(CONVERT_DELETE_PDF_KEY) !== '0'")
     expect(page).toContain('await deleteBook(fromBook.id)')
     expect(read('android/app/src/main/java/com/bookish/app/DeviceBooksPlugin.java')).toContain('public void exportFile(PluginCall call)')
     // Deleting the PDF must not take the cover file its EPUB now shares.
@@ -118,12 +118,29 @@ describe('A converted book keeps its details', () => {
 describe('Book page accent', () => {
   test('a book can keep its own accent, and the Black & White rules never outrank it', () => {
     const page = read('components/mobile/BookDetailMobile.vue')
-    expect(page).toContain("const value = ownAccent.value || settings.value.bookDetailAccent;")
-    expect(page).toContain("await updateBook({ ...current, detailAccent: next });")
+    // Books follow the app's accent; only a book's own choice overrides it.
+    expect(page).toContain("const detailAccent = computed(() => (isAccentId(book.value?.detailAccent) ? book.value.detailAccent : null));")
+    expect(page).not.toMatch(/settings\.value\.bookDetailAccent/)
+    expect(page).toContain("await updateBook({ ...target, detailAccent: next });")
     expect(page).toContain(':global(html[data-accent="mono"] .book-detail-page:not(.own-accent))')
     expect(page).toContain(':global(html:not([data-theme="dark"])[data-accent="mono"] .book-detail-page:not(.own-accent))')
     const sheet = read('components/shared/BookAccentSheet.vue')
     expect(sheet).toContain('bookOnly: { type: Boolean, default: true }')
     expect(sheet).toContain('This Book Only')
+  })
+})
+
+describe('Convert to EPUB from a PDF book', () => {
+  test('the More sheet offers it for PDFs, confirms, then starts the conversion', () => {
+    expect(read('components/shared/BookActionSheet.vue')).toContain("{ action: 'convert', icon: 'ri-file-transfer-line', label: 'Convert to EPUB' }")
+    for (const file of ['components/mobile/BookDetailMobile.vue', 'components/shared/LibraryBookCard.vue']) {
+      const source = read(file)
+      expect(source).toContain('<ConvertToEpubConfirm')
+      expect(source).toContain("query: { book:")
+    }
+    expect(read('components/shared/ConvertToEpubConfirm.vue')).toContain('Convert to EPUB?')
+    const page = read('components/mobile/ConvertToEpubMobile.vue')
+    expect(page).toContain('await router.replace({ path: route.path })')
+    expect(page).toContain('await convertLibraryBook(book)')
   })
 })

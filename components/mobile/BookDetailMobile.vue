@@ -287,6 +287,13 @@
       @close="showPlaylistModal = false"
     />
 
+    <ConvertToEpubConfirm
+      v-if="showConvertPrompt && book"
+      :book="book"
+      @close="showConvertPrompt = false"
+      @confirm="startConversion"
+    />
+
     <DeleteConfirmModal
       v-if="showDeleteModal && book"
       :book="book"
@@ -334,6 +341,7 @@ import { accentScopeVars, isAccentId } from "~/utils/accentPalette";
 import { normalizeWorkTitle, useAuthorWorks } from "~/composables/useAuthorWorks";
 import AddToPlaylistModal from "~/components/shared/AddToPlaylistModal.vue";
 import DeleteConfirmModal from "~/components/shared/DeleteConfirmModal.vue";
+import ConvertToEpubConfirm from "~/components/shared/ConvertToEpubConfirm.vue";
 import BookRatingDisplay from "~/components/shared/BookRatingDisplay.vue";
 import SynopsisModal from "~/components/shared/SynopsisModal.vue";
 import BookAccentSheet from "~/components/shared/BookAccentSheet.vue";
@@ -374,6 +382,12 @@ const { settings, updateSettings } = usePagesSettings();
 
 const showPlaylistModal = ref(false);
 const showDeleteModal = ref(false);
+const showConvertPrompt = ref(false);
+// Confirmed in the prompt: straight to the conversion, already running.
+const startConversion = () => {
+  showConvertPrompt.value = false;
+  router.push({ path: '/settings/convert', query: { book: book.value.id } });
+};
 const showSynopsis = ref(false);
 const showAccentSheet = ref(false);
 const detailMenuOpen = ref(false);
@@ -411,6 +425,10 @@ const runDetailAction = async (action) => {
   if (action === 'edit') return router.push(bookEditLocation(book.value.id, route.fullPath));
   if (action === 'analytics') return router.push(`/analytics/${book.value.id}`);
   if (action === 'search') return router.push(`/search/${encodeURIComponent(book.value.id)}`);
+  if (action === 'convert') {
+    showConvertPrompt.value = true;
+    return;
+  }
   if (action === 'accent') {
     accentBookOnly.value = true;
     showAccentSheet.value = true;
@@ -484,20 +502,18 @@ const shareVideo = async (video) => {
 };
 
 // ── The book pages' accent ───────────────────────────────────────────────
-// "Change Accent Colour" in the More sheet sets this book's own accent
-// (book.detailAccent, "This Book Only", the default) or one for EVERY book
-// page (Settings `bookDetailAccent`). 'accent' follows the app's; a book's
-// own choice, 'accent' included, wins over the all-books one.
+// A book page follows the APP's accent, unless that book was given a colour
+// of its own (book.detailAccent) in "Change Accent Colour". Those stay put
+// when the app's accent changes; every other book moves with it.
+//
+// Root cause of 1.4.0's "every book stuck in Pastel Blue": books also read
+// Settings `bookDetailAccent`, the one-colour-for-every-book-page choice of
+// 1.3.15–1.3.19. Once picked, it pinned every page and outlived any change
+// of the app's accent. It is no longer read; "This Book Only" off now writes
+// the colour to each book instead (and Match Accent clears them all).
 const isDark = computed(() => settings.value.readerTheme === 'dark');
 const accentBookOnly = ref(true);
-const ownAccent = computed(() => {
-  const value = book.value?.detailAccent;
-  return value === 'accent' || isAccentId(value) ? value : null;
-});
-const detailAccent = computed(() => {
-  const value = ownAccent.value || settings.value.bookDetailAccent;
-  return isAccentId(value) ? value : null;
-});
+const detailAccent = computed(() => (isAccentId(book.value?.detailAccent) ? book.value.detailAccent : null));
 const accentVars = computed(() => {
   if (!detailAccent.value) return {};
   const vars = accentScopeVars(detailAccent.value, isDark.value);
@@ -510,19 +526,15 @@ const accentVars = computed(() => {
   return vars;
 });
 const setPageAccent = async (id) => {
-  const next = isAccentId(id) ? id : 'accent';
+  // null = Match Accent: the book follows the app again.
+  const next = isAccentId(id) ? id : null;
   const current = book.value;
   if (!current) return;
+  const targets = accentBookOnly.value ? [current] : [current, ...books.value.filter((item) => item.id !== current.id)];
   try {
-    if (accentBookOnly.value) {
-      if (current.detailAccent !== next) await updateBook({ ...current, detailAccent: next });
-      return;
-    }
-    if (next !== settings.value.bookDetailAccent) updateSettings({ bookDetailAccent: next });
-    // Every book now: this one stops keeping a colour of its own.
-    if (current.detailAccent) {
-      const { detailAccent: _own, ...rest } = current;
-      await updateBook({ ...rest, detailAccent: null });
+    for (const target of targets) {
+      if ((target.detailAccent || null) === next) continue;
+      await updateBook({ ...target, detailAccent: next });
     }
   } catch (error) {
     console.warn('[BookDetail] Could not save the accent:', error);

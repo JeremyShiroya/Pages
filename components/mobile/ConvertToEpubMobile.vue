@@ -129,7 +129,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import MobileSettingsNav from './MobileSettingsNav.vue'
 import { useBooks } from '~/composables/useBooks'
 import { useBookStorage } from '~/composables/useBookStorage'
@@ -137,13 +137,13 @@ import { useToast } from '~/composables/useToast'
 import { useDeviceAssets } from '~/composables/useDeviceAssets'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 import { exportConvertedEpub, registerDeviceImport } from '~/composables/useDeviceLibrarySync'
+import { readConvertDeletesPdf, writeConvertDeletesPdf } from '~/utils/convertToEpub'
 import { carriedBookDetails } from '~/utils/bookCarry'
 import { convertPdfToEpub, conversionPercent, epubMetadataFor, PDF_EPUB_VERSION } from '~/composables/usePdfToEpub'
 import { bookGenres } from '~/utils/genreIntelligence'
 
-const DELETE_AFTER_KEY = 'bookish:convert-delete-pdf'
-
 const router = useRouter()
+const route = useRoute()
 const { books, fetchAllData, addBook, addDeviceBook, deleteBook, loading } = useBooks()
 const storage = useBookStorage()
 const deviceAssets = useDeviceAssets()
@@ -157,16 +157,12 @@ const errorMessage = ref('')
 const result = ref(null)
 const saving = ref(false)
 const cancellable = ref(true)
-const deleteAfter = ref(readDeleteAfter())
+const deleteAfter = ref(readConvertDeletesPdf())
 let controller = null
-
-function readDeleteAfter() {
-  try { return localStorage.getItem(DELETE_AFTER_KEY) !== '0' } catch { return true }
-}
 
 function setDeleteAfter(value) {
   deleteAfter.value = value
-  try { localStorage.setItem(DELETE_AFTER_KEY, value ? '1' : '0') } catch {}
+  writeConvertDeletesPdf(value)
 }
 
 const libraryPdfs = computed(() => (books.value || [])
@@ -418,7 +414,17 @@ async function saveFile() {
   }
 }
 
-onMounted(() => { void fetchAllData() })
+// Opened from a book's "Convert to EPUB" (already confirmed there): start at
+// once. The query is dropped first, so going back or reloading never
+// converts the same book twice.
+onMounted(async () => {
+  await fetchAllData()
+  const bookId = typeof route.query.book === 'string' ? route.query.book : ''
+  if (!bookId) return
+  await router.replace({ path: route.path })
+  const book = (books.value || []).find((item) => String(item.id) === bookId)
+  if (book && String(book.format || '').toLowerCase() === 'pdf') await convertLibraryBook(book)
+})
 onBeforeUnmount(() => controller?.abort())
 </script>
 

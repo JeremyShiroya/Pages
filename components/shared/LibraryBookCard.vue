@@ -37,6 +37,9 @@
       @action="runMenuAction"
       @cover-error="handleCoverError"
     />
+    <Teleport v-if="convertPrompt" to="body">
+      <ConvertToEpubConfirm :book="book" @close="convertPrompt = false" @confirm="startConversion" />
+    </Teleport>
   </article>
   <article
     v-else
@@ -113,6 +116,9 @@
       @action="runMenuAction"
       @cover-error="handleCoverError"
     />
+    <Teleport v-if="convertPrompt" to="body">
+      <ConvertToEpubConfirm :book="book" @close="convertPrompt = false" @confirm="startConversion" />
+    </Teleport>
 
     <div class="card-cover">
       <img :src="coverUrl" :alt="book.title" @error="handleCoverError" />
@@ -224,6 +230,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import BookProgressDisplay from './BookProgressDisplay.vue'
 import BookRatingDisplay from './BookRatingDisplay.vue'
 import BookActionSheet from './BookActionSheet.vue'
+import ConvertToEpubConfirm from './ConvertToEpubConfirm.vue'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { useDeviceArchitecture } from '~/composables/useDeviceArchitecture'
 import { useRouter } from 'vue-router'
@@ -350,8 +357,15 @@ const toggleMenu = async () => {
   }
 }
 
+const convertPrompt = ref(false)
+const startConversion = () => {
+  convertPrompt.value = false
+  router.push({ path: '/settings/convert', query: { book: props.book.id } })
+}
+
 const runMenuAction = (action) => {
   menuOpen.value = false
+  if (action === 'convert') { convertPrompt.value = true; return }
   if (action === 'analytics') return router.push(`/analytics/${props.book.id}`)
   if (action === 'search') return router.push(`/search/${encodeURIComponent(props.book.id)}`)
   emit(action, props.book)

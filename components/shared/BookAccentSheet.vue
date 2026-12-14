@@ -20,7 +20,7 @@
 
           <header class="bac-head">
             <p id="bac-title" class="bac-title">Accent Colour</p>
-            <p class="bac-subtitle">{{ bookOnly ? 'For this book\'s page only.' : 'For every book\'s page.' }} The rest of the app keeps its accent.</p>
+            <p class="bac-subtitle">{{ bookOnly ? 'For this book only. Other books follow the app\'s accent.' : 'For every book in your library. Match Accent sets them all back to the app\'s accent.' }}</p>
           </header>
 
           <div class="bac-card bac-scope">
@@ -89,8 +89,8 @@
 </template>
 
 <script setup>
-// The accent of a book detail page: this book's own (bookOnly), or every
-// book's. `value` is the accent id shown, or null when it follows the app's.
+// A book page's own accent: for this book (bookOnly) or written to every
+// book. `value` is the accent id shown, or null when it follows the app's.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ACCENT_SWATCHES, accentLabel } from '~/utils/accentPalette'
 

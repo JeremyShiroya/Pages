@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797283134.7689643,
-    "seen": 1797283179.4094968,
+    "mtime": 1797283728.3362615,
+    "seen": 1797283793.5401356,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797283134.7669654,
-    "seen": 1797283179.4161484,
+    "mtime": 1797283728.3332088,
+    "seen": 1797283793.5470133,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797071657.3167202,
-    "seen": 1797071730.2947826,
-    "ast_hash": "083b2433c0acc82976b815d4e1f7d747",
+    "mtime": 1797283631.3519807,
+    "seen": 1797283793.6668587,
+    "ast_hash": "1e15c4d6745c2724e981c07a91318c62",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -2737,20 +2737,20 @@
   },
   "server/database/migrations/0000_add-pages-column.sql": {
     "mtime": 1778139591.9198406,
-    "seen": 1797071730.2956069,
-    "ast_hash": "",
+    "seen": 1797283862.8994102,
+    "ast_hash": "fae8f00f3932a1e5e3f11be8ea24f3ea",
     "semantic_hash": ""
   },
   "server/database/migrations/0001_naive_stark_industries.sql": {
     "mtime": 1778224044.757941,
-    "seen": 1797071730.2956133,
-    "ast_hash": "",
+    "seen": 1797283862.8994257,
+    "ast_hash": "bcb6d05640ed56e698637c15d100f6e7",
     "semantic_hash": ""
   },
   "server/database/migrations/0002_drop_content_column.sql": {
     "mtime": 1778991194.1574428,
-    "seen": 1797071730.2956192,
-    "ast_hash": "",
+    "seen": 1797283862.899434,
+    "ast_hash": "812224c49041ad46b8e8d1e772855b69",
     "semantic_hash": ""
   },
   "components/shared/BookProgressDisplay.vue": {
@@ -5503,8 +5503,8 @@
   },
   "supabase/migrations/20261124000000_cloud_backups.sql": {
     "mtime": 1795508661.807664,
-    "seen": 1797071730.296237,
-    "ast_hash": "",
+    "seen": 1797283862.9000425,
+    "ast_hash": "64e3d55245b328262131ef027e35fc55",
     "semantic_hash": ""
   },
   ".github/workflows/supabase-keepalive.yml": {
@@ -5593,14 +5593,14 @@
   },
   "supabase/migrations/20261124010000_keepalive.sql": {
     "mtime": 1795511034.2257404,
-    "seen": 1797071730.2962441,
-    "ast_hash": "",
+    "seen": 1797283862.900053,
+    "ast_hash": "2e3d4e51915a0e44588770eff351e720",
     "semantic_hash": ""
   },
   "supabase/migrations/20261124020000_backup_asset_refs.sql": {
     "mtime": 1795514704.8371067,
-    "seen": 1797071730.2962496,
-    "ast_hash": "",
+    "seen": 1797283862.9000602,
+    "ast_hash": "2a5819f6cb2121230bfbb9ed8431feff",
     "semantic_hash": ""
   },
   "utils/backupLocalData.js": {
@@ -7417,14 +7417,14 @@
   },
   "supabase/migrations/20261130000000_app_activity_stats.sql": {
     "mtime": 1796050216.8465436,
-    "seen": 1797071730.2962549,
-    "ast_hash": "",
+    "seen": 1797283862.9000664,
+    "ast_hash": "2c68256cf36a2b61c15e75a1038059a1",
     "semantic_hash": ""
   },
   "supabase/migrations/20261201000000_app_stats_admin_only.sql": {
     "mtime": 1796118177.516076,
-    "seen": 1797071730.2962599,
-    "ast_hash": "",
+    "seen": 1797283862.9000723,
+    "ast_hash": "32bdbf2f9f8bcf0527d595f19352705e",
     "semantic_hash": ""
   },
   "components/shared/WebViewUpdatePrompt.vue": {
@@ -7735,20 +7735,20 @@
   },
   "supabase/migrations/20261202000000_app_activity_stable_device.sql": {
     "mtime": 1796232299.3846781,
-    "seen": 1797071730.2962658,
-    "ast_hash": "",
+    "seen": 1797283862.9000807,
+    "ast_hash": "ec8f7cb2582409263c1be93d48daa3fa",
     "semantic_hash": ""
   },
   "components/mobile/ConvertToEpubMobile.vue": {
-    "mtime": 1797282605.1621761,
-    "seen": 1797283179.4210734,
-    "ast_hash": "6be3362c3bf322499f4c3b61fb1a53d8",
+    "mtime": 1797283449.8535256,
+    "seen": 1797283793.5538187,
+    "ast_hash": "295f2800c8745f716ba75674c6778585",
     "semantic_hash": ""
   },
   "composables/usePdfToEpub.js": {
-    "mtime": 1797282587.9872584,
-    "seen": 1797283179.4996812,
-    "ast_hash": "e20bf2ca71aade2db256534d08bbb20d",
+    "mtime": 1797283449.850986,
+    "seen": 1797283793.654402,
+    "ast_hash": "516ce43b41db630a62b17807582fab25",
     "semantic_hash": ""
   },
   "pages/settings/convert.vue": {

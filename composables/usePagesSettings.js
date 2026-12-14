@@ -10,7 +10,7 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   highlightColor: 'accent',        // reading highlights: 'accent' (follow accentColor) or an accent id
   launcherIcon: 'accent',          // home-screen launcher icon only: 'accent' or an accent id
   navAccent: 'accent',             // bottom navigation colour: 'accent' or an accent id
-  bookDetailAccent: 'accent',      // every book detail page: 'accent' (follow accentColor) or an accent id
+  bookDetailAccent: 'accent',      // LEGACY (1.3.15–1.4.0), no longer read: book pages follow accentColor unless the book has its own detailAccent
   readerZoom: 1.0,
   libraryView: 'table',
   // Books page list view: 'standard' cards, or 'minimal' cover + title rows.
