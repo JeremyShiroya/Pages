@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797286728.8909779,
-    "seen": 1797287238.2510507,
+    "mtime": 1797862557.634518,
+    "seen": 1797862598.6832047,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797286728.884915,
-    "seen": 1797287238.2572541,
+    "mtime": 1797862557.6335137,
+    "seen": 1797862598.6912801,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "components/mobile/AddBookMobile.vue": {
-    "mtime": 1797279921.7795856,
-    "seen": 1797280272.992529,
-    "ast_hash": "8f37ddfec8e235998030baffd85b5100",
+    "mtime": 1797851263.3060558,
+    "seen": 1797859776.5716982,
+    "ast_hash": "0d7a5296b621083dc9392a557d6e66b6",
     "semantic_hash": ""
   },
   "components/mobile/AnnotationListMobile.vue": {
@@ -132,9 +132,9 @@
     "semantic_hash": "cbec7466171c8f14c3a4bfd40bf538cb"
   },
   "components/mobile/BookDetailMobile.vue": {
-    "mtime": 1797286476.1872087,
-    "seen": 1797287238.2608237,
-    "ast_hash": "4150ad6d4305e5030600d518daec793e",
+    "mtime": 1797851263.3099546,
+    "seen": 1797859776.57518,
+    "ast_hash": "5dce4392b4bce870788d577eaed0d91f",
     "semantic_hash": ""
   },
   "components/mobile/BooksMobile.vue": {
@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "components/mobile/EditBookMobile.vue": {
-    "mtime": 1797070875.719573,
-    "seen": 1797071634.2649488,
-    "ast_hash": "dadf03ae8a5dd5731bc0def2796c3cc0",
+    "mtime": 1797851263.315686,
+    "seen": 1797859776.5848906,
+    "ast_hash": "2cfb00337f943dfbf324b8bb2c918352",
     "semantic_hash": ""
   },
   "components/mobile/FavouritesMobile.vue": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "components/mobile/HomeMobile.vue": {
-    "mtime": 1796233905.3702533,
-    "seen": 1796235838.4740114,
-    "ast_hash": "43f68bf534b4838fb6051132b72a9bd0",
+    "mtime": 1797851263.315686,
+    "seen": 1797859776.5906918,
+    "ast_hash": "565e77bb7281f780d34f10c04f96f91c",
     "semantic_hash": ""
   },
   "components/mobile/MobileBottomNav.vue": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "components/mobile/MobilePlayingBar.vue": {
-    "mtime": 1795714159.8323815,
-    "seen": 1795715149.8457463,
-    "ast_hash": "c930279e8e19beb0f26052c2c7b157b8",
+    "mtime": 1797851263.3263018,
+    "seen": 1797859776.5929432,
+    "ast_hash": "63bffbaf03b33003982cecc00a815fa8",
     "semantic_hash": ""
   },
   "components/mobile/MobileSettingsNav.vue": {
@@ -198,8 +198,8 @@
     "semantic_hash": ""
   },
   "components/mobile/PlaylistDetailMobile.vue": {
-    "mtime": 1795665203.802107,
-    "seen": 1795665435.1754405,
+    "mtime": 1797851263.329297,
+    "seen": 1797859776.5984688,
     "ast_hash": "4972a460bdf04f9e5729b09031203d96",
     "semantic_hash": ""
   },
@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "components/mobile/PreferencesMobile.vue": {
-    "mtime": 1796140697.3124692,
-    "seen": 1796141199.8497643,
+    "mtime": 1797851263.3323014,
+    "seen": 1797859776.6003082,
     "ast_hash": "e6261af4161c0d146f271d00aff96275",
     "semantic_hash": ""
   },
@@ -228,9 +228,9 @@
     "semantic_hash": "b1ea933a896e0ec17f08f7b3b3c54e10"
   },
   "components/mobile/ReaderMobile.vue": {
-    "mtime": 1797275714.4422588,
-    "seen": 1797277582.1272628,
-    "ast_hash": "80d324c8c64138251d92ea42cf3a2d09",
+    "mtime": 1797851263.3352983,
+    "seen": 1797859776.6135113,
+    "ast_hash": "b28807ccaeb1a32b0df6f0f6b0f37b36",
     "semantic_hash": ""
   },
   "components/mobile/ReaderNoteEditor.vue": {
@@ -252,9 +252,9 @@
     "semantic_hash": "93de9886f7b3e6115e742cc5315f2878"
   },
   "components/mobile/SeriesDetailMobile.vue": {
-    "mtime": 1796062503.9090855,
-    "seen": 1796063709.9654412,
-    "ast_hash": "6450d78fa9ad0ff925a98ec09ee2078d",
+    "mtime": 1797851263.3378136,
+    "seen": 1797859776.629169,
+    "ast_hash": "3a9e5d2d8c723fe607e96ab4746c5150",
     "semantic_hash": ""
   },
   "components/mobile/SeriesMobile.vue": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "components/mobile/SettingsMobile.vue": {
-    "mtime": 1797275953.492045,
-    "seen": 1797277582.1298642,
-    "ast_hash": "b957814495f6f2a67f7008286a9ccdee",
+    "mtime": 1797863352.0961127,
+    "seen": 1797863708.1835537,
+    "ast_hash": "8e54f14c294b20263a4d5e8ac62b3445",
     "semantic_hash": ""
   },
   "components/mobile/SettingsStorageMobile.vue": {
@@ -282,15 +282,15 @@
     "semantic_hash": ""
   },
   "components/shared/AddBookComp.vue": {
-    "mtime": 1797279926.1057036,
-    "seen": 1797280273.0098839,
-    "ast_hash": "6bd27f9507a5312a9be64d163971be37",
+    "mtime": 1797851263.3428366,
+    "seen": 1797859776.6607141,
+    "ast_hash": "8acba3836faa8dddc3c25c58d4fc042f",
     "semantic_hash": ""
   },
   "components/shared/AddToPlaylistModal.vue": {
-    "mtime": 1796232717.257174,
-    "seen": 1796235838.4820457,
-    "ast_hash": "f9c28ad996ff20e4801182f819fba52f",
+    "mtime": 1797851263.345579,
+    "seen": 1797859776.660727,
+    "ast_hash": "7be7eecbd2e0f590d74e8443d57c167f",
     "semantic_hash": ""
   },
   "components/shared/AppUpdateModal.vue": {
@@ -318,8 +318,8 @@
     "semantic_hash": ""
   },
   "components/shared/BookGroupDetail.vue": {
-    "mtime": 1796385124.5975342,
-    "seen": 1796386241.8822992,
+    "mtime": 1797851263.345579,
+    "seen": 1797859776.694103,
     "ast_hash": "a0ef79ac1d7fc7dccee606975afb9b9a",
     "semantic_hash": ""
   },
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "components/shared/CoverImageModal.vue": {
-    "mtime": 1797069988.8995929,
-    "seen": 1797071634.2980232,
-    "ast_hash": "7271d6eb07664841f7c7827e3f481083",
+    "mtime": 1797851263.345579,
+    "seen": 1797859776.7032714,
+    "ast_hash": "9e84c7b3ecc20cff0b14b844eca6fc83",
     "semantic_hash": ""
   },
   "components/shared/DeleteConfirmModal.vue": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "components/shared/EditBookComp.vue": {
-    "mtime": 1797070875.7260945,
-    "seen": 1797071634.2998533,
-    "ast_hash": "52d5a4905b22d6ad0e55d3d2d69f37e0",
+    "mtime": 1797851263.345579,
+    "seen": 1797859776.7086937,
+    "ast_hash": "aa2ff2d60f0db3ca3068a6c6336786de",
     "semantic_hash": ""
   },
   "components/shared/EmptyState.vue": {
@@ -384,10 +384,10 @@
     "semantic_hash": "25ba0fb920e5a43e0252e480411538be"
   },
   "components/shared/HomeBookRailCard.vue": {
-    "mtime": 1783267710.6745937,
-    "seen": 1789126705.9274175,
-    "ast_hash": "0ced686b7fe7417d2dbbbaccd3316ed5",
-    "semantic_hash": "0ced686b7fe7417d2dbbbaccd3316ed5"
+    "mtime": 1797851263.358173,
+    "seen": 1797859776.7152917,
+    "ast_hash": "75b4122f5e3fe1e01ed2dfa43b2d54d6",
+    "semantic_hash": ""
   },
   "components/shared/HomeComp.vue": {
     "mtime": 1789215331.7457588,
@@ -396,8 +396,8 @@
     "semantic_hash": ""
   },
   "components/shared/HomeContinueReadingCard.vue": {
-    "mtime": 1795738784.8093731,
-    "seen": 1795739309.6057162,
+    "mtime": 1797851263.3603077,
+    "seen": 1797859776.7168648,
     "ast_hash": "33855967de0cba2daa4354b2e8476593",
     "semantic_hash": ""
   },
@@ -408,8 +408,8 @@
     "semantic_hash": "c31ca18fb8a369d60046f3d48c933878"
   },
   "components/shared/LibraryBookCard.vue": {
-    "mtime": 1797286476.182209,
-    "seen": 1797287238.2839644,
+    "mtime": 1797851263.362821,
+    "seen": 1797859776.7183585,
     "ast_hash": "7d9edef5916bf913992bc69bded85c15",
     "semantic_hash": ""
   },
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "components/shared/PlayingBar.vue": {
-    "mtime": 1797070865.1877768,
-    "seen": 1797071634.3133101,
-    "ast_hash": "4b824e2480ae6954071c26dce586266f",
+    "mtime": 1797851263.3648322,
+    "seen": 1797859776.7286918,
+    "ast_hash": "305656421b2f46981bc8f1959265a6b2",
     "semantic_hash": ""
   },
   "components/shared/PlaylistComp.vue": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "components/shared/SeriesCollageCard.vue": {
-    "mtime": 1795519137.3249257,
-    "seen": 1795519501.7527122,
-    "ast_hash": "89eafc2892da1e43ff42b6c6e2e2fc81",
+    "mtime": 1797851263.3678324,
+    "seen": 1797859776.740447,
+    "ast_hash": "fc68fc1f6f408c5f5359a81eba8f0ac7",
     "semantic_hash": ""
   },
   "components/shared/SeriesComp.vue": {
@@ -1032,15 +1032,15 @@
     "semantic_hash": ""
   },
   "nuxt.config.ts": {
-    "mtime": 1796235461.739517,
-    "seen": 1796235838.5740116,
+    "mtime": 1797851263.377926,
+    "seen": 1797859777.2349815,
     "ast_hash": "5b5170069a5e60c83996151973dc9194",
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797287193.152228,
-    "seen": 1797287238.3479965,
-    "ast_hash": "2c9330a3e8479e36372dc6cbe134eed4",
+    "mtime": 1797863520.7382903,
+    "seen": 1797863708.269532,
+    "ast_hash": "9160c937639ddf65a4e1a030e2c410fe",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -1128,8 +1128,8 @@
     "semantic_hash": ""
   },
   "pages/reader/[id].vue": {
-    "mtime": 1797279181.4037254,
-    "seen": 1797279718.2224338,
+    "mtime": 1797851263.3825767,
+    "seen": 1797859777.2948782,
     "ast_hash": "4a98dbe9790037ba7fc337ca8bcdb959",
     "semantic_hash": ""
   },
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "tests/settingsPages.test.js": {
-    "mtime": 1796246750.4813418,
-    "seen": 1796247004.582296,
-    "ast_hash": "245738bf1ef05d1fb950b8e40de6e18a",
+    "mtime": 1797863369.876576,
+    "seen": 1797863708.336721,
+    "ast_hash": "4f3c93b48ebca8bc790b3a385731dc5b",
     "semantic_hash": ""
   },
   "tests/shareApp.test.js": {
@@ -1842,9 +1842,9 @@
     "semantic_hash": ""
   },
   "components/tablet/BooksDesktop.vue": {
-    "mtime": 1797070865.1927927,
-    "seen": 1797071634.3371906,
-    "ast_hash": "6763deda95f2ab538289d3de1cd4cf9c",
+    "mtime": 1797851263.370845,
+    "seen": 1797859776.7731957,
+    "ast_hash": "c3e322faa90bf80b96eb245e2102d45a",
     "semantic_hash": ""
   },
   "components/tablet/FavouritesDesktop.vue": {
@@ -1854,9 +1854,9 @@
     "semantic_hash": ""
   },
   "components/tablet/HomeDesktop.vue": {
-    "mtime": 1796326340.6376543,
-    "seen": 1796326873.2463543,
-    "ast_hash": "e19bbb7eb6ae30cbb9dfacd294aa97a0",
+    "mtime": 1797851263.372848,
+    "seen": 1797859776.7772584,
+    "ast_hash": "2609690425f9b99ec3678bd9d4dba57c",
     "semantic_hash": ""
   },
   "components/tablet/PlaylistsDesktop.vue": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "components/tablet/SettingsDesktop.vue": {
-    "mtime": 1797275953.9798746,
-    "seen": 1797277582.1651487,
-    "ast_hash": "46101a849fce2881a50765320ec20863",
+    "mtime": 1797863359.8498142,
+    "seen": 1797863708.2127845,
+    "ast_hash": "0f74f940bd915341676075661f142072",
     "semantic_hash": ""
   },
   "components/tablet/Sidebar.vue": {
@@ -2737,19 +2737,19 @@
   },
   "server/database/migrations/0000_add-pages-column.sql": {
     "mtime": 1778139591.9198406,
-    "seen": 1797283862.8994102,
+    "seen": 1797287267.8937693,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "server/database/migrations/0001_naive_stark_industries.sql": {
     "mtime": 1778224044.757941,
-    "seen": 1797283862.8994257,
+    "seen": 1797287267.8937733,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "server/database/migrations/0002_drop_content_column.sql": {
     "mtime": 1778991194.1574428,
-    "seen": 1797283862.899434,
+    "seen": 1797287267.893777,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -3084,9 +3084,9 @@
     "semantic_hash": ""
   },
   "pages/analytics/[id].vue": {
-    "mtime": 1797070599.2122526,
-    "seen": 1797071634.435298,
-    "ast_hash": "2befbe155161649d53253aa365c42638",
+    "mtime": 1797851263.3825767,
+    "seen": 1797859777.2430842,
+    "ast_hash": "2c0d0e2d9fc71e0b38cb96ab9a925d8e",
     "semantic_hash": ""
   },
   "pages/editprofilepage.vue": {
@@ -5503,7 +5503,7 @@
   },
   "supabase/migrations/20261124000000_cloud_backups.sql": {
     "mtime": 1795508661.807664,
-    "seen": 1797283862.9000425,
+    "seen": 1797287267.8940005,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -5526,9 +5526,9 @@
     "semantic_hash": ""
   },
   "composables/usePagesSettings.js": {
-    "mtime": 1797286231.835737,
-    "seen": 1797287238.3342836,
-    "ast_hash": "cd28ff76e6129b2551301f3879d40c25",
+    "mtime": 1797851263.377926,
+    "seen": 1797859777.098958,
+    "ast_hash": "b0369c8b802f6f1abdd81b1958e3778a",
     "semantic_hash": ""
   },
   "composables/usePagesSettings.test.js": {
@@ -5593,13 +5593,13 @@
   },
   "supabase/migrations/20261124010000_keepalive.sql": {
     "mtime": 1795511034.2257404,
-    "seen": 1797283862.900053,
+    "seen": 1797287267.8940048,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "supabase/migrations/20261124020000_backup_asset_refs.sql": {
     "mtime": 1795514704.8371067,
-    "seen": 1797283862.9000602,
+    "seen": 1797287267.8940074,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -5808,9 +5808,9 @@
     "semantic_hash": ""
   },
   "components/shared/BookActionSheet.vue": {
-    "mtime": 1797286476.179074,
-    "seen": 1797287238.2778761,
-    "ast_hash": "fe30cfb8f3357ee94a3fcfe57c8aff45",
+    "mtime": 1797851263.345579,
+    "seen": 1797859776.6940856,
+    "ast_hash": "a082fb3875bed260470b8c7d8df71cbf",
     "semantic_hash": ""
   },
   "pages/settings/preferences/book-format.vue": {
@@ -5856,9 +5856,9 @@
     "semantic_hash": ""
   },
   "components/mobile/ListenScreenPreferencesMobile.vue": {
-    "mtime": 1795742887.2740467,
-    "seen": 1795744706.6976762,
-    "ast_hash": "7e8ef1e3bac18204b4f73935799215df",
+    "mtime": 1797851263.315686,
+    "seen": 1797859776.5907288,
+    "ast_hash": "b94e1c3e80b48cd0448e12a9445f8a42",
     "semantic_hash": ""
   },
   "composables/useNarratorActivity.js": {
@@ -7266,9 +7266,9 @@
     "semantic_hash": ""
   },
   "components/mobile/ListenOrbIntroModal.vue": {
-    "mtime": 1796232717.2385652,
-    "seen": 1796235838.474017,
-    "ast_hash": "866ce2ffe4a83d0c9806c8e1da985b18",
+    "mtime": 1797851263.315686,
+    "seen": 1797859776.5907118,
+    "ast_hash": "ae4f9f053c46e8a570d846fae91be65b",
     "semantic_hash": ""
   },
   "public/images/Orbs/liam.webp": {
@@ -7417,13 +7417,13 @@
   },
   "supabase/migrations/20261130000000_app_activity_stats.sql": {
     "mtime": 1796050216.8465436,
-    "seen": 1797283862.9000664,
+    "seen": 1797287267.8940105,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "supabase/migrations/20261201000000_app_stats_admin_only.sql": {
     "mtime": 1796118177.516076,
-    "seen": 1797283862.9000723,
+    "seen": 1797287267.8940132,
     "ast_hash": "",
     "semantic_hash": ""
   },
@@ -7735,14 +7735,14 @@
   },
   "supabase/migrations/20261202000000_app_activity_stable_device.sql": {
     "mtime": 1796232299.3846781,
-    "seen": 1797283862.9000807,
+    "seen": 1797287267.8940167,
     "ast_hash": "",
     "semantic_hash": ""
   },
   "components/mobile/ConvertToEpubMobile.vue": {
-    "mtime": 1797286476.1905174,
-    "seen": 1797287238.2623153,
-    "ast_hash": "2285c1009595019f55d8792fcc0e4a90",
+    "mtime": 1797851263.3109474,
+    "seen": 1797859776.5848708,
+    "ast_hash": "612b4cadbfe99a5f2a54b7a14d3f16c9",
     "semantic_hash": ""
   },
   "composables/usePdfToEpub.js": {
@@ -7764,9 +7764,9 @@
     "semantic_hash": ""
   },
   "utils/pdfToEpub.js": {
-    "mtime": 1797282561.582968,
-    "seen": 1797283179.5850055,
-    "ast_hash": "16fd6f8f2095ed206e0455af027e913e",
+    "mtime": 1797857226.609712,
+    "seen": 1797859777.7759275,
+    "ast_hash": "71531601600697617fe5316fb5d2dcc8",
     "semantic_hash": ""
   },
   "composables/useChunkSpans.crossBlock.test.js": {
@@ -7797,6 +7797,48 @@
     "mtime": 1797286442.5097742,
     "seen": 1797287238.4219208,
     "ast_hash": "0b3b91da8a68f326d88318d665b7f8a3",
+    "semantic_hash": ""
+  },
+  "pages/settings/support.vue": {
+    "mtime": 1797863369.5423992,
+    "seen": 1797863708.284031,
+    "ast_hash": "bbfebb77fbb13eeeaec39e178e4980ea",
+    "semantic_hash": ""
+  },
+  "tests/pdfToEpubParagraphs.test.js": {
+    "mtime": 1797857299.5184548,
+    "seen": 1797859777.6675107,
+    "ast_hash": "7cc35c4a65ed07eef4382ce9d53b207d",
+    "semantic_hash": ""
+  },
+  "utils/ligatureRepair.js": {
+    "mtime": 1797856681.7609518,
+    "seen": 1797859777.7551458,
+    "ast_hash": "6f437386018ffe865038fcb3c5895c25",
+    "semantic_hash": ""
+  },
+  "utils/ligatureWords.js": {
+    "mtime": 1797856610.2058802,
+    "seen": 1797859777.755167,
+    "ast_hash": "5cf9114f21ccd026e0d279b3a360ba07",
+    "semantic_hash": ""
+  },
+  "utils/supportConfig.js": {
+    "mtime": 1797863352.0951142,
+    "seen": 1797863708.3488367,
+    "ast_hash": "dd7813684230f6ff673ab3a2c4e4e401",
+    "semantic_hash": ""
+  },
+  "composables/useSupportAvailability.js": {
+    "mtime": 1797863351.906202,
+    "seen": 1797863708.2651372,
+    "ast_hash": "20327bf10c79c78ee48426f5deb74490",
+    "semantic_hash": ""
+  },
+  "support.json": {
+    "mtime": 1797863351.7914717,
+    "seen": 1797863708.3218014,
+    "ast_hash": "56f22d4a427108f4f91a299a5e9bf5d0",
     "semantic_hash": ""
   }
 }

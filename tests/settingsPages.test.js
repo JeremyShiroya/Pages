@@ -226,3 +226,30 @@ describe('hidden books screen', () => {
     expect(storage).not.toContain('PDF files')
   })
 })
+
+describe('support the project', () => {
+  test('settings link to the support page, which reads its links from one config', async () => {
+    expect(existsSync(resolve(root, 'pages/settings/support.vue'))).toBe(true)
+    expect(read('components/mobile/SettingsMobile.vue')).toContain("to: '/settings/support'")
+    expect(read('components/tablet/SettingsDesktop.vue')).toContain("to: '/settings/support'")
+    const page = read('pages/settings/support.vue')
+    expect(page).toContain('SUPPORT_CONFIG')
+    expect(page).toContain('MobileSettingsNav')
+    const { supportOptionsAvailable } = await import('../utils/supportConfig.js')
+    expect(supportOptionsAvailable({ paystackUrl: '', mpesaNumber: '' })).toBe(false)
+    expect(supportOptionsAvailable({ paystackUrl: '', mpesaNumber: '0700 000 000' })).toBe(true)
+  })
+
+  test('support stays hidden until support.json in the repo switches it on', async () => {
+    const { parseSupportStatus } = await import('../composables/useSupportAvailability.js')
+    expect(parseSupportStatus({ supportEnabled: true })).toBe(true)
+    expect(parseSupportStatus({ supportEnabled: 'true' })).toBe(false)
+    expect(parseSupportStatus(null)).toBe(false)
+    expect(JSON.parse(read('support.json'))).toHaveProperty('supportEnabled')
+    expect(read('components/mobile/SettingsMobile.vue')).toContain('supportEnabled.value ?')
+    expect(read('components/tablet/SettingsDesktop.vue')).toContain('supportEnabled.value ?')
+    expect(read('pages/settings/support.vue')).toContain("router.replace('/settings')")
+    const { SUPPORT_CONFIG } = await import('../utils/supportConfig.js')
+    expect(SUPPORT_CONFIG.statusUrl).toMatch(/raw\.githubusercontent\.com\/JeremyShiroya\/Pages\/master\/support\.json$/)
+  })
+})

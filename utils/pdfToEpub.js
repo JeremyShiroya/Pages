@@ -28,7 +28,9 @@
 //   renderEpubFiles  pure  — sections → XHTML / OPF / nav / NCX strings
 // packageEpub (JSZip) zips it. usePdfToEpub.js wires the browser pieces.
 
-export const PDF_EPUB_VERSION = 1
+import { hasLigatureGaps, repairLigatures, repairLigaturesInHtml } from './ligatureRepair.js'
+
+export const PDF_EPUB_VERSION = 2
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Small helpers
@@ -62,6 +64,28 @@ function weightedMode(entries) {
     if (weight > bestWeight) { best = value; bestWeight = weight }
   }
   return best
+}
+
+// The smallest value (rounded to `step`) that at least `share` of the values
+// sit at, counting neighbours one step either side — or null.
+function smallestCommon(values, share, step) {
+  if (!values.length) return null
+  const counts = new Map()
+  for (const value of values) {
+    const key = Math.round(value / step) * step
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  const keys = [...counts.keys()].sort((a, b) => a - b)
+  const need = Math.max(2, values.length * share)
+  for (const key of keys) {
+    const near = counts.get(key) + (counts.get(key - step) || 0) + (counts.get(key + step) || 0)
+    if (near >= need) {
+      // The best-populated of the key and its upper neighbour (a cluster's
+      // edge is a stray value off its centre).
+      return (counts.get(key + step) || 0) > counts.get(key) ? key + step : key
+    }
+  }
+  return null
 }
 
 export const escapeXml = (value) => String(value ?? '')
@@ -251,7 +275,26 @@ export function buildLines(runs) {
       target.anchorY = run.y
     }
   }
-  return lines.map(finishLine).filter((line) => line.text.trim().length > 0)
+  const finished = lines.map(finishLine).filter((line) => line.text.trim().length > 0)
+  // A note marker raised higher than the tolerance above ("Court.⁷") came out
+  // as a line of its own: it belongs to the line it sits just above the
+  // baseline of, at that line's end or within it.
+  const hosts = new Set()
+  const out = []
+  for (const line of finished) {
+    const marker = line.text.length <= 6 && line.runs.length <= 3
+      && finished.find((host) => host !== line && host.text.length > 6
+        && host.size * 0.85 >= line.size
+        && host.base - line.base > 0 && host.base - line.base <= host.size * 0.75
+        && line.left >= host.left - 1 && line.left <= host.right + host.size * 1.5)
+    if (marker) {
+      marker.runs.push(...line.runs)
+      hosts.add(marker)
+      continue
+    }
+    out.push(line)
+  }
+  return out.map((line) => (hosts.has(line) ? finishLine({ runs: line.runs }) : line))
 }
 
 function finishLine(raw) {
@@ -556,9 +599,12 @@ function documentStats(pages) {
       gapsBySize.get(key).push(round(gap, 0))
     }
   }
+  // The leading is the SMALLEST common gap: in a book of short paragraphs with
+  // space between them, the gap between paragraphs can outnumber the gap
+  // between a paragraph's own lines.
   const leadBySize = new Map()
   for (const [size, gaps] of gapsBySize) {
-    leadBySize.set(size, weightedMode(gaps.map((gap) => [gap, 1])))
+    leadBySize.set(size, smallestCommon(gaps, 0.15, 1) ?? weightedMode(gaps.map((gap) => [gap, 1])))
   }
   const lead = (size) => {
     const key = round(size, 1)
@@ -816,7 +862,10 @@ function makeContext(lines, fallback) {
   const body = lines.filter((line) => Math.abs(line.size - fallback.bodySize) < 0.6 && !line.bullet)
   const source = body.length >= (fallback.minLines || 3) ? body : (fallback.minLines ? [] : lines)
   if (!source.length) return { ...fallback }
-  let left = weightedMode(source.map((line) => [round(line.left, 0), line.text.length]))
+  // The margin is the LEFTMOST edge a good share of lines start at: on a page
+  // of short dialogue, more lines can start at the paragraph indent.
+  let left = smallestCommon(source.map((line) => line.left), 0.15, 1)
+    ?? weightedMode(source.map((line) => [round(line.left, 0), line.text.length]))
   // Ragged-right text: the margin is where the LONGEST lines stop.
   let right = percentile(source.map((line) => line.right), 0.98)
   // A page that is mostly indented text (a page of quotes) still has its
@@ -826,7 +875,75 @@ function makeContext(lines, fallback) {
     // …and so its right margin is the document's too.
     if (fallback.right) right = Math.max(right, fallback.right)
   }
-  return { ...fallback, left, right }
+  // Justified text: most lines end exactly at the margin, so a line that
+  // doesn't is a paragraph's last.
+  const atRight = source.filter((line) => Math.abs(line.right - right) < 1.5).length
+  const justified = source.length >= 8 ? atRight >= source.length * 0.45 : !!fallback.justified
+  // Right edges at least three lines end at: the margin, and the right side of
+  // any block indented on both sides.
+  const edgeCounts = new Map()
+  for (const line of source) {
+    const key = Math.round(line.right)
+    edgeCounts.set(key, (edgeCounts.get(key) || 0) + 1)
+  }
+  const rightEdges = [...edgeCounts].filter(([key, count]) => count + (edgeCounts.get(key - 1) || 0) + (edgeCounts.get(key + 1) || 0) >= Math.max(3, source.length * 0.1)).map(([key]) => key)
+  // This page's own leading: a page can be set looser than the rest (a
+  // stretched page, a looser chapter).
+  const sorted = [...source].sort((a, b) => a.base - b.base)
+  const gaps = []
+  for (let i = 1; i < sorted.length; i += 1) {
+    const gap = sorted[i].base - sorted[i - 1].base
+    if (gap >= sorted[i].size * 0.9 && gap <= sorted[i].size * 2.2) gaps.push(gap)
+  }
+  const lead = source.length >= 8 ? smallestCommon(gaps, 0.3, 1) : null
+  return { ...fallback, left, right, justified, rightEdges: rightEdges.length ? rightEdges : [right], lead }
+}
+
+// The book's first-line paragraph indent (0 for block paragraphs): the one
+// small offset from the margin that a good share of body lines start at.
+// Novels indent every paragraph's first line; a book of block paragraphs has
+// only the odd quote indented.
+function paragraphIndent(pages, pageContext, stats) {
+  const counts = new Map()
+  // Per indent: how often the line after it (when there is one, same page)
+  // goes back to the margin — what a first-line indent does, and the lines of
+  // a block indented on both sides don't.
+  const followed = new Map()
+  let body = 0
+  for (const page of pages) {
+    const ctx = pageContext.get(page.number)
+    const sorted = page.lines.filter((line) => Math.abs(line.size - stats.bodySize) < 0.6 && !line.bullet).sort((a, b) => a.base - b.base)
+    for (const [i, line] of sorted.entries()) {
+      body += 1
+      const offset = line.left - ctx.left
+      if (offset < line.size * 0.4 || offset > line.size * 4) continue
+      const key = Math.round(offset * 2) / 2
+      counts.set(key, (counts.get(key) || 0) + 1)
+      const next = sorted[i + 1]
+      if (next && next.base - line.base < line.size * 2.2) {
+        const entry = followed.get(key) || { total: 0, margin: 0 }
+        entry.total += 1
+        if (Math.abs(next.left - ctx.left) < 1.5) entry.margin += 1
+        followed.set(key, entry)
+      }
+    }
+  }
+  const near = (map, key, pick) => [key - 0.5, key, key + 0.5].reduce((sum, k) => sum + (map.has(k) ? pick(map.get(k)) : 0), 0)
+  // Neighbouring half-points are the same indent measured a hair apart. Some
+  // books use more than one (a stylesheet's indent in ems under different
+  // paragraph classes), so every well-used one counts.
+  const clusters = [...counts.keys()].map((key) => {
+    const total = near(followed, key, (e) => e.total)
+    return { key, near: near(counts, key, (c) => c), margin: total ? near(followed, key, (e) => e.margin) / total : 1 }
+  }).filter((c) => c.margin >= 0.3).sort((a, b) => b.near - a.near)
+  if (!clusters.length || clusters[0].near < 20 || clusters[0].near < body * 0.08) return []
+  const picked = []
+  for (const cluster of clusters) {
+    if (cluster.near < Math.max(20, body * 0.03)) break
+    if (picked.some((key) => Math.abs(key - cluster.key) < 1.5)) continue
+    picked.push(cluster.key)
+  }
+  return picked
 }
 
 function headingStyleOf(line) {
@@ -874,7 +991,11 @@ export function structureBook(doc) {
       let text = ''
       for (let span = 0; span < 3 && i + span < candidates.length; span += 1) {
         const line = candidates[i + span].line
-        if (span > 0 && headingStyleOf(line) !== headingStyleOf(candidates[i].line)) break
+        // A heading's lines share a style — except a display pair ("CHAPTER
+        // ONE" over "ORKA"), both set larger than the text.
+        const display = (l) => l.size >= stats.bodySize * 1.12
+        if (span > 0 && headingStyleOf(line) !== headingStyleOf(candidates[i].line) && !(display(line) && display(candidates[i].line))) break
+        if (span > 0 && line.top - candidates[i + span - 1].line.bottom > line.size * 2.5) break
         text = text ? `${text} ${line.text}` : line.text
         const key = normalizeKey(text)
         if (key === wanted || key.endsWith(` ${wanted}`) || (key.endsWith(wanted) && key.length - wanted.length < 16)) {
@@ -909,12 +1030,15 @@ export function structureBook(doc) {
     if (outlineHeadings.has(line)) return true
     if (line.math || line.bullet) return false
     const text = line.text.trim()
+    // A bare chapter number set in display type ("1", "XII") is a heading.
+    if (/^(\d{1,3}|[IVXLC]{1,7})$/.test(text) && line.size >= stats.bodySize * 1.4) return true
     if (!LETTERS.test(text) || text.length > 110) return false
     if (/[.,;:]$/.test(text) && !/\.\.\.$/.test(text)) return false
     if (hasOutline) {
       // With an outline, everything else that is a heading is set in the
       // outline headings' typeface.
-      return headingFonts.has(line.fontKey) && (line.bold || line.size >= stats.bodySize * 1.12)
+      // …and display type well above the text size is a heading in any face.
+      return (headingFonts.has(line.fontKey) && (line.bold || line.size >= stats.bodySize * 1.12)) || (line.size >= stats.bodySize * 1.4 && text.length < 80)
     }
     if (line.size >= stats.bodySize * 1.12) return true
     return line.bold && line.fontKey !== stats.bodyFont && text.length < 70 && ctx !== null
@@ -941,6 +1065,9 @@ export function structureBook(doc) {
     itemsByPage.get(page.number).filter((item) => item.kind === 'line' && !item.box).map((item) => item.line),
     { ...docContext, minLines: 8 },
   )]))
+
+  stats.paraIndents = paragraphIndent(pages, pageContext, stats)
+  stats.paraIndent = stats.paraIndents[0] || 0
 
   const env = { stats, outlineHeadings, isHeadingCandidate, headingSizes, hasOutline, pageContext, docContext }
 
@@ -1020,12 +1147,33 @@ function flowBlocks(items, env, contextFor, { aside = false, index = false } = {
   let dd = null // current entry's description { textLeft, paras, para }
   const consumed = new Set()
 
+  // Prose set in a block indented on both sides (a parable, a letter) keeps
+  // its own first-line indents: its paragraphs are paragraphs, not quotes.
+  let regionLeft = null
+  const inRegion = (block, ctx) => {
+    const lines = block.lines
+    if (!stats.paraIndent || !lines) return block
+    const near = (a, b) => Math.abs(a - b) < 1.5
+    if (block.type === 'quote' || block.type === 'p') {
+      if (lines.length >= 2 && isParaIndent(lines[0].left - lines[1].left, stats) && lines[1].left > ctx.left + 2) {
+        regionLeft = lines[1].left
+        return { ...block, type: 'p' }
+      }
+      if (block.type === 'quote' && regionLeft !== null
+        && (isParaIndent(lines[0].left - regionLeft, stats) || (lines.length > 1 && near(lines[1].left, regionLeft)))) {
+        return { ...block, type: 'p' }
+      }
+    }
+    if (block.type === 'p' && Math.min(...lines.map((line) => line.left)) < ctx.left + 2) regionLeft = null
+    return block
+  }
   const flushPara = () => {
     if (!para) return
     if (dd) {
       dd.paras.push(para.lines)
     } else {
-      out.push(classifyParagraph(para, contextFor(para.lines[0].pageNumber ?? para.page), stats, { index }))
+      const ctx = contextFor(para.lines[0].pageNumber ?? para.page)
+      out.push(inRegion(classifyParagraph(para, ctx, stats, { index }), ctx))
     }
     para = null
   }
@@ -1098,8 +1246,11 @@ function flowBlocks(items, env, contextFor, { aside = false, index = false } = {
     const ctx = contextFor(item.page)
     const lead = stats.lead(line.size)
 
-    // ── Headings
-    if (env.isHeadingCandidate(line, ctx)) {
+    // ── Headings (a full-measure lead-in line that the text runs on from is
+    // the start of a paragraph, not a heading)
+    const nextLine = items[i + 1]?.kind === 'line' && items[i + 1].page === item.page ? items[i + 1].line : null
+    const leadInLine = !env.outlineHeadings.has(line) && nextLine && isLeadIn(line, nextLine, ctx, stats)
+    if (!leadInLine && env.isHeadingCandidate(line, ctx)) {
       closeAll()
       const headingLines = [line]
       const outlined = env.outlineHeadings.get(line)
@@ -1219,7 +1370,14 @@ function flowBlocks(items, env, contextFor, { aside = false, index = false } = {
     }
 
     // ── Paragraphs
-    if (para && continuesParagraph(para, line, item, ctx, stats, { index })) {
+    // The gap down to the next line of this size on the page: an even run of
+    // gaps is one block's leading, however loose.
+    let nextGap = null
+    for (let k = i + 1; k < items.length && items[k].page === item.page; k += 1) {
+      if (items[k].kind !== 'line') break
+      if (Math.abs(items[k].line.size - line.size) < 0.3) { nextGap = items[k].line.base - line.base; break }
+    }
+    if (para && continuesParagraph(para, line, item, ctx, stats, { index, nextGap, prevCtx: contextFor(para.lines.at(-1).pageNumber ?? para.page) })) {
       para.lines.push(line)
       continue
     }
@@ -1233,48 +1391,124 @@ function flowBlocks(items, env, contextFor, { aside = false, index = false } = {
 // Ragged-right text breaks a line early whenever the next word does not fit,
 // so "full" means: the next line's first word would not have fitted in the
 // space left at the end of this one.
-function lineWasFull(prev, next, ctx) {
+// `slack` (in ems) widens the benefit of the doubt: the estimate of a word's
+// width from its share of the line's characters is rough.
+// `stretch` widens the estimate itself, for ragged text where a short line
+// is the only evidence.
+function lineWasFull(prev, next, ctx, slack = 0.25, stretch = 1) {
   const room = ctx.right - prev.right
   if (room < prev.size * 1.2) return true
   const text = next.text || ''
   const firstWord = (text.match(/^\S+/) || [''])[0]
   const width = Math.max(1, next.right - next.left)
   const wordWidth = (firstWord.length / Math.max(1, text.length)) * width
-  return wordWidth + prev.size * 0.25 > room
+  return wordWidth * stretch + prev.size * slack > room
 }
 
-function continuesParagraph(para, line, item, ctx, stats, { index = false } = {}) {
+// A line ending at one of the right edges several lines of its page share (the
+// page's margin, or the right side of an indented block).
+const reachesEdge = (line, ctx) => (ctx.rightEdges || [ctx.right]).some((edge) => Math.abs(line.right - edge) < 1.5)
+
+// A first line in another size that runs the full measure, followed at the
+// margin by a text-size line close below: the opening of a paragraph.
+function isLeadIn(first, next, ctx, stats) {
+  if (Math.abs(next.size - stats.bodySize) >= 0.6 || Math.abs(first.size - stats.bodySize) < 0.6) return false
+  if (first.size > stats.bodySize * 1.6 || next.bullet) return false
+  const full = reachesEdge(first, ctx) || first.right >= ctx.right - first.size * 1.5
+  const gap = next.base - first.base
+  return full && Math.abs(next.left - ctx.left) < 2.5 && gap > 0 && gap <= Math.max(first.size, next.size) * 1.9
+}
+
+// A line set at the book's first-line paragraph indent.
+const isParaIndent = (offset, stats) => (stats.paraIndents || []).some((indent) => Math.abs(offset - indent) < 1.5)
+const atParaIndent = (line, ctx, stats) => isParaIndent(line.left - ctx.left, stats)
+
+// Where a paragraph's wrapped lines start, relative to its page's margin: its
+// second line, or for a one-line paragraph that opened at the book's indent,
+// the margin itself.
+function paraTextOffset(para, ctx, stats) {
+  const first = para.lines[0]
+  if (para.lines.length > 1) return para.lines[1].left - ctx.left
+  return atParaIndent(first, ctx, stats) ? 0 : first.left - ctx.left
+}
+
+// The right edge a paragraph's lines run to: the page's, less the left indent
+// of an indented block (block quotes are indented on both sides).
+const blockRight = (para, ctx, stats) => ctx.right - Math.max(0, paraTextOffset(para, ctx, stats))
+
+function continuesParagraph(para, line, item, ctx, stats, { index = false, prevCtx = ctx, nextGap = null } = {}) {
   const prev = para.lines.at(-1)
   const size = line.size
-  if (Math.abs(line.size - prev.size) > 0.6) return false
+  // A paragraph whose first line is set in small capitals or a larger size
+  // (a chapter's lead-in) carries on in the text size from the margin.
+  const leadIn = para.lines.length === 1 && item.page === prev.pageNumber && isLeadIn(prev, line, ctx, stats)
+  if (Math.abs(line.size - prev.size) > 0.6 && !leadIn) return false
   if (line.bullet) return false
+  if (leadIn) return true
   // An index entry's wrapped lines hang deeper than the entry itself.
   if (index && item.page !== prev.pageNumber) return line.left > para.lines[0].left + size * 0.6
   if (item.page !== prev.pageNumber) {
     // Across a page break: the previous line ran to the margin and this one
-    // starts where that paragraph's lines start.
-    const textLeft = para.lines.length > 1 ? para.lines[1].left : para.lines[0].left
-    const full = lineWasFull(prev, line, ctx)
-    return full && Math.abs(line.left - textLeft) < 2.5 && !/[.!?:]["”’)]?$/.test(prev.text)
+    // starts where that paragraph's lines start (each page measured against
+    // its own margins — facing pages are often offset).
+    const offset = paraTextOffset(para, prevCtx, stats)
+    const right = { right: blockRight(para, prevCtx, stats) }
+    const endsSentence = /[.!?:…]["”’)]?$/.test(prev.text)
+    // Same place on the page, or the same place relative to each page's own
+    // margin (facing pages offset).
+    const sameSpot = Math.abs(line.left - (prevCtx.left + offset)) < 2.5 || Math.abs(line.left - ctx.left - offset) < 2.5
+    if (!sameSpot) return false
+    // With indented paragraphs a new one is indented, so a line at the text
+    // edge continues even after a full stop — unless that stop ended a line
+    // that was plainly short (the paragraph before a scene break, whose first
+    // paragraph is set flush).
+    if (stats.paraIndent > 0) return !(endsSentence && !lineWasFull(prev, line, right, 1.2))
+    // Without, a full stop at the foot of a page usually ends the paragraph.
+    return lineWasFull(prev, line, right) && !endsSentence
   }
   const gap = line.base - prev.base
-  const lead = stats.lead(size)
-  if (gap > lead * 1.22 + 0.5 || gap < 0) return false
+  const docLead = stats.lead(size)
+  const lead = Math.abs(size - stats.bodySize) < 0.6 && ctx.lead > docLead && ctx.lead <= docLead * 1.25 ? ctx.lead : docLead
+  // Text set apart in a different size (an on-screen message, an extract) has
+  // leading of its own: the same gap above and below this line, or as between
+  // the paragraph's last two lines, is that leading, not a paragraph break.
+  const prevGap = para.lines.length > 1 && para.lines.at(-2).pageNumber === prev.pageNumber ? prev.base - para.lines.at(-2).base : null
+  const evenRun = Math.abs(size - stats.bodySize) >= 0.6 && gap <= size * 2
+    && ((prevGap !== null && Math.abs(gap - prevGap) < 1) || (nextGap !== null && Math.abs(gap - nextGap) < 1))
+  // A raised note marker pushes its own line down a little.
+  const raised = line.runs.some((run) => run.sup) ? size * 0.6 : 0
+  if ((gap > lead * 1.22 + 0.5 + raised && !evenRun) || gap < 0) return false
   const first = para.lines[0]
+  // A line that stopped well short of the margin ended its paragraph — a
+  // paragraph only breaks early on its last line. In justified text that is
+  // plain to see; in ragged-right text with indented paragraphs the indent
+  // already says where each starts, and guessing from short lines goes wrong.
+  // Either way a line that left over 40% of the column empty, when the next
+  // line's first word would have fitted, was a paragraph's end.
+  const right = blockRight(para, ctx, stats)
+  const plainlyShort = right - prev.right > (right - ctx.left) * 0.4 && !lineWasFull(prev, line, { right }, 1.2)
+  const prevFull = !plainlyShort && ((stats.paraIndent > 0 && !ctx.justified) || (ctx.justified ? lineWasFull(prev, line, { right }) : lineWasFull(prev, line, { right }, 1.2, 1.4)))
+  const centred = (a, b) => Math.abs(b.centre - a.centre) < 2 && first.left - ctx.left > size
   if (para.lines.length === 1) {
     // Second line of a first-line-indented paragraph sits LEFT of the first.
     if (line.left > first.left + size * 0.6) {
       // Right-aligned continuation (an attribution set flush right), or a
       // centred line under a centred one (a title-page subtitle).
-      return Math.abs(line.right - first.right) < 1.5 || (Math.abs(line.centre - first.centre) < 2 && first.left - ctx.left > size)
+      return Math.abs(line.right - first.right) < 1.5 || centred(first, line)
     }
-    return true
+    // A short first line was the whole paragraph, and so is a line opening at
+    // the book's paragraph indent — unless both lines sit there and the first
+    // ran out to a right edge lines on this page share: then they are the
+    // text of a block indented on both sides.
+    if (atParaIndent(line, ctx, stats) && !(Math.abs(line.left - first.left) < 1.5 && reachesEdge(first, ctx))) return false
+    return prevFull || centred(first, line)
   }
   const textLeft = para.lines[1].left
-  if (Math.abs(line.left - textLeft) < 2.5) return true
-  // Flush-right or centred blocks keep going while they keep their alignment.
-  if (Math.abs(line.right - prev.right) < 1.5) return true
-  if (Math.abs(line.centre - prev.centre) < 2 && Math.abs(line.left - textLeft) > size) return true
+  if (Math.abs(line.left - textLeft) < 2.5) return prevFull || centred(prev, line)
+  // Flush-right or centred blocks keep going while they keep their alignment
+  // — every line of them, not a last line that happens to line up.
+  if (para.lines.every((l) => Math.abs(line.right - l.right) < 1.5)) return true
+  if (para.lines.every((l) => Math.abs(line.centre - l.centre) < 2) && Math.abs(line.left - textLeft) > size) return true
   return false
 }
 
@@ -1287,6 +1521,9 @@ function classifyParagraph(para, ctx, stats, { index = false } = {}) {
   if (para.footnote) return { ...block, type: 'footnote' }
   if (index) return { ...block, type: 'index-entry', indent: Math.max(0, Math.round((left - ctx.left) / (size * 1.6))) }
 
+  // A one-line paragraph opening at the book's paragraph indent is ordinary
+  // prose ("Maybe he won't come."), not an indented quote.
+  if (lines.length === 1 && atParaIndent(lines[0], ctx, stats)) return block
   const indentL = left - ctx.left
   const indentR = ctx.right - maxRight
   const rightAligned = lines.length > 1
@@ -1821,6 +2058,8 @@ function renderSection(section, env) {
   // Group quote / attribution paragraphs into blockquotes.
   const blocks = []
   for (const block of section.blocks) {
+    // A contents page's indented entries are entries, not quotes.
+    if (section.type === 'toc' && block.type === 'quote') { blocks.push({ ...block, type: 'p' }); continue }
     if (block.type === 'quote' || block.type === 'attribution') {
       const last = blocks.at(-1)
       if (last?.type === 'blockquote' && (block.type === 'quote' ? last.items.at(-1).type !== 'attribution' : true)) {
@@ -2087,6 +2326,16 @@ export function buildEpubEntries(doc, book, { title, author, language = 'en', id
   const finalAuthor = author || doc.meta.author || ''
   const id = identifier || `urn:uuid:${randomUuid()}`
   const { files, sections } = renderEpubFiles(book, { title: finalTitle, author: finalAuthor, language, identifier: id, coverKey, imageMime })
+  // A PDF whose font had no text for its ff/fi/fl ligatures left gaps in the
+  // words ("di erent"): put the letters back, in a book that has the defect.
+  const bookText = files.map((file) => file.html.replace(/<[^>]+>/g, ' ')).join(' ')
+  if (hasLigatureGaps(bookText)) {
+    for (const file of files) {
+      file.html = repairLigaturesInHtml(file.html)
+      file.title = repairLigatures(file.title || '')
+    }
+    for (const section of sections) if (section.title) section.title = repairLigatures(section.title)
+  }
 
   const entries = []
   const manifest = []

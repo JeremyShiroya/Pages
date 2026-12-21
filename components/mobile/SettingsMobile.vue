@@ -44,12 +44,14 @@ import { computed, ref } from 'vue'
 import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { useShareApp } from '~/composables/useShareApp'
+import { useSupportAvailability } from '~/composables/useSupportAvailability'
 import { useToast } from '~/composables/useToast'
 
 const runtimeConfig = useRuntimeConfig()
 const { settings, updateSettings } = usePagesSettings()
 const { canShareApp, shareApp } = useShareApp()
 const { addToast } = useToast()
+const { supportEnabled } = useSupportAvailability()
 const router = useRouter()
 const appVersion = computed(() => runtimeConfig.public.appVersion || '0.0.0')
 // Plain rows by default; developer mode (Preferences → Developer) can bring
@@ -88,6 +90,7 @@ const mobileSettingsRows = computed(() => [
   ...(settings.value.developerMode ? [{ label: 'Connection test', icon: 'ri-base-station-line', to: '/settings/connection' }] : []),
   ...(settings.value.developerMode ? [{ label: 'App stats', icon: 'ri-bar-chart-box-line', to: '/settings/stats' }] : []),
   ...(canShareApp() ? [{ label: 'Share Pages', icon: 'ri-share-line', type: 'share' }] : []),
+  ...(supportEnabled.value ? [{ label: 'Support the Project', icon: 'ri-heart-3-line', to: '/settings/support' }] : []),
   { label: 'About', icon: 'ri-information-line', to: '/settings/about' },
   { label: 'Privacy Policy', icon: 'ri-lock-line', to: '/settings/privacy' },
   ...(settings.value.developerMode ? [{ label: 'Developer Mode', icon: 'ri-code-s-slash-line', type: 'developerMode' }] : []),
@@ -98,7 +101,7 @@ const settingsGroups = computed(() => {
   return [
     { label: 'Appearance', rows: rows.filter(row => ['Theme', 'Preferences'].includes(row.label)) },
     { label: 'Library', rows: rows.filter(row => ['Storage', 'Convert to EPUB'].includes(row.label)) },
-    { label: 'Pages', rows: rows.filter(row => ['Share Pages', 'About', 'Privacy Policy'].includes(row.label)) },
+    { label: 'Pages', rows: rows.filter(row => ['Support the Project', 'Share Pages', 'About', 'Privacy Policy'].includes(row.label)) },
     { label: 'Developer', rows: rows.filter(row => ['Connection test', 'App stats', 'Developer Mode'].includes(row.label)) },
   ].filter(group => group.rows.length)
 })

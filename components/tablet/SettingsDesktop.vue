@@ -358,6 +358,7 @@ import {
 import { formatLabel, formatsRemovedBy, useFormatEnablement } from '~/composables/useFormatEnablement'
 import { useToast } from '~/composables/useToast'
 import { useShareApp } from '~/composables/useShareApp'
+import { useSupportAvailability } from '~/composables/useSupportAvailability'
 import SettingsAudioPanel from '../shared/SettingsAudioPanel.vue'
 import ConnectionTestPanel from '../shared/ConnectionTestPanel.vue'
 import SettingsStoragePanel from '../shared/SettingsStoragePanel.vue'
@@ -374,6 +375,7 @@ const runtimeConfig = useRuntimeConfig()
 const appVersion = runtimeConfig.public.appVersion || '0.0.0'
 const buildNumber = runtimeConfig.public.buildNumber || 'dev'
 
+const { supportEnabled } = useSupportAvailability()
 const settingsShortcuts = computed(() => [
   { label: 'Profile', description: 'Your reader identity and avatar', icon: 'ri-user-3-line', to: '/profile' },
   { label: 'Preferences', description: 'Ratings, cards, reading, and interface', icon: 'ri-equalizer-2-line', to: '/settings/preferences' },
@@ -381,6 +383,7 @@ const settingsShortcuts = computed(() => [
   { label: 'Convert to EPUB', description: 'Turn a PDF into a reflowing EPUB', icon: 'ri-file-transfer-line', to: '/settings/convert' },
   ...(settings.value.developerMode ? [{ label: 'Connection test', description: 'Check local and remote services', icon: 'ri-base-station-line', to: '/settings/connection' }] : []),
   ...(canShareApp() ? [{ label: 'Share Pages', description: 'Send the app to another device', icon: 'ri-share-line', action: 'share' }] : []),
+  ...(supportEnabled.value ? [{ label: 'Support the Project', description: 'Help keep Pages free', icon: 'ri-heart-3-line', to: '/settings/support' }] : []),
   { label: 'About', description: 'Version and app information', icon: 'ri-information-line', to: '/settings/about' },
   { label: 'Privacy Policy', description: 'How Pages handles your data', icon: 'ri-lock-line', to: '/settings/privacy' },
 ])

@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1797283728.3362615,
-    "seen": 1797283793.5401356,
+    "mtime": 1797286728.8909779,
+    "seen": 1797287238.2510507,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1797283728.3332088,
-    "seen": 1797283793.5470133,
+    "mtime": 1797286728.884915,
+    "seen": 1797287238.2572541,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -132,9 +132,9 @@
     "semantic_hash": "cbec7466171c8f14c3a4bfd40bf538cb"
   },
   "components/mobile/BookDetailMobile.vue": {
-    "mtime": 1797282680.792057,
-    "seen": 1797283179.4196262,
-    "ast_hash": "8e5236f7abfe0eb62eebd047493f340b",
+    "mtime": 1797286476.1872087,
+    "seen": 1797287238.2608237,
+    "ast_hash": "4150ad6d4305e5030600d518daec793e",
     "semantic_hash": ""
   },
   "components/mobile/BooksMobile.vue": {
@@ -408,9 +408,9 @@
     "semantic_hash": "c31ca18fb8a369d60046f3d48c933878"
   },
   "components/shared/LibraryBookCard.vue": {
-    "mtime": 1797070418.1999369,
-    "seen": 1797071634.3076143,
-    "ast_hash": "4439c6fd6e5951716b66a4093404495f",
+    "mtime": 1797286476.182209,
+    "seen": 1797287238.2839644,
+    "ast_hash": "7d9edef5916bf913992bc69bded85c15",
     "semantic_hash": ""
   },
   "components/shared/LibraryControlsRow.vue": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797283631.3519807,
-    "seen": 1797283793.6668587,
-    "ast_hash": "1e15c4d6745c2724e981c07a91318c62",
+    "mtime": 1797287193.152228,
+    "seen": 1797287238.3479965,
+    "ast_hash": "2c9330a3e8479e36372dc6cbe134eed4",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -2737,19 +2737,19 @@
   },
   "server/database/migrations/0000_add-pages-column.sql": {
     "mtime": 1778139591.9198406,
-    "seen": 1797283862.8994102,
+    "seen": 1797287267.8937693,
     "ast_hash": "fae8f00f3932a1e5e3f11be8ea24f3ea",
     "semantic_hash": ""
   },
   "server/database/migrations/0001_naive_stark_industries.sql": {
     "mtime": 1778224044.757941,
-    "seen": 1797283862.8994257,
+    "seen": 1797287267.8937733,
     "ast_hash": "bcb6d05640ed56e698637c15d100f6e7",
     "semantic_hash": ""
   },
   "server/database/migrations/0002_drop_content_column.sql": {
     "mtime": 1778991194.1574428,
-    "seen": 1797283862.899434,
+    "seen": 1797287267.893777,
     "ast_hash": "812224c49041ad46b8e8d1e772855b69",
     "semantic_hash": ""
   },
@@ -5503,7 +5503,7 @@
   },
   "supabase/migrations/20261124000000_cloud_backups.sql": {
     "mtime": 1795508661.807664,
-    "seen": 1797283862.9000425,
+    "seen": 1797287267.8940005,
     "ast_hash": "64e3d55245b328262131ef027e35fc55",
     "semantic_hash": ""
   },
@@ -5526,9 +5526,9 @@
     "semantic_hash": ""
   },
   "composables/usePagesSettings.js": {
-    "mtime": 1797071050.9853337,
-    "seen": 1797071634.4135761,
-    "ast_hash": "6582bcff9aa7e24119881138aa34c045",
+    "mtime": 1797286231.835737,
+    "seen": 1797287238.3342836,
+    "ast_hash": "cd28ff76e6129b2551301f3879d40c25",
     "semantic_hash": ""
   },
   "composables/usePagesSettings.test.js": {
@@ -5593,13 +5593,13 @@
   },
   "supabase/migrations/20261124010000_keepalive.sql": {
     "mtime": 1795511034.2257404,
-    "seen": 1797283862.900053,
+    "seen": 1797287267.8940048,
     "ast_hash": "2e3d4e51915a0e44588770eff351e720",
     "semantic_hash": ""
   },
   "supabase/migrations/20261124020000_backup_asset_refs.sql": {
     "mtime": 1795514704.8371067,
-    "seen": 1797283862.9000602,
+    "seen": 1797287267.8940074,
     "ast_hash": "2a5819f6cb2121230bfbb9ed8431feff",
     "semantic_hash": ""
   },
@@ -5808,9 +5808,9 @@
     "semantic_hash": ""
   },
   "components/shared/BookActionSheet.vue": {
-    "mtime": 1797070408.0935533,
-    "seen": 1797071634.2937665,
-    "ast_hash": "c649eac959d122f1aedff75f407cb00e",
+    "mtime": 1797286476.179074,
+    "seen": 1797287238.2778761,
+    "ast_hash": "fe30cfb8f3357ee94a3fcfe57c8aff45",
     "semantic_hash": ""
   },
   "pages/settings/preferences/book-format.vue": {
@@ -7296,9 +7296,9 @@
     "semantic_hash": ""
   },
   "components/shared/BookAccentSheet.vue": {
-    "mtime": 1797282680.7860606,
-    "seen": 1797283179.4367373,
-    "ast_hash": "e73db5713d54d289f2533963f9151f61",
+    "mtime": 1797286231.8319955,
+    "seen": 1797287238.2778716,
+    "ast_hash": "65de381b20a1a43a76fd0fb822218701",
     "semantic_hash": ""
   },
   "components/shared/SynopsisModal.vue": {
@@ -7417,13 +7417,13 @@
   },
   "supabase/migrations/20261130000000_app_activity_stats.sql": {
     "mtime": 1796050216.8465436,
-    "seen": 1797283862.9000664,
+    "seen": 1797287267.8940105,
     "ast_hash": "2c68256cf36a2b61c15e75a1038059a1",
     "semantic_hash": ""
   },
   "supabase/migrations/20261201000000_app_stats_admin_only.sql": {
     "mtime": 1796118177.516076,
-    "seen": 1797283862.9000723,
+    "seen": 1797287267.8940132,
     "ast_hash": "32bdbf2f9f8bcf0527d595f19352705e",
     "semantic_hash": ""
   },
@@ -7735,14 +7735,14 @@
   },
   "supabase/migrations/20261202000000_app_activity_stable_device.sql": {
     "mtime": 1796232299.3846781,
-    "seen": 1797283862.9000807,
+    "seen": 1797287267.8940167,
     "ast_hash": "ec8f7cb2582409263c1be93d48daa3fa",
     "semantic_hash": ""
   },
   "components/mobile/ConvertToEpubMobile.vue": {
-    "mtime": 1797283449.8535256,
-    "seen": 1797283793.5538187,
-    "ast_hash": "295f2800c8745f716ba75674c6778585",
+    "mtime": 1797286476.1905174,
+    "seen": 1797287238.2623153,
+    "ast_hash": "2285c1009595019f55d8792fcc0e4a90",
     "semantic_hash": ""
   },
   "composables/usePdfToEpub.js": {
@@ -7758,9 +7758,9 @@
     "semantic_hash": ""
   },
   "tests/pdfToEpub.test.js": {
-    "mtime": 1797282699.370028,
-    "seen": 1797283179.569484,
-    "ast_hash": "2fec76a1c4866a13b1fee4f2498811a1",
+    "mtime": 1797286476.1915162,
+    "seen": 1797287238.4087055,
+    "ast_hash": "7a0cc58bea934b47b2c29972dae0fd38",
     "semantic_hash": ""
   },
   "utils/pdfToEpub.js": {
@@ -7785,6 +7785,18 @@
     "mtime": 1797282587.990252,
     "seen": 1797283179.5822444,
     "ast_hash": "fb5ebe830feab1b48d8e446809248537",
+    "semantic_hash": ""
+  },
+  "components/shared/ConvertToEpubConfirm.vue": {
+    "mtime": 1797286442.8120039,
+    "seen": 1797287238.2797105,
+    "ast_hash": "c08a17d5cc063b12e5c350e76bb54548",
+    "semantic_hash": ""
+  },
+  "utils/convertToEpub.js": {
+    "mtime": 1797286442.5097742,
+    "seen": 1797287238.4219208,
+    "ast_hash": "0b3b91da8a68f326d88318d665b7f8a3",
     "semantic_hash": ""
   }
 }
