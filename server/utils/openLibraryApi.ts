@@ -1,4 +1,5 @@
 import { sourceGenreFields } from '~/utils/genreIntelligence';
+import { settleUntilEnough } from './lookupTiming';
 
 export interface OLResult {
   id: string;
@@ -36,28 +37,37 @@ function safeOpenLibraryKey(value: unknown): string | null {
   return typeof value === 'string' && OPEN_LIBRARY_KEY_RE.test(value) ? value : null;
 }
 
-export async function searchOpenLibrary(title: string, author?: string): Promise<OLResult[]> {
+// `details: false` skips the per-work page (blurb and subjects): a cover
+// search only needs the title, author and cover id the search already returns.
+export async function searchOpenLibrary(
+  title: string,
+  author?: string,
+  { details = true }: { details?: boolean } = {},
+): Promise<OLResult[]> {
   try {
     const urls = [
       `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}&limit=8`,
       `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&limit=8`,
       `https://openlibrary.org/search.json?q=${encodeURIComponent([title, author].filter(Boolean).join(' '))}&limit=8`,
     ];
-    const seenUrls = new Set<string>();
     const seenResults = new Set<string>();
     const docs: any[] = [];
 
-    for (const url of urls) {
-      if (seenUrls.has(url)) continue;
-      seenUrls.add(url);
+    // The three wordings go out together; the strictest one's hits still rank
+    // first. Once it has answered with something, the looser two get a moment
+    // rather than being waited for.
+    const answers = await settleUntilEnough(
+      [...new Set(urls)].map(async (url): Promise<any[]> => {
+        const res = await fetch(url, { headers: openLibraryHeaders, signal: AbortSignal.timeout(8000) });
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data.docs) ? data.docs : [];
+      }),
+      (values) => (values[0]?.length ? 700 : null),
+    );
 
-      const res = await fetch(url, { headers: openLibraryHeaders });
-      if (!res.ok) continue;
-
-      const data = await res.json();
-      if (!data.docs?.length) continue;
-
-      for (const doc of data.docs as any[]) {
+    for (const found of answers) {
+      for (const doc of found || []) {
         const key = doc.key || `${doc.title}:${doc.author_name?.join(',') || ''}`;
         if (seenResults.has(key)) continue;
         seenResults.add(key);
@@ -72,10 +82,13 @@ export async function searchOpenLibrary(title: string, author?: string): Promise
       docs.slice(0, 8).map(async (doc): Promise<OLResult> => {
         let blurb: string | null = null;
         let detailSubjects: string[] = [];
-        const safeKey = safeOpenLibraryKey(doc.key);
+        const safeKey = details ? safeOpenLibraryKey(doc.key) : null;
         if (safeKey) {
           try {
-            const detailRes = await fetch(`https://openlibrary.org${safeKey}.json`, { headers: openLibraryHeaders });
+            const detailRes = await fetch(`https://openlibrary.org${safeKey}.json`, {
+              headers: openLibraryHeaders,
+              signal: AbortSignal.timeout(2500),
+            });
             if (detailRes.ok) {
               const detail = await detailRes.json();
               blurb = typeof detail.description === 'string'

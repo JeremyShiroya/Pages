@@ -1,6 +1,7 @@
 // server/utils/googleBooksApi.ts
 
 import { sourceGenreFields } from '~/utils/genreIntelligence';
+import { matchesRequestedBook } from '../../utils/bookCoverMatch';
 
 export interface GBResult {
   title: string;
@@ -52,6 +53,13 @@ const GOOGLE_BOOKS_DAY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 // to the point, more quota. Each lookup could otherwise fire four requests,
 // which across a few hundred books is what exhausts a daily allowance.
 const ENOUGH_RESULTS = 8;
+
+// The book itself has been found, with everything Google knows about it. The
+// looser wordings after that only return other books and copies of this one.
+function hasTheBook(results: GBResult[], title: string, author?: string) {
+  const matches = results.filter((item) => matchesRequestedBook(title, author, item.title, item.author));
+  return matches.length >= 2 && matches.some((item) => item.cover && item.blurb && item.genre);
+}
 
 let googleBooksBlockedUntil = 0;
 
@@ -169,6 +177,7 @@ export async function searchGoogleBooks(title: string, author?: string): Promise
 
     for (const query of buildGoogleBooksQueries(title, author)) {
       if (results.length >= ENOUGH_RESULTS) break;
+      if (hasTheBook(results, title, author)) break;
 
       let data: any = readBooksCache(query);
       if (!data) {

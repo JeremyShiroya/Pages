@@ -67,8 +67,9 @@
     <div class="cover-modal search-dialog-glass" @click.stop>
       <div class="cover-modal-header">
         <div>
-          <h3>{{ searchInProgress ? 'Searching for book covers' : 'Select Book Cover' }}</h3>
-          <p v-if="searchInProgress">{{ checkingImages ? 'Checking cover images...' : 'Searching the web for covers...' }}</p>
+          <h3>{{ searchInProgress && !visibleImages.length ? 'Searching for book covers' : 'Select Book Cover' }}</h3>
+          <p v-if="searchInProgress && visibleImages.length">Found {{ visibleImages.length }} so far, still searching...</p>
+          <p v-else-if="searchInProgress">{{ checkingImages ? 'Checking cover images...' : 'Searching the web for covers...' }}</p>
           <p v-else-if="visibleImages.length">Found {{ visibleImages.length }} cover options</p>
           <p v-else>No usable cover options found</p>
         </div>
@@ -78,7 +79,7 @@
       </div>
 
       <div class="cover-modal-body">
-        <div v-if="searchInProgress" class="cover-picker-loading">
+        <div v-if="searchInProgress && !visibleImages.length" class="cover-picker-loading">
           <MultiStepLoader
             :loading="searchInProgress"
             :loading-states="coverLoadingStates"
@@ -250,33 +251,51 @@ const looksBlank = (image) => {
   }
 }
 
+const checkImage = (item, generation) => new Promise((resolve) => {
+  const image = new Image()
+  let settled = false
+  const finish = (valid) => {
+    if (settled) return
+    settled = true
+    clearTimeout(timeout)
+    if (generation === searchGeneration) {
+      if (valid) readyImages.value = new Set([...readyImages.value, item.url])
+      else markImageFailed(item.url)
+    }
+    resolve()
+  }
+  const timeout = setTimeout(() => finish(false), 8000)
+  image.onload = () => finish(!looksBlank(image))
+  image.onerror = () => finish(false)
+  image.src = item.url
+})
+
+// The list grows while the search runs, so each image is checked once, when
+// it first appears. An empty list (or closing the picker) starts over.
+let checkedUrls = new Set()
+let pendingChecks = 0
 watch(() => [props.images, props.visible, props.mode], () => {
-  const generation = ++searchGeneration
-  failedImages.value = new Set()
-  readyImages.value = new Set()
-  checkingImages.value = false
-  if (!import.meta.client || !props.visible || props.mode !== 'picker' || !props.images.length) return
-  checkingImages.value = true
-  Promise.all(normalizedImages.value.map((item) => new Promise((resolve) => {
-    const image = new Image()
-    let settled = false
-    const finish = (valid) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timeout)
-      if (generation === searchGeneration) {
-        if (valid) readyImages.value = new Set([...readyImages.value, item.url])
-        else markImageFailed(item.url)
-      }
-      resolve()
-    }
-    const timeout = setTimeout(() => finish(false), 8000)
-    image.onload = () => {
-      finish(!looksBlank(image))
-    }
-    image.onerror = () => finish(false)
-    image.src = item.url
-  }))).then(() => { if (generation === searchGeneration) checkingImages.value = false })
+  if (!import.meta.client || !props.visible || props.mode !== 'picker' || !props.images.length) {
+    searchGeneration += 1
+    checkedUrls = new Set()
+    pendingChecks = 0
+    failedImages.value = new Set()
+    readyImages.value = new Set()
+    checkingImages.value = false
+    return
+  }
+  const generation = searchGeneration
+  for (const item of normalizedImages.value) {
+    if (checkedUrls.has(item.url)) continue
+    checkedUrls.add(item.url)
+    pendingChecks += 1
+    checkingImages.value = true
+    checkImage(item, generation).then(() => {
+      if (generation !== searchGeneration) return
+      pendingChecks -= 1
+      if (!pendingChecks) checkingImages.value = false
+    })
+  }
 }, { immediate: true, flush: 'sync' })
 
 const markImageFailed = (url) => {

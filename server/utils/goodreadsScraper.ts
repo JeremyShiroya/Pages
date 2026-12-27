@@ -1,4 +1,5 @@
 import { goodreadsFetch } from './goodreadsGate';
+import { firstUseful } from './lookupTiming';
 import * as cheerio from 'cheerio';
 import { sourceGenreFields } from '~/utils/genreIntelligence';
 
@@ -49,6 +50,25 @@ export interface GoodreadsBookDetails {
 const ABSOLUTE = /^https?:\/\//i;
 const GOODREADS_CACHE_TTL_MS = 5 * 60 * 1000;
 const goodreadsSearchCache = new Map<string, { expiresAt: number; results: GoodreadsSearchResult[] }>();
+// The title search lands on the book's own page, so by the time a caller asks
+// to scrape that page it has already been downloaded and read once. Keeping
+// the parsed details saves fetching the same ~900KB page twice per lookup.
+const goodreadsPageCache = new Map<string, { expiresAt: number; details: GoodreadsBookDetails }>();
+const GOODREADS_PAGE_CACHE_MAX = 60;
+
+function rememberGoodreadsPage(url: string, details: GoodreadsBookDetails) {
+  if (goodreadsPageCache.size >= GOODREADS_PAGE_CACHE_MAX) {
+    const oldest = goodreadsPageCache.keys().next().value;
+    if (oldest !== undefined) goodreadsPageCache.delete(oldest);
+  }
+  goodreadsPageCache.set(url, { expiresAt: Date.now() + GOODREADS_CACHE_TTL_MS, details });
+}
+
+function rememberedGoodreadsPage(url: string) {
+  const hit = goodreadsPageCache.get(url);
+  return hit && hit.expiresAt > Date.now() ? { ...hit.details } : null;
+}
+
 const goodreadsSearchInFlight = new Map<string, Promise<GoodreadsSearchResult[]>>();
 
 function compact(value?: unknown) {
@@ -799,9 +819,6 @@ async function fetchGoodreadsSearchFallback(
   author: string | undefined,
   resolvedUrl: string,
 ) {
-  const proxyResult = await fetchGoodreadsProxyResult(title, author, resolvedUrl);
-  if (proxyResult) return proxyResult;
-
   const queries = [
     [
       `"${title}"`,
@@ -821,21 +838,18 @@ async function fetchGoodreadsSearchFallback(
     ],
   ].map(parts => parts.filter(Boolean).join(' '));
 
-  for (const query of queries) {
-    try {
+  // In order of preference, but a slow one no longer holds up the next.
+  return firstUseful<GoodreadsSearchResult>([
+    () => fetchGoodreadsProxyResult(title, author, resolvedUrl),
+    ...queries.map((query) => async () => {
       const response = await goodreadsFetch(
         `https://search.yahoo.com/search?p=${encodeURIComponent(query)}`,
         { headers },
       );
-      if (!response.ok) continue;
-      const result = parseGoodreadsYahooSearchHtml(await response.text(), title, author, resolvedUrl);
-      if (result) return result;
-    } catch {
-      // Try the next search wording.
-    }
-  }
-
-  return null;
+      if (!response.ok) return null;
+      return parseGoodreadsYahooSearchHtml(await response.text(), title, author, resolvedUrl);
+    }),
+  ], 2500);
 }
 
 export function parseGoodreadsDiscoveryHtml(html: string): GoodreadsSearchResult[] {
@@ -924,6 +938,7 @@ async function searchGoodreadsTitleRedirects(title: string, author?: string): Pr
       const pageUrl = details.canonicalUrl || url;
       if (seen.has(pageUrl)) continue;
       seen.add(pageUrl);
+      rememberGoodreadsPage(pageUrl, details);
       results.push({
         url: pageUrl,
         title: split.title || details.title || title,
@@ -1186,9 +1201,14 @@ export async function scrapeGoodreadsBook(bookUrl: string, seed?: Partial<Goodre
   }
 
   try {
-    const response = await goodreadsFetch(targetUrl, { headers });
-    if (!response.ok) return null;
-    const details = parseGoodreadsBookHtml(await response.text(), seed);
+    let details = rememberedGoodreadsPage(targetUrl);
+    // The series page was already read for this copy.
+    if (details?.seriesTotal) return details;
+    if (!details) {
+      const response = await goodreadsFetch(targetUrl, { headers });
+      if (!response.ok) return null;
+      details = parseGoodreadsBookHtml(await response.text(), seed);
+    }
     if (!details.seriesUrl) return details;
 
     try {
@@ -1199,6 +1219,7 @@ export async function scrapeGoodreadsBook(bookUrl: string, seed?: Partial<Goodre
       if (seriesTotal && (!Number.isFinite(installment) || Number(seriesTotal) >= installment)) {
         details.seriesTotal = seriesTotal;
       }
+      rememberGoodreadsPage(targetUrl, details);
     } catch {
       // Series enrichment is optional; the book metadata remains useful without it.
     }

@@ -616,6 +616,22 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* No scroll bars anywhere in the app: pages, sheets, rails and lists still
+   scroll, they just never draw a bar. */
+*,
+html,
+body {
+  scrollbar-width: none !important;
+}
+
+*::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 :focus,
 :focus-visible {
   outline: none;

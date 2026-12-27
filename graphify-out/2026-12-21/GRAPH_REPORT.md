@@ -1,12 +1,12 @@
 # Graph Report - Pages  (2026-12-21)
 
 ## Corpus Check
-- 608 files · ~1,856,607 words
+- 610 files · ~1,857,028 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 94 file(s) not represented in the graph (top: .xml 33, .sqlite3 27, .woff2 10)
 
 ## Summary
-- 6107 nodes · 10264 edges · 357 communities (296 shown, 61 thin omitted)
+- 6117 nodes · 10279 edges · 361 communities (299 shown, 62 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 326 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
@@ -128,13 +128,13 @@
 - interrupted-turn/manifest.json
 - selectionAndFilters.test.js
 - build-web-bundle.mjs
-- buildEpubEntries
+- readPdfForEpub
 - useBookChapters.js
 - MobileTopNav.vue
 - com.getcapacitor.PluginCall
-- useDeviceMetadataSearch.js
+- ListenScreenPreferencesMobile.vue
 - original-door/manifest.json
-- useTTS
+- useStreak.js
 - returning-cast/manifest.json
 - SettingsAudioPanel.vue
 - devDependencies
@@ -143,7 +143,7 @@
 - go
 - BackupSettingsPanel.vue
 - BackupPrompt.vue
-- useTTS.test.js
+- useConnectionChecks.js
 - same-words-three-meanings/manifest.json
 - continuesParagraph
 - Pages_Master_AI_Knowledge_Base_Combined.md
@@ -183,7 +183,7 @@
 - AppIconPlugin
 - chooseNarrator
 - pdfToEpub.test.js
-- edgeSpeechConnection.test.js
+- edgeTts.test.ts
 - seriesMutationGuard.js
 - useGoodreadsRating.js
 - useThemeCssVars.js
@@ -223,7 +223,7 @@
 - localTtsDriver.js
 - hardcoverApi.ts
 - useAuthorWorks.js
-- about.vue
+- generate-accent-empty-states.mjs
 - sonicaudioprocessor
 - updateAuthorImage
 - DocumentTypePicker.vue
@@ -231,15 +231,15 @@
 - structureBook
 - HiddenBooksMobile.vue
 - Metadata and PDF repair report
-- intelligenceFixes.test.js
+- metadataPolicy.js
 - profileDraft.test.js
-- ListenScreenPreferencesMobile.vue
-- Read-Aloud Word Highlight, Instant Highlight & Lazy PDF Render — Implementation Plan
+- generate-accent-logos.mjs
+- RatingsPreferencesMobile.vue
 - .synthesizeItem
-- useLibraryStore.js
+- readingPositionStore.js
 - Empty State Redesign
 - settingsPages.test.js
-- VideoActionSheet.vue
+- ReadFormatsPreferencesMobile.vue
 - Q: every time i try to play a book in horizintal for tablet, it says tts failed check your connection, find the problem and fix
 - Q: Why does browser tablet landscape TTS still show TTS failed check your connection after invalid endpoint responses were handled?
 - Q: Screenshot shows browser TTS still fails while POST /api/tts returns 200 OK with content-length 59
@@ -267,7 +267,7 @@
 - serie/[id].vue
 - useLibraryBackup.js
 - pdfReaderNavigation.test.js
-- suggestionAsBook
+- StreakPreferencesMobile.vue
 - SearchingOrb.vue
 - useUserProfile.js
 - useLibraryFilters.js
@@ -278,8 +278,8 @@
 - mobileTtsDriver.js
 - StreakCalendarMobile.vue
 - Q: Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default
-- usePdfGeometry.test.js
-- useSelectOptions.test.js
+- useBookAnalytics.js
+- default.vue
 - Series Collection Progress Design
 - Q: Fix the progress ring fidelity, restore provider icon plus stars plus plain rating on book cards, and improve the Preferences ratings UI
 - Sidebar.vue
@@ -292,15 +292,17 @@
 - webviewVersion.js
 - confirmDeleteAuthorBook
 - syncOrbVideos
+- BookFormatPreferencesMobile.vue
 - 1.3.5.md
-- vitest
+- ref_node_fs
 - generateCoverPlaceholder
 - tests_series_resolution_known_failures
 - generate-version-manifest.mjs
-- EmptyState.vue
+- ReaderNoteEditor.vue
+- SeriesDesktop.vue
 - GoodreadsRatingDisplay.vue
-- Pcm
-- metadataSafety.test.js
+- responsiveComponentSplit.test.js
+- vitest
 - systemBarScrims.js
 - make-gallery.mjs
 - voiceParts
@@ -314,7 +316,8 @@
 - saveName
 - ConvertToEpubConfirm.vue
 - DeleteConfirmModal.vue
-- 00.app-errors.client.js
+- ListenOrbIntroModal.vue
+- WebViewUpdatePrompt.vue
 - narratorOrbs.js
 - desktopTtsDriver.test.js
 - formatTime
@@ -337,12 +340,13 @@
 - Read-Aloud Word Highlight, Instant Highlight & Lazy PDF Render
 - loadBook
 - useHtmlSanitizer.js
+- mobileDesktopPurity.test.js
 - .poll
 - shortDate
 - fetchMetadata
 - closeCoverModal
 - useOriginalCover.js
-- IndexedDB Book Content Storage Implementation Plan
+- overrides
 - usePageSyncMatch.test.js
 - closeBlurbChooser
 - handleBookKindChange
@@ -363,7 +367,7 @@
 - Phase 5: Book Ingestion & EPUB/PDF Processing
 
 ## God Nodes (most connected - your core abstractions)
-1. `vue` - 142 edges
+1. `vue` - 143 edges
 2. `vitest` - 122 edges
 3. `LocalSpeechStream` - 39 edges
 4. `LocalSpeechPlugin` - 37 edges
@@ -377,35 +381,35 @@
 ## Surprising Connections (you probably didn't know these)
 - `Development builds install alongside, not over` --references--> `ApkInstallerPlugin`  [INFERRED]
   README.md → android/app/src/main/java/com/bookish/app/ApkInstallerPlugin.java
-- `Task 1: Create `useBookStorage` composable` --references--> `useBookStorage()`  [INFERRED]
-  docs/superpowers/plans/2026-05-16-indexeddb-book-storage.md → composables/useBookStorage.js
 - `Task 2: Update `useBooks.js`` --references--> `useBooks()`  [INFERRED]
   docs/superpowers/plans/2026-05-16-indexeddb-book-storage.md → composables/useBooks.js
 - `What Stays the Same` --references--> `useBooks()`  [INFERRED]
   docs/superpowers/specs/2026-05-30-local-first-migration-design.md → composables/useBooks.js
 - `Playlist Management` --references--> `useBooks()`  [INFERRED]
   docs/superpowers/specs/2026-06-07-library-playlist-ui-improvements-design.md → composables/useBooks.js
+- `Design` --references--> `useBooks()`  [INFERRED]
+  docs/superpowers/specs/2026-07-30-pages-ux-batch-design.md → composables/useBooks.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (357 total, 61 thin omitted)
+## Communities (361 total, 62 thin omitted)
 
 ### Community 0 - "ReaderMobile.vue"
 Cohesion: 0.01
 Nodes (114): activeListenChunk, activeTocChapter, activeVoiceId, { addToast }, allFigureSources, { annotations }, bookAnnotations, chapterLabel (+106 more)
 
 ### Community 1 - "useSeriesSuggestions.js"
-Cohesion: 0.11
-Nodes (56): aiAttemptedRecently(), applyResultToSuggestion(), attemptCountFor(), AUTHOR_GROUP_PREFIX, authorGroupName(), bumpAttemptCount(), cacheKey(), cleanRosterTitle() (+48 more)
+Cohesion: 0.08
+Nodes (70): aiAttemptedRecently(), applyResultToSuggestion(), attemptCountFor(), AUTHOR_GROUP_PREFIX, authorFromGroup(), authorGroupName(), bestResultForOwnedBook(), bumpAttemptCount() (+62 more)
 
 ### Community 2 - "reader/[id].vue"
 Cohesion: 0.02
 Nodes (88): activeTtsChunkIndex, activeWordRange, allReadableChunks, book, bookFormat, { books, initialized, fetchAllData, fetchBookById }, bookStorage, cancelReadFromHere() (+80 more)
 
 ### Community 3 - "composables/usePdfExtractor.js"
-Cohesion: 0.20
-Nodes (23): alignPrintedPageNumbers(), bucketTextLines(), buildPdfPagesHtml(), collectPdfPageLines(), collectPdfPageRecords(), escapeHtml(), extractPdf(), extractPdfContentFromSource() (+15 more)
+Cohesion: 0.19
+Nodes (24): selectPdfEvidencePages(), alignPrintedPageNumbers(), bucketTextLines(), buildPdfPagesHtml(), collectPdfPageLines(), collectPdfPageRecords(), escapeHtml(), extractPdf() (+16 more)
 
 ### Community 4 - "aiMetadataVerifier.ts"
 Cohesion: 0.05
@@ -451,8 +455,8 @@ Cohesion: 0.03
 Nodes (63): { addBook, books, updateBook }, { addToast }, blurbOptions, bookKind, { cacheCoverImage }, closeBlurbChooser(), closeCoverModal(), coverInput (+55 more)
 
 ### Community 11 - "useMetadataBackfill.js"
-Cohesion: 0.11
-Nodes (28): metadataEligible(), seriesAwareSourceConsulted(), composables_useautometadata_metadataresultmatchesbook, applyMetadataResult(), backfillLibraryMetadata(), backfillState, bestMetadataResultForBook, bookHasDueMetadata() (+20 more)
+Cohesion: 0.12
+Nodes (26): metadataEligible(), seriesAwareSourceConsulted(), composables_useautometadata_metadataresultmatchesbook, applyMetadataResult(), backfillLibraryMetadata(), backfillState, bestMetadataResultForBook, bookHasDueMetadata() (+18 more)
 
 ### Community 12 - "publisherMetadata.ts"
 Cohesion: 0.12
@@ -471,16 +475,16 @@ Cohesion: 0.09
 Nodes (52): animate, applyChunkHighlight(), cancelJump(), cancelLongPress(), chunkAtPoint(), chunkEls, chunkFirstEls, clearChunkHighlight() (+44 more)
 
 ### Community 16 - "HomeDesktop.vue"
-Cohesion: 0.09
-Nodes (16): filteredBooks, displayedFavourites, { isTablet }, percent, props, bookInitial, props, { books, recentlyAddedBooks, recentlyReadBooks, seriesList, loading, initialized, error, fetchAllData } (+8 more)
+Cohesion: 0.07
+Nodes (18): filteredBooks, displayedFavourites, { allAuthors, loading, initialized, refreshAuthorIntelligence }, router, { isTablet }, percent, props, bookInitial (+10 more)
 
 ### Community 17 - "PlayingBar.vue"
 Cohesion: 0.06
 Nodes (26): { books, toggleFavourite }, chapterMenuOpen, chapterMenuRef, chapterMenuX, chapterSegments, currentBookIndex, hasNextBook, hasPreviousBook (+18 more)
 
 ### Community 18 - "useBookMetadataSearch.js"
-Cohesion: 0.07
-Nodes (46): compact(), fetchBookMetadataResults(), fetchInternetArchiveDetails(), fetchOpenLibraryWork(), fetchSeriesTotalResults(), firstValue(), loadDeviceSearch(), lookupSuffix() (+38 more)
+Cohesion: 0.10
+Nodes (36): compact(), fetchBookMetadataResults(), fetchInternetArchiveDetails(), fetchOpenLibraryWork(), fetchSeriesTotalResults(), firstValue(), loadDeviceSearch(), lookupSuffix() (+28 more)
 
 ### Community 19 - "AuthorDetailComp.vue"
 Cohesion: 0.06
@@ -488,7 +492,7 @@ Nodes (24): { addToast }, author, authorAge, authorDetails, authorImageStage, au
 
 ### Community 20 - "SettingsDesktop.vue"
 Cohesion: 0.06
-Nodes (18): { addToast }, authorFetchLoading, authorFetchProgress, { books, authors, genres, fetchAndStoreAuthorDetails }, booksWithCovers, booksWithWebReviews, { canShareApp, shareApp }, defaultSortDescription (+10 more)
+Nodes (19): { addToast }, authorFetchLoading, authorFetchProgress, { books, authors, genres, fetchAndStoreAuthorDetails }, booksWithCovers, booksWithWebReviews, { canShareApp, shareApp }, defaultSortDescription (+11 more)
 
 ### Community 21 - "SettingsStorageMobile.vue"
 Cohesion: 0.06
@@ -508,11 +512,11 @@ Nodes (9): choose(), close(), dragOffset, emit, followsApp, onKey(), onTouchEnd(
 
 ### Community 25 - "PdfViewer.vue"
 Cohesion: 0.08
-Nodes (26): dataUrlToBytes(), getPosition(), getVisiblePage(), highlightsByPage, isStreamableUrl(), pageCanvases, pages, pageWraps (+18 more)
+Nodes (45): buildPages(), dataUrlToBytes(), emit, getPosition(), getVisiblePage(), highlightsByPage, isStreamableUrl(), measuredSpanRects() (+37 more)
 
 ### Community 26 - "usePagesSettings.js"
 Cohesion: 0.06
-Nodes (47): ACCENT_COLOR_OPTIONS, APP_BACKGROUND_OPTIONS, applyCurrentTheme(), applyPagesTheme(), BOOK_ACTION_DISPLAY_OPTIONS, CARD_BACKGROUND_OPTIONS, clamp(), CURRENT_SETTINGS_VERSION (+39 more)
+Nodes (45): ACCENT_COLOR_OPTIONS, APP_BACKGROUND_OPTIONS, applyCurrentTheme(), applyPagesTheme(), BOOK_ACTION_DISPLAY_OPTIONS, CARD_BACKGROUND_OPTIONS, clamp(), CURRENT_SETTINGS_VERSION (+37 more)
 
 ### Community 27 - "EditBookComp.vue"
 Cohesion: 0.04
@@ -571,16 +575,16 @@ Cohesion: 0.07
 Nodes (29): buildCoverPlaceholder(), cardElement, cardGenre, closeMenu(), closeMenuOutside(), convertPrompt, coverUrl, effectiveCollapseActions (+21 more)
 
 ### Community 41 - "resolveGapsWithAi"
-Cohesion: 0.11
-Nodes (22): bestResultForInstallment(), bestResultForOwnedBook(), confirmPlacement(), dominantSeriesAuthor(), fetchAiSeriesOrder(), fetchRoster(), hasAnchorsOnBothSides(), installmentMatchesBook() (+14 more)
+Cohesion: 0.18
+Nodes (14): bestResultForInstallment(), confirmPlacement(), dominantSeriesAuthor(), fetchAiSeriesOrder(), hasAnchorsOnBothSides(), installmentMatchesBook(), nativeAiConfig(), reconcileEffectiveTotal() (+6 more)
 
 ### Community 42 - "backupLocalData.js"
 Cohesion: 0.23
 Nodes (13): activeDatesOf(), cleanDates(), collectLocalData(), EXACT_KEYS, isBackedUpLocalKey(), mergeStreakStates(), parse(), PREFIX_KEYS (+5 more)
 
 ### Community 43 - "Pages UX batch — voices, position sync, filters, format removal, PDF reflow"
-Cohesion: 0.10
-Nodes (20): 2. Reading position across page and scroll mode, 3. "Currently Reading" shows the last narrated book, 4. Per-page filter independence and persistence, 5. Playlist icon does not indicate membership, 6. Format removal and first-boot chooser, 7. Text visible below the chapter pill in scroll mode, 8. WPS-style Original View / Reflow mode for PDFs (mobile only), Cause (+12 more)
+Cohesion: 0.09
+Nodes (21): 2. Reading position across page and scroll mode, 3. "Currently Reading" shows the last narrated book, 4. Per-page filter independence and persistence, 5. Playlist icon does not indicate membership, 6. Format removal and first-boot chooser, 7. Text visible below the chapter pill in scroll mode, 8. WPS-style Original View / Reflow mode for PDFs (mobile only), Cause (+13 more)
 
 ### Community 44 - "HomeMobile.vue"
 Cohesion: 0.08
@@ -613,8 +617,8 @@ Cohesion: 0.14
 Nodes (26): BLOCK_TAGS, blockOf(), blockRuns(), buildTextIndex(), charOffsetAtLine(), charRectAt(), charRectInChunk(), charTopAt() (+18 more)
 
 ### Community 49 - "AnnotationListMobile.vue"
-Cohesion: 0.07
-Nodes (20): { addToast }, book, bookId, { books }, confirmDelete, editing, { highlights, notes }, items (+12 more)
+Cohesion: 0.10
+Nodes (15): { addToast }, book, bookId, { books }, confirmDelete, editing, { highlights, notes }, items (+7 more)
 
 ### Community 50 - "useAutoMetadata.js"
 Cohesion: 0.16
@@ -629,28 +633,28 @@ Cohesion: 0.13
 Nodes (13): DEFERRED_VERSION_KEY, readDeferredCode(), readInstalledVersion(), readSkippedCode(), SKIPPED_VERSION_KEY, useAppUpdate(), writeDeferredCode(), writeSkippedCode() (+5 more)
 
 ### Community 53 - "useBackgroundScheduler.js"
-Cohesion: 0.23
-Nodes (16): fillEnabled(), foreground(), loop(), online(), planFillBatch(), requestSeriesRealign(), resetBackgroundScheduler(), runRealign() (+8 more)
+Cohesion: 0.25
+Nodes (15): fillEnabled(), foreground(), loop(), online(), planFillBatch(), requestSeriesRealign(), resetBackgroundScheduler(), runRealign() (+7 more)
 
 ### Community 54 - "Reader, Metadata, and Author Repairs Implementation Plan"
 Cohesion: 0.19
 Nodes (12): chunkIndexForSection(), pdfProgressForPage(), sectionForChunkIndex(), visiblePageFromRects(), Reader, Metadata, and Author Repairs Implementation Plan, Task 1: Goodreads blocked-response fallback, Task 2: PDF TOC display titles, Task 3: Exact PDF page-to-chunk mapping (+4 more)
 
 ### Community 55 - "package.json"
-Cohesion: 0.08
-Nodes (22): config, name, overrides, glob, workbox-build, private, type, version (+14 more)
+Cohesion: 0.09
+Nodes (19): config, name, private, type, version, @capacitor/android, @capacitor/cli, @capacitor-community/text-to-speech (+11 more)
 
 ### Community 56 - "engine-core.js"
 Cohesion: 0.09
 Nodes (42): angleDelta(), applyMoves(), BASE_PROFILES, cache, COUNT_KEYS, COUNT_PAIRS, CYCLE, fibDir() (+34 more)
 
 ### Community 57 - "backgroundScheduler.test.js"
-Cohesion: 0.13
-Nodes (22): acquire(), goodreadsCoolingDown(), goodreadsGateState(), noteStatus(), now(), pump(), release(), resetGoodreadsGate() (+14 more)
+Cohesion: 0.12
+Nodes (23): setSchedulerDepsForTest(), acquire(), goodreadsCoolingDown(), goodreadsGateState(), noteStatus(), now(), pump(), release() (+15 more)
 
 ### Community 58 - "useMobileReaderPrefs.js"
-Cohesion: 0.06
-Nodes (54): bookStreak(), calendarDaysBetween(), keyFor(), localDay(), longestBookStreak(), readBookAnalytics(), recordBookActivity(), values (+46 more)
+Cohesion: 0.08
+Nodes (25): clamp(), MOBILE_READER_PREFS_KEY, normalizeMobileReaderPrefs(), PDF_PAGE_MODE_OPTIONS, PDF_VIEW_MODE_OPTIONS, PDF_ZOOM_MAX, PDF_ZOOM_MIN, PDF_ZOOM_STEP (+17 more)
 
 ### Community 59 - "LibraryFilterSheet.vue"
 Cohesion: 0.19
@@ -669,8 +673,8 @@ Cohesion: 0.12
 Nodes (18): emit, isBulk, props, { addToast }, closeContextMenu(), closeEditor(), { collections, books, updatePlaylist, deletePlaylist }, confirmDelete() (+10 more)
 
 ### Community 63 - "composables/useTTS.js"
-Cohesion: 0.10
-Nodes (19): _audioCache, _audioInFlight, _chunks, _currentBoundaries, EDGE_VOICES, _isBoilerplate(), _isCopyrightChunk(), _isTocEntryChunk() (+11 more)
+Cohesion: 0.07
+Nodes (51): _audioCache, _audioInFlight, buildChapterBoundariesFromHtml(), buildReadableChunks(), buildReadableSectionChunks(), chunkIndexForPdfProgress(), chunkIndexForProgress(), _chunks (+43 more)
 
 ### Community 64 - "dependencies"
 Cohesion: 0.10
@@ -682,7 +686,7 @@ Nodes (5): Override, LocalSpeechPlugin, com.getcapacitor.PluginMethod, OfflineTt
 
 ### Community 66 - "vue"
 Cohesion: 0.04
-Nodes (32): choice, { settings, updateSettings }, mode, positionStyle, props, FILL, ILLUSTRATION_SOURCES, props (+24 more)
+Nodes (35): mode, positionStyle, props, FILL, ILLUSTRATION_SOURCES, props, source, { signedIn } (+27 more)
 
 ### Community 67 - "AvatarSourcePicker.vue"
 Cohesion: 0.07
@@ -690,7 +694,7 @@ Nodes (32): { addToast }, backToChoices(), cameraInput, choosePreset(), clampOff
 
 ### Community 68 - "documentIntelligence.js"
 Cohesion: 0.12
-Nodes (29): applyVerifiedMetadata(), canApplyCatalogMetadata(), candidateIsbns(), canSearchCatalog(), selectVerifiedCatalogCandidate(), verifyCatalogCandidate(), BOOK_MARKERS, collectDocumentEvidence() (+21 more)
+Nodes (28): applyVerifiedMetadata(), canApplyCatalogMetadata(), candidateIsbns(), canSearchCatalog(), selectVerifiedCatalogCandidate(), verifyCatalogCandidate(), BOOK_MARKERS, collectDocumentEvidence() (+20 more)
 
 ### Community 69 - "SeriesCollageCard.vue"
 Cohesion: 0.13
@@ -706,11 +710,11 @@ Nodes (23): accelerator, IntArray, PocketTtsSynthesizer, Result, IntArray, Piece
 
 ### Community 72 - "ref"
 Cohesion: 0.03
-Nodes (9): { visible, answer }, { isPhone, isPortrait }, hasUsableAudio(), synthesizeDesktopSpeech(), fetchCoverImageResults(), fetchWebCoverImages(), route, APPLY_AFTER_HIDDEN_MS (+1 more)
+Nodes (11): { visible, answer }, { isPhone, isPortrait }, hasUsableAudio(), synthesizeDesktopSpeech(), mockCacheCoverImage, mockExists, fetchCoverImageResults(), fetchWebCoverImages() (+3 more)
 
 ### Community 73 - "pdfToEpubParagraphs.test.js"
-Cohesion: 0.15
-Nodes (17): blocksOf(), FONT, printNovel(), WORDS, bestWord(), countLigatureGaps(), FRAGMENT_WORDS, hasLigatureGaps() (+9 more)
+Cohesion: 0.14
+Nodes (18): blocksOf(), FONT, printNovel(), WORDS, bestWord(), countLigatureGaps(), FRAGMENT_WORDS, hasLigatureGaps() (+10 more)
 
 ### Community 74 - "LibraryControlsRow.vue"
 Cohesion: 0.17
@@ -721,8 +725,8 @@ Cohesion: 0.20
 Nodes (17): finiteRating(), getBookRating(), getExternalRating(), personalRatingForScale(), personalRatingFromScale(), RATING_SOURCE_LABELS, withExternalRating(), compact() (+9 more)
 
 ### Community 77 - "Composable: `composables/useTTS.js` (rewrite playback engine)"
-Cohesion: 0.15
-Nodes (12): Self-Review Checklist, Chunk size, Composable: `composables/useTTS.js` (rewrite playback engine), Pause / Resume, Playback engine — `_speakNextEdge()`, Pre-fetch next chunk, Remove entirely, Speed / Voice changes (+4 more)
+Cohesion: 0.20
+Nodes (10): Chunk size, Composable: `composables/useTTS.js` (rewrite playback engine), Playback engine — `_speakNextEdge()`, Pre-fetch next chunk, Remove entirely, Speed / Voice changes, State — no changes to shape, Stop / Cancel (+2 more)
 
 ### Community 78 - "@capacitor/core"
 Cohesion: 0.15
@@ -746,7 +750,7 @@ Nodes (18): accountConfig(), AccountSetupError, applySession(), forgetUser(), ge
 
 ### Community 83 - "SettingsMobile.vue"
 Cohesion: 0.12
-Nodes (15): { addToast }, appVersion, { canShareApp, shareApp }, handleSettingsRow(), mobileSettingsRows, navigate(), router, runtimeConfig (+7 more)
+Nodes (16): { addToast }, appVersion, { canShareApp, shareApp }, handleSettingsRow(), mobileSettingsRows, navigate(), router, runtimeConfig (+8 more)
 
 ### Community 84 - "backupAssets.test.js"
 Cohesion: 0.19
@@ -757,8 +761,8 @@ Cohesion: 0.14
 Nodes (17): activeStatusIndex, activeViewIndex, props, statusChipsRef, statusHighlightActive, statusHighlightStyle, statusHoverIndex, statusOptions (+9 more)
 
 ### Community 86 - "useEdgeSpeechClient.js"
-Cohesion: 0.25
-Nodes (13): appendEdgeWordBoundaries(), audioPartsToDataUrl(), buildEdgeSsml(), EDGE_TTS_RATE_MAP, edgeRateForSpeed(), escapeSsmlText(), extractEdgeAudioPayload(), generateSecMsGec() (+5 more)
+Cohesion: 0.15
+Nodes (14): appendEdgeWordBoundaries(), audioPartsToDataUrl(), buildEdgeSsml(), EDGE_TTS_RATE_MAP, edgeRateForSpeed(), escapeSsmlText(), extractEdgeAudioPayload(), generateSecMsGec() (+6 more)
 
 ### Community 87 - "composables/useEpubExtractor.js"
 Cohesion: 0.21
@@ -857,12 +861,12 @@ Cohesion: 0.28
 Nodes (4): LONG_PRESS_MS, useMultiSelect(), shouldAskWhereToResume(), root
 
 ### Community 111 - "build-web-bundle.mjs"
-Cohesion: 0.22
-Nodes (15): ref_node_url, allowDirty, computeMinNativeCode(), fail(), git(), keyPath, listFiles(), main() (+7 more)
+Cohesion: 0.15
+Nodes (18): ref_node_crypto, allowDirty, computeMinNativeCode(), fail(), git(), keyPath, listFiles(), main() (+10 more)
 
-### Community 112 - "buildEpubEntries"
-Cohesion: 0.21
-Nodes (15): buildEpubEntries(), escapeXml(), imageHref(), inlineText(), isAllCaps(), navXhtml(), ncxXml(), opfBookMetadata() (+7 more)
+### Community 112 - "readPdfForEpub"
+Cohesion: 0.23
+Nodes (12): applyPoint(), boxThrough(), cleanText(), getObject(), grayHex(), isDecorativeImage(), mul(), readOutline() (+4 more)
 
 ### Community 113 - "useBookChapters.js"
 Cohesion: 0.16
@@ -876,17 +880,17 @@ Nodes (12): appLogo, firstName, isFirstBoot, { profile, activeAvatarPreset, load
 Cohesion: 0.14
 Nodes (4): ApkInstallerPlugin, DeviceBooksPlugin, android.net.Uri, com.getcapacitor.PluginCall
 
-### Community 116 - "useDeviceMetadataSearch.js"
-Cohesion: 0.12
-Nodes (21): joinApiUrl(), normalizeApiBaseUrl(), PAGES_API_BASE_URL_KEY, readStoredApiBaseUrl(), resolveApiBaseUrl(), useApiEndpoint(), writeStoredApiBaseUrl(), applyGoogleBooksKey() (+13 more)
+### Community 116 - "ListenScreenPreferencesMobile.vue"
+Cohesion: 0.07
+Nodes (32): backTo, { books, initialized, fetchAllData }, listenRoute, nowPlaying, orb, orbBackgroundOptions, previewBook, previewCover (+24 more)
 
 ### Community 117 - "original-door/manifest.json"
 Cohesion: 0.08
 Nodes (24): assets, characters, labels, passages, turns, analysisRevision, assets, characters (+16 more)
 
-### Community 118 - "useTTS"
-Cohesion: 0.20
-Nodes (13): chunkIndexForPdfProgress(), chunkIndexForProgress(), clearStoredTtsSession(), dismissStoredTtsSession(), normalizeAvailableVoice(), readStoredTtsSession(), savedPlaybackChunk(), synthesizeSpeech() (+5 more)
+### Community 118 - "useStreak.js"
+Cohesion: 0.17
+Nodes (22): DEFAULT_MOBILE_READER_PREFS, readerPrefsLayoutHash(), applyStreakShield(), buildStreakRuns(), calculateStreakStats(), cleanDates(), dateFromKey(), dayNumber() (+14 more)
 
 ### Community 119 - "returning-cast/manifest.json"
 Cohesion: 0.08
@@ -920,29 +924,29 @@ Nodes (17): account, { addToast }, automaticFrequencies, backup, configured, con
 Cohesion: 0.17
 Nodes (7): bookCount, { books, initialized }, eligible, route, router, { signedIn, ready }, visible
 
-### Community 127 - "useTTS.test.js"
-Cohesion: 0.18
-Nodes (18): buildChapterBoundariesFromHtml(), buildReadableChunks(), buildReadableSectionChunks(), chunkTimeOffsets, decodeEntities(), findContentStart(), formatDuration(), groupChunks() (+10 more)
+### Community 127 - "useConnectionChecks.js"
+Cohesion: 0.19
+Nodes (10): CHECK_STATUS, checkGoogleBooksSearch(), checkInternet(), checkMetadataPipeline(), checkSeriesLookup(), CONNECTION_CHECKS, describeGoogleBooks(), loadDeviceSearch() (+2 more)
 
 ### Community 128 - "same-words-three-meanings/manifest.json"
 Cohesion: 0.08
 Nodes (24): assets, characters, labels, passages, turns, analysisRevision, assets, characters (+16 more)
 
 ### Community 129 - "continuesParagraph"
-Cohesion: 0.29
-Nodes (11): atParaIndent(), blockRight(), classifyParagraph(), continuesParagraph(), flowBlocks(), headingStyleOf(), isLeadIn(), isParaIndent() (+3 more)
+Cohesion: 0.26
+Nodes (12): atParaIndent(), blockRight(), classifyParagraph(), continuesParagraph(), flowBlocks(), headingStyleOf(), inlineText(), isLeadIn() (+4 more)
 
 ### Community 130 - "Pages_Master_AI_Knowledge_Base_Combined.md"
 Cohesion: 0.08
 Nodes (25): 18. Critical Invariants, Failure Modes & Discovered Behaviors, 1. Endpoint Summary, 1. Master System Overview & Architecture Diagrams, 1. Memory & Storage Scaling, 1. Native Integrations, 1. Platform View Selection, 1. Release APK Generation, 1. Roster-Driven Totals Over Book-Level Totals Architecture (+17 more)
 
 ### Community 131 - "edgeTts.ts"
-Cohesion: 0.08
-Nodes (17): msedge-tts, ref_node_stream, ALLOWED_VOICES, RATE_MAP, delay(), EDGE_TTS_SEC_MS_GEC_VERSION, EDGE_TTS_WSS_URL, edgeTts (+9 more)
+Cohesion: 0.16
+Nodes (13): msedge-tts, ALLOWED_VOICES, RATE_MAP, delay(), EDGE_TTS_SEC_MS_GEC_VERSION, EDGE_TTS_WSS_URL, edgeTts, EdgeTtsClient (+5 more)
 
 ### Community 132 - "scrollToChunk"
-Cohesion: 0.39
-Nodes (8): goToAdjacentChapter(), goToSectionFromMobile(), goToTocItem(), jumpToNarration(), mountSection(), _releaseScrollTarget(), scrollToChapter(), scrollToChunk()
+Cohesion: 0.48
+Nodes (7): goToAdjacentChapter(), goToSectionFromMobile(), goToTocItem(), mountSection(), _releaseScrollTarget(), scrollToChapter(), scrollToChunk()
 
 ### Community 133 - "IndexedDB Book Content Storage"
 Cohesion: 0.17
@@ -989,8 +993,8 @@ Cohesion: 0.20
 Nodes (9): Architecture, EPUB & PDF Reader Support — Design Spec, EPUB Processing (`AddBookModal.vue`), Error States Summary, Goal, Out of Scope, PDF Handling (`AddBookModal.vue`), Problem (+1 more)
 
 ### Community 144 - "useAuthorImageSearch.js"
-Cohesion: 0.20
-Nodes (10): addImage(), fetchAuthorImageResults(), findOpenLibraryAuthorImages(), findWikidataImages(), findWikipediaSummaryImages(), imageInfoForFiles(), isUsefulAuthorImage(), normalizeAuthorImageResults() (+2 more)
+Cohesion: 0.33
+Nodes (9): addImage(), fetchAuthorImageResults(), findOpenLibraryAuthorImages(), findWikidataImages(), findWikipediaSummaryImages(), imageInfoForFiles(), isUsefulAuthorImage(), normalizeAuthorImageResults() (+1 more)
 
 ### Community 145 - "sign-release-apk.sh"
 Cohesion: 0.90
@@ -1002,7 +1006,7 @@ Nodes (37): activeDays, activity, { annotations }, averageHeight, bestBookStreak
 
 ### Community 147 - "pdfToEpub.js"
 Cohesion: 0.11
-Nodes (30): applyPoint(), boxesForPage(), boxThrough(), centreInside(), classifyFont(), cleanText(), detectTables(), getObject() (+22 more)
+Nodes (31): boxesForPage(), buildEpubEntries(), centreInside(), detectTables(), escapeXml(), HEADING_SECTION, IDENTITY, imageHref() (+23 more)
 
 ### Community 148 - "BottomNavigationPreferencesMobile.vue"
 Cohesion: 0.13
@@ -1041,28 +1045,28 @@ Cohesion: 0.37
 Nodes (10): booksNeedingVideos(), fetchBookVideos(), inFlight, isFresh(), prefetchLibraryVideos(), readCache(), useBookVideos(), videoCacheKey() (+2 more)
 
 ### Community 157 - "LocalSpeechStream"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (4): Boundary, LocalSpeechStream, Mark, android.media.AudioTrack
 
 ### Community 158 - "usePdfManifest.js"
-Cohesion: 0.24
-Nodes (15): appendPageText(), buildPdfManifest(), chunkForId(), firstChunkForPage(), normalizeItem(), pageForChunk(), _pagePointsCache, pagePointsFor() (+7 more)
+Cohesion: 0.13
+Nodes (31): chunkHighlightRects(), chunkSubRangeRects(), itemSpanRect(), multiply(), pagesToRender(), scrollTargetForChunk(), spansToRects(), manifest (+23 more)
 
 ### Community 159 - "2. Inventory of the mobile design"
 Cohesion: 0.08
 Nodes (23): 1. The idea in one paragraph, 2.10 Book detail, 2.11 Reader and Listen, 2.12 Motion, 2.13 Icons, imagery, empty and loading states, 2.14 Dark mode, 2.1 Typography, 2.2 Colour and materials (+15 more)
 
 ### Community 160 - "chunkIndexForCurrentPosition"
-Cohesion: 0.15
-Nodes (17): Cause, captureReadingLocation(), chunkIndexForCurrentPosition(), confirmReadFromHere(), currentPositionChunk(), handleMobilePosition(), onReaderScroll(), playFromChunk() (+9 more)
+Cohesion: 0.14
+Nodes (18): activeTocPosition, captureReadingLocation(), chunkIndexForCurrentPosition(), confirmReadFromHere(), currentPositionChunk(), handleMobilePosition(), onReaderScroll(), playFromChunk() (+10 more)
 
 ### Community 161 - "useBookEditNavigation.js"
 Cohesion: 0.53
 Nodes (4): bookEditLocation(), rememberBooksEditScroll(), safeReturnPath(), useBookEditReturn()
 
 ### Community 162 - "SeriesMobile.vue"
-Cohesion: 0.16
-Nodes (11): bookStatus(), collectionState(), { filters: filterValues, setFilters }, filterSections, props, router, { seriesList, loading, initialized }, seriesSource (+3 more)
+Cohesion: 0.13
+Nodes (13): bookStatus(), collectionState(), { filters: filterValues, setFilters }, filterSections, props, router, { seriesList, loading, initialized }, seriesSource (+5 more)
 
 ### Community 163 - "PersonalRatingInput.vue"
 Cohesion: 0.33
@@ -1073,20 +1077,20 @@ Cohesion: 0.67
 Nodes (4): applyVoiceChoice(), chooseNarrator(), needsDownload(), startVoiceDownload()
 
 ### Community 166 - "pdfToEpub.test.js"
-Cohesion: 0.16
-Nodes (13): canvasToPng(), conversionPercent(), convertPdfToEpub(), encodeImage(), firstMarkedPage(), loadPdfReflowEpub(), makeCanvas(), renderRegion() (+5 more)
+Cohesion: 0.14
+Nodes (14): canvasToPng(), conversionPercent(), convertPdfToEpub(), encodeImage(), firstMarkedPage(), loadPdfReflowEpub(), makeCanvas(), renderRegion() (+6 more)
 
-### Community 167 - "edgeSpeechConnection.test.js"
-Cohesion: 0.18
-Nodes (5): ref_node_crypto, bytes, file, sha, SpeechSocket
+### Community 167 - "edgeTts.test.ts"
+Cohesion: 0.13
+Nodes (4): ref_node_stream, BufferMetadataEdgeTts, EmptyAudioEdgeTts, FakeEdgeTts
 
 ### Community 168 - "seriesMutationGuard.js"
 Cohesion: 0.30
 Nodes (9): AUTOMATIC_SERIES_FIELDS, comparableSeriesValue(), hasManualSeriesDecisionChanged(), hasProtectedFlag(), isSeriesFieldProtected(), isSeriesRepairProtected(), protectManualSeriesDecision(), same() (+1 more)
 
 ### Community 171 - "usePdfReflow.js"
-Cohesion: 0.11
-Nodes (29): PDF_ZOOM_MAX, boxesOverlap(), cropFiguresFromPage(), extractPdfFigures(), figureBoxesFromOperators(), lineIsInsideFigure(), mergeFigureBoxes(), multiply() (+21 more)
+Cohesion: 0.13
+Nodes (27): boxesOverlap(), cropFiguresFromPage(), extractPdfFigures(), figureBoxesFromOperators(), lineIsInsideFigure(), mergeFigureBoxes(), multiply(), PDF_FIGURES_VERSION (+19 more)
 
 ### Community 172 - "HighlightPreferencesMobile.vue"
 Cohesion: 0.29
@@ -1133,8 +1137,8 @@ Cohesion: 0.36
 Nodes (9): applyStagedWebUpdate(), confirmHealthyStartup(), LIVE_UPDATE_STATE_KEY, loadPlugin(), readLiveUpdateState(), settleLiveUpdateState(), stageWebUpdate(), writeLiveUpdateState() (+1 more)
 
 ### Community 185 - "_readerDom"
-Cohesion: 0.16
-Nodes (18): Task 4: EPUB word highlight via CSS Custom Highlight API, activeTocPosition, _buildChunkMap(), _cancelScheduledChunkMapBuild(), clearHtmlHighlight(), _ensureWordHighlight(), _highlightChunk(), _isNearViewport() (+10 more)
+Cohesion: 0.22
+Nodes (14): Task 4: EPUB word highlight via CSS Custom Highlight API, _buildChunkMap(), _cancelScheduledChunkMapBuild(), clearHtmlHighlight(), _highlightChunk(), _isNearViewport(), _mapOneSection(), onReaderModeChange() (+6 more)
 
 ### Community 186 - "useDeviceArchitecture.js"
 Cohesion: 0.24
@@ -1145,16 +1149,16 @@ Cohesion: 0.36
 Nodes (4): coverFileName(), isEmbeddedRasterCover(), isRemoteCoverUrl(), useCoverImageCache()
 
 ### Community 191 - "PDF Manifest and Author Totals Redesign"
-Cohesion: 0.17
-Nodes (11): Author Totals, Canonical PDF Manifest, Goal, Highlight, Jump To Narration, PDF Manifest and Author Totals Redesign, Persistence, Read From This Page (+3 more)
+Cohesion: 0.15
+Nodes (12): Author Totals, Canonical PDF Manifest, Goal, Highlight, Jump To Narration, PDF Manifest and Author Totals Redesign, Persistence, Read From This Page (+4 more)
 
 ### Community 192 - "Mobile Native Reader Implementation Plan"
 Cohesion: 0.29
 Nodes (6): Mobile Native Reader Implementation Plan, Task 1: Tests, Task 2: Reader Prewarm, Task 3: PWA, Task 4: Capacitor, Task 5: Verification
 
 ### Community 193 - "vue-router"
-Cohesion: 0.05
-Nodes (31): coverUrl, dragging, fallbackCover, hasBottomNav, { isMobileView }, isPlaying, NAV_ROUTES, route (+23 more)
+Cohesion: 0.07
+Nodes (24): coverUrl, dragging, fallbackCover, hasBottomNav, { isMobileView }, isPlaying, NAV_ROUTES, route (+16 more)
 
 ### Community 195 - "updateBookEdge"
 Cohesion: 0.29
@@ -1196,9 +1200,9 @@ Nodes (19): File Structure, Series Collection Progress Implementation Plan, Task
 Cohesion: 0.45
 Nodes (9): fetchAuthorWorks(), inflight, normalizeName(), normalizeWorkTitle(), readFetchedAt(), useAuthorWorks(), worksFromSearch(), workSlug() (+1 more)
 
-### Community 213 - "about.vue"
-Cohesion: 0.33
-Nodes (5): appLogo, appVersion, buildNumber, runtimeConfig, year
+### Community 213 - "generate-accent-empty-states.mjs"
+Cohesion: 0.26
+Nodes (11): ref_sharp, ACCENTS, hexToRgb(), hslToRgb(), isPurple(), load(), loaded, recolour() (+3 more)
 
 ### Community 215 - "updateAuthorImage"
 Cohesion: 0.22
@@ -1209,8 +1213,8 @@ Cohesion: 0.40
 Nodes (5): choose(), emit, labels, open, options
 
 ### Community 217 - "support.vue"
-Cohesion: 0.33
-Nodes (3): { addToast }, available, copied
+Cohesion: 0.25
+Nodes (5): { addToast }, available, copied, router, { supportEnabled, refreshSupportAvailability }
 
 ### Community 218 - "structureBook"
 Cohesion: 0.15
@@ -1224,41 +1228,41 @@ Nodes (11): { addToast }, filteredBooks, { filters, setFilter, matches }, handle
 Cohesion: 0.33
 Nodes (5): Limits, Metadata and PDF repair report, Root causes addressed, Validation, What changed
 
-### Community 221 - "intelligenceFixes.test.js"
-Cohesion: 0.14
-Nodes (21): mergeAutomaticMetadata(), METADATA_FIELDS, SERIES_AWARE_SOURCES, fetchExternalBookRating(), goodreadsFromMetadata(), hasRatingLookup(), startRatingSync(), syncState (+13 more)
+### Community 221 - "metadataPolicy.js"
+Cohesion: 0.15
+Nodes (20): METADATA_FIELDS, SERIES_AWARE_SOURCES, fetchExternalBookRating(), goodreadsFromMetadata(), hasRatingLookup(), startRatingSync(), syncState, useRatingSync() (+12 more)
 
 ### Community 222 - "profileDraft.test.js"
 Cohesion: 0.67
 Nodes (4): canSaveProfileDraft(), profileDraftChanged(), saved, trimmed()
 
-### Community 223 - "ListenScreenPreferencesMobile.vue"
-Cohesion: 0.17
-Nodes (11): backTo, { books, initialized, fetchAllData }, listenRoute, nowPlaying, orb, orbBackgroundOptions, previewBook, previewCover (+3 more)
+### Community 223 - "generate-accent-logos.mjs"
+Cohesion: 0.24
+Nodes (8): ACCENT_LOGOS, BASE, DENSITIES, hexToRgb(), hslToRgb(), recolour(), rgbToHsl(), root
 
-### Community 224 - "Read-Aloud Word Highlight, Instant Highlight & Lazy PDF Render — Implementation Plan"
-Cohesion: 0.19
-Nodes (21): buildPages(), emit, measuredSpanRects(), onViewerScroll(), pageAtAnchor(), refreshHighlights(), relayout(), renderPage() (+13 more)
+### Community 224 - "RatingsPreferencesMobile.vue"
+Cohesion: 0.20
+Nodes (8): { addToast }, { books, updateBook }, ratingSourceOptions, ratingSync, ratingSyncLabel, ratingSyncPercent, scaleOptions, { settings, updateSettings }
 
 ### Community 225 - ".synthesizeItem"
-Cohesion: 0.20
-Nodes (4): Item, PieceSink, Synthesizer, java.util.concurrent.LinkedBlockingQueue
+Cohesion: 0.16
+Nodes (5): Item, Pcm, PieceSink, Synthesizer, java.util.concurrent.LinkedBlockingQueue
 
-### Community 226 - "useLibraryStore.js"
-Cohesion: 0.09
-Nodes (38): applyCheckpoint(), clearReadingPositionJournals(), freeJournalSpace(), mutateBook(), nativeMirror(), openReadingPosition(), parse(), PERSISTENT_FAILURES (+30 more)
+### Community 226 - "readingPositionStore.js"
+Cohesion: 0.12
+Nodes (25): applyCheckpoint(), clearReadingPositionJournals(), freeJournalSpace(), mutateBook(), nativeMirror(), openReadingPosition(), parse(), PERSISTENT_FAILURES (+17 more)
 
 ### Community 227 - "Empty State Redesign"
 Cohesion: 0.33
 Nodes (5): Design, Empty State Redesign, Files Changed, Problem, Solution
 
 ### Community 228 - "settingsPages.test.js"
-Cohesion: 0.40
-Nodes (3): root, SUPPORT_CONFIG, supportOptionsAvailable()
+Cohesion: 0.23
+Nodes (7): parseSupportStatus(), refreshSupportAvailability(), supportEnabled, useSupportAvailability(), root, SUPPORT_CONFIG, supportOptionsAvailable()
 
-### Community 229 - "VideoActionSheet.vue"
-Cohesion: 0.67
-Nodes (3): formatViews(), props, subtitle
+### Community 229 - "ReadFormatsPreferencesMobile.vue"
+Cohesion: 0.20
+Nodes (7): { addToast }, applyingFormat, { formatMode, countAffected, applyFormatMode }, formatModeOptions, pendingFormatMessage, pendingFormatMode, pendingFormatTitle
 
 ### Community 230 - "Q: every time i try to play a book in horizintal for tablet, it says tts failed check your connection, find the problem and fix"
 Cohesion: 0.40
@@ -1305,8 +1309,8 @@ Cohesion: 0.29
 Nodes (6): canSave, emit, name, nameInput, props, save()
 
 ### Community 241 - "stats.vue"
-Cohesion: 0.15
-Nodes (11): error, groups, loading, monthName, navigatorOffline, router, { settings }, stats (+3 more)
+Cohesion: 0.09
+Nodes (21): pages(), Task 7: End-to-End Smoke Test, 1. Primary Entities & Schema Definition, 2. Vue Proxy Serialization Protection, Entity 1: `Book` Record, Entity 2: `Collection` (Playlist) Record, Entity 3: `BookContent` Record (IndexedDB `bookish-storage` -> `book-content`), Entity 4: `PdfSource` Record (IndexedDB `bookish-storage` -> `book-pdf-source`) (+13 more)
 
 ### Community 247 - "AppUpdateModal.vue"
 Cohesion: 0.18
@@ -1334,11 +1338,11 @@ Nodes (10): derivedSeriesTotal, route, routeSeriesParam, safeDecode(), series, s
 
 ### Community 258 - "useLibraryBackup.js"
 Cohesion: 0.27
-Nodes (13): flushReadingPositions(), base64ToBytes(), bytesToBase64(), clearStores(), deserializeValue(), normalizeBackup(), openPagesDB(), readAllRecords() (+5 more)
+Nodes (14): flushReadingPositions(), base64ToBytes(), bytesToBase64(), clearStores(), deserializeValue(), normalizeBackup(), openPagesDB(), readAllRecords() (+6 more)
 
-### Community 260 - "suggestionAsBook"
-Cohesion: 0.67
-Nodes (4): authorFromGroup(), isAuthorGroup(), suggestionAsBook(), suggestionCover()
+### Community 260 - "StreakPreferencesMobile.vue"
+Cohesion: 0.22
+Nodes (8): choose(), emit, props, backgroundOptions, iconClass, iconOptions, { settings, updateSettings }, { streakCount }
 
 ### Community 261 - "SearchingOrb.vue"
 Cohesion: 0.39
@@ -1376,9 +1380,13 @@ Nodes (26): actionState, { activeDates, streakStats, shieldedDates, shields, las
 Cohesion: 0.40
 Nodes (4): Answer, Outcome, Q: Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default, Source Nodes
 
-### Community 272 - "usePdfGeometry.test.js"
-Cohesion: 0.28
-Nodes (14): chunkHighlightRects(), chunkSubRangeRects(), itemSpanRect(), multiply(), pagesToRender(), scrollTargetForChunk(), spansToRects(), manifest (+6 more)
+### Community 272 - "useBookAnalytics.js"
+Cohesion: 0.40
+Nodes (8): bookStreak(), calendarDaysBetween(), keyFor(), localDay(), longestBookStreak(), readBookAnalytics(), recordBookActivity(), values
+
+### Community 273 - "default.vue"
+Cohesion: 0.25
+Nodes (7): { collapsed: sidebarCollapsed }, hideScrollbars, isMobileSubPage, isSettingsPalettePage, route, SCROLLBAR_HIDDEN_ROOTS, TAB_ROOT_PATHS
 
 ### Community 274 - "Series Collection Progress Design"
 Cohesion: 0.22
@@ -1401,8 +1409,8 @@ Cohesion: 0.27
 Nodes (11): DEFAULT_SEARCH_LIMIT, FIELD_WEIGHTS, matchQuality(), normalizeSearchText(), searchLibrary(), searchPlaylists(), dracula, dune (+3 more)
 
 ### Community 279 - "useBookStorage.js"
-Cohesion: 0.26
-Nodes (12): cloneForStorage(), DEVICE_FILE_MARKER, emptyStorageSummary(), estimateStoredBytes(), normalizeSourceForStorage(), openDB(), pdfFileName(), reflowEpubKey() (+4 more)
+Cohesion: 0.14
+Nodes (20): cloneForStorage(), DEVICE_FILE_MARKER, emptyStorageSummary(), estimateStoredBytes(), normalizeSourceForStorage(), openDB(), pdfFileName(), reflowEpubKey() (+12 more)
 
 ### Community 280 - "playlist/[id].vue"
 Cohesion: 0.22
@@ -1424,33 +1432,41 @@ Nodes (4): chromiumMajor(), MIN_WEBVIEW_MAJOR, WEBVIEW_PLAY_STORE_URL, webviewIs
 Cohesion: 0.40
 Nodes (6): applyOrbVideo(), enforceOrbVideo(), onOrbVisibility(), orbShouldMove(), orbVideos(), syncOrbVideos()
 
-### Community 288 - "vitest"
-Cohesion: 0.06
-Nodes (17): mockCacheCoverImage, mockExists, ref_node_fs, ref_node_path, vitest, lineCount(), read(), root (+9 more)
+### Community 286 - "BookFormatPreferencesMobile.vue"
+Cohesion: 0.29
+Nodes (6): { enabledFormats }, options, { settings, updateSettings }, formatFilterSummary, formatLabel, formatFilterOptions
+
+### Community 288 - "ref_node_fs"
+Cohesion: 0.07
+Nodes (11): ref_node_fs, ref_node_path, root, root, root, root, root, root (+3 more)
 
 ### Community 289 - "generateCoverPlaceholder"
 Cohesion: 0.50
 Nodes (4): coverUrl, generateCoverPlaceholder(), handleCoverError(), relatedCoverError()
 
 ### Community 291 - "generate-version-manifest.mjs"
-Cohesion: 0.10
-Nodes (11): packageJson, ref_node_child_process, accepted, args, manifest, outPath, packageJson, root (+3 more)
+Cohesion: 0.09
+Nodes (12): packageJson, ref_node_child_process, ref_node_url, accepted, args, manifest, outPath, packageJson (+4 more)
 
-### Community 293 - "EmptyState.vue"
-Cohesion: 0.14
-Nodes (8): { allAuthors, loading, initialized, refreshAuthorIntelligence }, router, favouritesArt, playlistsArt, props, router, { seriesList }, sortedSeriesList
+### Community 292 - "ReaderNoteEditor.vue"
+Cohesion: 0.29
+Nodes (5): draft, inputRef, overlayStyle, props, viewport
 
-### Community 296 - "metadataSafety.test.js"
-Cohesion: 0.42
-Nodes (6): recoverLegacyMetadata(), sourceBookIdentity(), sourceDocumentIdentity(), applySeriesChoice(), seriesDisplayLabel(), seriesMembership()
+### Community 293 - "SeriesDesktop.vue"
+Cohesion: 0.25
+Nodes (4): props, router, { seriesList }, sortedSeriesList
+
+### Community 296 - "vitest"
+Cohesion: 0.11
+Nodes (21): mergeAutomaticMetadata(), recoverLegacyMetadata(), book(), read(), sourceBookIdentity(), sourceDocumentIdentity(), DEFAULT_PROFILE, LIBRARY_DB_NAME (+13 more)
 
 ### Community 297 - "systemBarScrims.js"
 Cohesion: 0.50
 Nodes (4): ensure(), IDS, paintSystemBarScrims(), SCRIM_Z_INDEX
 
 ### Community 298 - "make-gallery.mjs"
-Cohesion: 0.07
-Nodes (31): BASE, CARDS, __dirname, esc(), loadCover(), makeCard(), makeShadow(), OUT (+23 more)
+Cohesion: 0.19
+Nodes (12): BASE, CARDS, __dirname, esc(), loadCover(), makeCard(), makeShadow(), OUT (+4 more)
 
 ### Community 299 - "voiceParts"
 Cohesion: 0.67
@@ -1473,8 +1489,8 @@ Cohesion: 0.67
 Nodes (3): handleHide(), handleShare(), runDetailAction()
 
 ### Community 305 - "uxBatchFive.test.js"
-Cohesion: 0.15
-Nodes (19): reconcileStatusProgress(), booksOfFormat(), formatLabel(), formatRefreshTail, formatsAddedBy(), formatsRemovedBy(), useFormatEnablement(), enabledAcceptAttribute() (+11 more)
+Cohesion: 0.13
+Nodes (21): reconcileStatusProgress(), booksOfFormat(), formatLabel(), formatRefreshTail, formatsAddedBy(), formatsRemovedBy(), useFormatEnablement(), enabledAcceptAttribute() (+13 more)
 
 ### Community 306 - "accentPalette.js"
 Cohesion: 0.33
@@ -1485,16 +1501,12 @@ Cohesion: 0.40
 Nodes (4): deletesPdf, emit, ownsDeviceFile, props
 
 ### Community 309 - "DeleteConfirmModal.vue"
-Cohesion: 0.22
-Nodes (10): options, formatFilterSummary, closeModal(), confirmDelete(), emit, formatLabel, isBulk, props (+2 more)
-
-### Community 310 - "00.app-errors.client.js"
-Cohesion: 0.53
-Nodes (4): isChunkLoadError(), isRenderError(), reloadOnceForChunks(), setup()
+Cohesion: 0.38
+Nodes (6): closeModal(), confirmDelete(), emit, isBulk, props, removesDeviceFile
 
 ### Community 313 - "desktopTtsDriver.test.js"
-Cohesion: 0.33
-Nodes (3): $fetch, nativeSpeechSupported, SERVER_AUDIO
+Cohesion: 0.22
+Nodes (7): $fetch, nativeSpeechSupported, SERVER_AUDIO, isChunkLoadError(), isRenderError(), reloadOnceForChunks(), setup()
 
 ### Community 314 - "formatTime"
 Cohesion: 0.40
@@ -1521,28 +1533,32 @@ Cohesion: 0.50
 Nodes (4): chapterIndex(), topChapter(), topHighlight, topNote
 
 ### Community 327 - "edge-tts Implementation Plan"
-Cohesion: 0.29
-Nodes (6): edge-tts Implementation Plan, File Map, Task 1: Install msedge-tts, Task 2: Create the TTS API endpoint, Task 4: Update PlayingBar.vue, Task 5: Clean up VoxCPM traces
+Cohesion: 0.20
+Nodes (8): edge-tts Implementation Plan, File Map, Self-Review Checklist, Task 1: Install msedge-tts, Task 2: Create the TTS API endpoint, Task 4: Update PlayingBar.vue, Task 5: Clean up VoxCPM traces, Pause / Resume
 
 ### Community 328 - "saveBook"
 Cohesion: 0.67
 Nodes (3): generateCoverPlaceholder(), getPdfSourceForStorage(), saveBook()
 
 ### Community 331 - "MobileSettingsNav.vue"
-Cohesion: 0.05
-Nodes (34): { enabledFormats }, { settings, updateSettings }, listChoices, listStyle, { settings, updateSettings }, compactPageTitle, formatLongTitle(), pageTitle (+26 more)
+Cohesion: 0.17
+Nodes (9): listChoices, listStyle, { settings, updateSettings }, compactPageTitle, formatLongTitle(), pageTitle, props, route (+1 more)
 
 ### Community 332 - "Read-Aloud Word Highlight, Instant Highlight & Lazy PDF Render"
 Cohesion: 0.22
 Nodes (8): 1. Word-level highlight (two-tier), 2. Instant sentence highlight & warmer prefetch, Background, Errors / fallback, Goal, Persistence, Read-Aloud Word Highlight, Instant Highlight & Lazy PDF Render, Sequencing
 
 ### Community 333 - "loadBook"
-Cohesion: 0.15
-Nodes (19): applyStoredReaderContent(), _cancelIdleSectionMounting(), chapterList, displayTocItems, ensurePdfToc(), initializeSectionMounting(), initialReadingChunk(), landTextSurface() (+11 more)
+Cohesion: 0.14
+Nodes (20): applyStoredReaderContent(), _cancelIdleSectionMounting(), chapterList, displayTocItems, ensurePdfToc(), initializeSectionMounting(), initialReadingChunk(), jumpToNarration() (+12 more)
 
 ### Community 334 - "useHtmlSanitizer.js"
 Cohesion: 0.32
 Nodes (6): BLOCKED_TAGS, compactScheme(), sanitizeBookHtml(), URL_ATTRIBUTES, 1. Security Safeguards, Phase 12: Security & Privacy Audit
+
+### Community 335 - "mobileDesktopPurity.test.js"
+Cohesion: 0.50
+Nodes (3): lineCount(), read(), root
 
 ### Community 337 - "shortDate"
 Cohesion: 0.67
@@ -1560,9 +1576,9 @@ Nodes (7): closeCoverModal(), handleCoverChange(), lockCover(), removeCover(), r
 Cohesion: 0.53
 Nodes (4): canRestoreOriginalCover(), isRealCover(), resolveOriginalCover(), withOriginalCover()
 
-### Community 341 - "IndexedDB Book Content Storage Implementation Plan"
-Cohesion: 0.11
-Nodes (18): pages(), File Map, IndexedDB Book Content Storage Implementation Plan, Task 1: Create `useBookStorage` composable, Task 2: Update `useBooks.js`, Task 3: Update `AddBookComp.vue`, Task 4: Update Server API Endpoints, Task 5: Drop `content` Column from Schema and Run Migration (+10 more)
+### Community 341 - "overrides"
+Cohesion: 0.50
+Nodes (4): overrides, glob, workbox-build, source-map
 
 ### Community 344 - "usePageSyncMatch.test.js"
 Cohesion: 0.60
@@ -1601,9 +1617,9 @@ Cohesion: 0.67
 Nodes (3): 1. EPUB Extraction Pipeline (`useEpubExtractor.js`), 2. PDF Ingestion & Filesystem Offloading, Phase 5: Book Ingestion & EPUB/PDF Processing
 
 ## Knowledge Gaps
-- **2430 isolated node(s):** `Piece`, `MOBILE_DEVICE_ARCHITECTURE`, `TABLET_DEVICE_ARCHITECTURE`, `config`, `router` (+2425 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3145 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **61 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **2435 isolated node(s):** `Piece`, `MOBILE_DEVICE_ARCHITECTURE`, `TABLET_DEVICE_ARCHITECTURE`, `config`, `router` (+2430 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3151 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **62 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Work-memory lessons
 
@@ -1613,22 +1629,22 @@ Nodes (3): 1. EPUB Extraction Pipeline (`useEpubExtractor.js`), 2. PDF Ingestion
 - `BookRatingDisplay.vue` (2× useful, score=0.247186519)
 - `desktopTtsDriver.test.js` (2× useful, score=0.230886825)
 - `nativeSpeech.js` (2× useful, score=0.230886825)
-- `package.json` (2× useful, score=0.230886825)
+- `package.json` (2× useful, score=0.230886825) _(code changed — re-verify)_
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vue` connect `vue` to `ReaderMobile.vue`, `useSeriesSuggestions.js`, `reader/[id].vue`, `BooksDesktop.vue`, `BooksMobile.vue`, `AddBookMobile.vue`, `EditBookMobile.vue`, `AddBookComp.vue`, `useMetadataBackfill.js`, `SeriesDetailMobile.vue`, `ReaderPagedEpub.vue`, `HomeDesktop.vue`, `PlayingBar.vue`, `AuthorDetailComp.vue`, `SettingsDesktop.vue`, `SettingsStorageMobile.vue`, `SettingsStorageResetMobile.vue`, `BookAccentSheet.vue`, `PdfViewer.vue`, `usePagesSettings.js`, `EditBookComp.vue`, `PlaylistDetailMobile.vue`, `PlaylistsMobile.vue`, `BookDetailMobile.vue`, `BookGroupDetail.vue`, `ConnectionTestPanel.vue`, `SettingsStoragePanel.vue`, `useAnnotations.js`, `welcome.vue`, `LibraryBookCard.vue`, `HomeMobile.vue`, `PreferencesMobile.vue`, `PagesSelect.vue`, `AnnotationListMobile.vue`, `useAutoMetadata.js`, `AddToPlaylistModal.vue`, `package.json`, `useMobileReaderPrefs.js`, `LibraryFilterSheet.vue`, `ProfilePage.vue`, `PlaylistsDesktop.vue`, `composables/useTTS.js`, `AvatarSourcePicker.vue`, `SeriesCollageCard.vue`, `LibraryControlsRow.vue`, `@capacitor/core`, `useAccount.js`, `SettingsMobile.vue`, `LibraryDisplayControls.vue`, `review-documents.vue`, `ProfileMobile.vue`, `FavouritesDesktop.vue`, `ProfileDesktop.vue`, `ConvertToEpubMobile.vue`, `MultiStepLoader.vue`, `ReaderDisplaySheet.vue`, `useCloudBackup.js`, `ReaderSlider.vue`, `WordSearchMobile.vue`, `ReaderFigureViewer.vue`, `BookRatingDisplay.vue`, `selectionAndFilters.test.js`, `MobileTopNav.vue`, `SettingsAudioPanel.vue`, `MobileBottomNav.vue`, `BackupSettingsPanel.vue`, `BackupPrompt.vue`, `analytics/[id].vue`, `useBooks.js`, `useDailyCompliment.js`, `useBookVideos.js`, `SeriesMobile.vue`, `PersonalRatingInput.vue`, `HighlightPreferencesMobile.vue`, `CoverImageModal.vue`, `FavouritesMobile.vue`, `useDeviceArchitecture.js`, `vue-router`, `localTtsDriver.js`, `useAuthorWorks.js`, `about.vue`, `DocumentTypePicker.vue`, `support.vue`, `HiddenBooksMobile.vue`, `intelligenceFixes.test.js`, `ListenScreenPreferencesMobile.vue`, `VideoActionSheet.vue`, `listen-settings/[id].vue`, `PlaylistEditModal.vue`, `stats.vue`, `AppUpdateModal.vue`, `ToastComp.vue`, `BookActionSheet.vue`, `serie/[id].vue`, `pdfReaderNavigation.test.js`, `SearchingOrb.vue`, `useUserProfile.js`, `useLibraryFilters.js`, `ThemeSettingsMobile.vue`, `StreakCalendarMobile.vue`, `Sidebar.vue`, `useBookStorage.js`, `playlist/[id].vue`, `EmptyState.vue`, `GoodreadsRatingDisplay.vue`, `uxBatchFive.test.js`, `ConvertToEpubConfirm.vue`, `DeleteConfirmModal.vue`, `SynopsisModal.vue`, `MobileSettingsNav.vue`, `error.vue`?**
+- **Why does `vue` connect `vue` to `ReaderMobile.vue`, `useSeriesSuggestions.js`, `reader/[id].vue`, `BooksDesktop.vue`, `BooksMobile.vue`, `AddBookMobile.vue`, `EditBookMobile.vue`, `AddBookComp.vue`, `useMetadataBackfill.js`, `SeriesDetailMobile.vue`, `ReaderPagedEpub.vue`, `HomeDesktop.vue`, `PlayingBar.vue`, `AuthorDetailComp.vue`, `SettingsDesktop.vue`, `SettingsStorageMobile.vue`, `SettingsStorageResetMobile.vue`, `BookAccentSheet.vue`, `PdfViewer.vue`, `usePagesSettings.js`, `EditBookComp.vue`, `PlaylistDetailMobile.vue`, `PlaylistsMobile.vue`, `BookDetailMobile.vue`, `BookGroupDetail.vue`, `ConnectionTestPanel.vue`, `SettingsStoragePanel.vue`, `useAnnotations.js`, `welcome.vue`, `LibraryBookCard.vue`, `HomeMobile.vue`, `PreferencesMobile.vue`, `PagesSelect.vue`, `AnnotationListMobile.vue`, `useAutoMetadata.js`, `AddToPlaylistModal.vue`, `package.json`, `useMobileReaderPrefs.js`, `LibraryFilterSheet.vue`, `ProfilePage.vue`, `PlaylistsDesktop.vue`, `composables/useTTS.js`, `AvatarSourcePicker.vue`, `SeriesCollageCard.vue`, `LibraryControlsRow.vue`, `@capacitor/core`, `useAccount.js`, `SettingsMobile.vue`, `LibraryDisplayControls.vue`, `review-documents.vue`, `ProfileMobile.vue`, `FavouritesDesktop.vue`, `ProfileDesktop.vue`, `ConvertToEpubMobile.vue`, `MultiStepLoader.vue`, `ReaderDisplaySheet.vue`, `useCloudBackup.js`, `ReaderSlider.vue`, `WordSearchMobile.vue`, `ReaderFigureViewer.vue`, `BookRatingDisplay.vue`, `selectionAndFilters.test.js`, `MobileTopNav.vue`, `ListenScreenPreferencesMobile.vue`, `useStreak.js`, `SettingsAudioPanel.vue`, `MobileBottomNav.vue`, `BackupSettingsPanel.vue`, `BackupPrompt.vue`, `analytics/[id].vue`, `useBooks.js`, `useDailyCompliment.js`, `useBookVideos.js`, `SeriesMobile.vue`, `PersonalRatingInput.vue`, `HighlightPreferencesMobile.vue`, `CoverImageModal.vue`, `FavouritesMobile.vue`, `useDeviceArchitecture.js`, `vue-router`, `localTtsDriver.js`, `useAuthorWorks.js`, `DocumentTypePicker.vue`, `support.vue`, `HiddenBooksMobile.vue`, `metadataPolicy.js`, `RatingsPreferencesMobile.vue`, `settingsPages.test.js`, `ReadFormatsPreferencesMobile.vue`, `listen-settings/[id].vue`, `PlaylistEditModal.vue`, `stats.vue`, `AppUpdateModal.vue`, `ToastComp.vue`, `BookActionSheet.vue`, `serie/[id].vue`, `pdfReaderNavigation.test.js`, `StreakPreferencesMobile.vue`, `SearchingOrb.vue`, `useUserProfile.js`, `useLibraryFilters.js`, `ThemeSettingsMobile.vue`, `StreakCalendarMobile.vue`, `default.vue`, `Sidebar.vue`, `useBookStorage.js`, `playlist/[id].vue`, `BookFormatPreferencesMobile.vue`, `ReaderNoteEditor.vue`, `SeriesDesktop.vue`, `GoodreadsRatingDisplay.vue`, `responsiveComponentSplit.test.js`, `uxBatchFive.test.js`, `ConvertToEpubConfirm.vue`, `DeleteConfirmModal.vue`, `ListenOrbIntroModal.vue`, `WebViewUpdatePrompt.vue`, `SynopsisModal.vue`, `MobileSettingsNav.vue`, `error.vue`?**
   _High betweenness centrality (0.247) - this node is a cross-community bridge._
-- **Why does `vitest` connect `vitest` to `useSeriesSuggestions.js`, `composables/usePdfExtractor.js`, `aiMetadataVerifier.ts`, `goodreadsScraper.ts`, `useMetadataBackfill.js`, `publisherMetadata.ts`, `metadataAggregator.ts`, `useBookMetadataSearch.js`, `youtubeVideos.ts`, `usePagesSettings.js`, `seriesRosterResolver.ts`, `useAnnotations.js`, `imageSearch.ts`, `resolveGapsWithAi`, `backupLocalData.js`, `nativeSpeech.js`, `useChunkSpans.js`, `useAutoMetadata.js`, `Reader, Metadata, and Author Repairs Implementation Plan`, `package.json`, `backgroundScheduler.test.js`, `useMobileReaderPrefs.js`, `vue`, `documentIntelligence.js`, `useDeviceLibrarySync.js`, `ref`, `pdfToEpubParagraphs.test.js`, `ratingPreferences.test.js`, `ref_h3`, `backupAssets.test.js`, `useEdgeSpeechClient.js`, `composables/useEpubExtractor.js`, `genreIntelligence.js`, `selectionAndFilters.test.js`, `useBookChapters.js`, `useDeviceMetadataSearch.js`, `useTTS`, `useTTS.test.js`, `edgeTts.ts`, `coverSearch.ts`, `useAuthorImageSearch.js`, `useBooks.js`, `useDailyCompliment.js`, `useBookVideos.js`, `usePdfManifest.js`, `pdfToEpub.test.js`, `edgeSpeechConnection.test.js`, `seriesMutationGuard.js`, `usePdfReflow.js`, `liveUpdate.test.js`, `useListenProgress.js`, `localTtsDriver.js`, `hardcoverApi.ts`, `useAuthorWorks.js`, `intelligenceFixes.test.js`, `profileDraft.test.js`, `useLibraryStore.js`, `settingsPages.test.js`, `useAppActivity.js`, `useDeviceAssets.js`, `pdfReaderNavigation.test.js`, `useUserProfile.js`, `usePdfGeometry.test.js`, `useSelectOptions.test.js`, `useLibrarySearch.test.js`, `useBookStorage.js`, `silenceTrim.test.js`, `webviewVersion.js`, `generate-version-manifest.mjs`, `metadataSafety.test.js`, `bookCoverMatch.ts`, `uxBatchFive.test.js`, `00.app-errors.client.js`, `desktopTtsDriver.test.js`, `mobileTtsDriver.test.js`, `authorIntelligence.test.js`, `useHtmlSanitizer.js`, `usePageSyncMatch.test.js`, `useAuthorDetails.test.js`, `wordSearch.js`?**
-  _High betweenness centrality (0.162) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `useSeriesSuggestions.js`, `composables/usePdfExtractor.js`, `aiMetadataVerifier.ts`, `goodreadsScraper.ts`, `useMetadataBackfill.js`, `publisherMetadata.ts`, `metadataAggregator.ts`, `useBookMetadataSearch.js`, `youtubeVideos.ts`, `usePagesSettings.js`, `seriesRosterResolver.ts`, `useAnnotations.js`, `imageSearch.ts`, `resolveGapsWithAi`, `backupLocalData.js`, `nativeSpeech.js`, `useChunkSpans.js`, `useAutoMetadata.js`, `Reader, Metadata, and Author Repairs Implementation Plan`, `package.json`, `backgroundScheduler.test.js`, `useMobileReaderPrefs.js`, `composables/useTTS.js`, `vue`, `documentIntelligence.js`, `useDeviceLibrarySync.js`, `ref`, `pdfToEpubParagraphs.test.js`, `ratingPreferences.test.js`, `ref_h3`, `backupAssets.test.js`, `useEdgeSpeechClient.js`, `composables/useEpubExtractor.js`, `genreIntelligence.js`, `selectionAndFilters.test.js`, `useBookChapters.js`, `ListenScreenPreferencesMobile.vue`, `useStreak.js`, `coverSearch.ts`, `useAuthorImageSearch.js`, `useBooks.js`, `useDailyCompliment.js`, `useBookVideos.js`, `usePdfManifest.js`, `pdfToEpub.test.js`, `edgeTts.test.ts`, `seriesMutationGuard.js`, `usePdfReflow.js`, `liveUpdate.test.js`, `useListenProgress.js`, `localTtsDriver.js`, `hardcoverApi.ts`, `useAuthorWorks.js`, `profileDraft.test.js`, `readingPositionStore.js`, `settingsPages.test.js`, `useAppActivity.js`, `useDeviceAssets.js`, `pdfReaderNavigation.test.js`, `useUserProfile.js`, `useBookAnalytics.js`, `useLibrarySearch.test.js`, `silenceTrim.test.js`, `webviewVersion.js`, `ref_node_fs`, `generate-version-manifest.mjs`, `responsiveComponentSplit.test.js`, `bookCoverMatch.ts`, `uxBatchFive.test.js`, `desktopTtsDriver.test.js`, `mobileTtsDriver.test.js`, `authorIntelligence.test.js`, `useHtmlSanitizer.js`, `mobileDesktopPurity.test.js`, `usePageSyncMatch.test.js`, `useAuthorDetails.test.js`, `wordSearch.js`?**
+  _High betweenness centrality (0.166) - this node is a cross-community bridge._
 - **Why does `Design` connect `Pages UX batch — voices, position sync, filters, format removal, PDF reflow` to `com.getcapacitor.PluginMethod`, `usePdfManifest.js`, `ReaderPagedEpub.vue`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **What connects `Piece`, `MOBILE_DEVICE_ARCHITECTURE`, `TABLET_DEVICE_ARCHITECTURE` to the rest of the system?**
-  _2430 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _2435 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ReaderMobile.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.014598540145985401 - nodes in this community are weakly interconnected._
 - **Should `useSeriesSuggestions.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.10564971751412429 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08144144144144144 - nodes in this community are weakly interconnected._
 - **Should `reader/[id].vue` be split into smaller, more focused modules?**
   _Cohesion score 0.02104810996563574 - nodes in this community are weakly interconnected._

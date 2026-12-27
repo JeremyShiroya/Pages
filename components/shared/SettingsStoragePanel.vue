@@ -21,6 +21,10 @@
         <span>Estimated size</span>
         <strong>{{ formattedStorageSize }}</strong>
       </div>
+      <div v-if="appSize" class="storage-metric">
+        <span>App size</span>
+        <strong>{{ appSize }}</strong>
+      </div>
     </div>
 
     <div class="storage-status-line" :class="{ warning: !storageSummary.available }">
@@ -29,6 +33,12 @@
       <button class="icon-action" title="Refresh storage status" @click="refreshStorageSummary">
         <i :class="storageLoading ? 'ri-loader-4-line spin' : 'ri-refresh-line'"></i>
       </button>
+    </div>
+
+    <div v-if="laterCount" class="storage-status-line">
+      <i class="ri-file-search-line"></i>
+      <span>{{ laterCount }} file{{ laterCount === 1 ? '' : 's' }} you chose to decide on later.</span>
+      <NuxtLink class="data-action" to="/review-documents?later=1">Review</NuxtLink>
     </div>
 
     <div class="data-portability">
@@ -102,9 +112,12 @@ import { useBooks } from '~/composables/useBooks'
 import { useBookStorage } from '~/composables/useBookStorage'
 import { useLibraryBackup } from '~/composables/useLibraryBackup'
 import { useTTS } from '~/composables/useTTS'
+import { readAppSizeLabel } from '~/composables/useAppInfo'
+import { deferredDocumentReviews } from '~/composables/useDocumentReview'
 import { useToast } from '~/composables/useToast'
 
-const { fetchAllData } = useBooks()
+const { books, fetchAllData } = useBooks()
+const laterCount = computed(() => deferredDocumentReviews(books.value).length)
 const { loadSettings } = usePagesSettings()
 const { getStorageSummary } = useBookStorage()
 const { createDownload, importPagesData, wipePagesData } = useLibraryBackup()
@@ -254,7 +267,12 @@ const formatBytes = (bytes) => {
   return `${size >= 10 || unitIndex === 0 ? size.toFixed(0) : size.toFixed(1)} ${units[unitIndex]}`
 }
 
-onMounted(refreshStorageSummary)
+// The installed app by itself: no books, no data. Empty on the web.
+const appSize = ref('')
+onMounted(async () => {
+  refreshStorageSummary()
+  appSize.value = await readAppSizeLabel()
+})
 </script>
 
 <style scoped>

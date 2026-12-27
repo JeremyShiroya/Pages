@@ -23,81 +23,59 @@
           </div>
         </header>
 
-        <!-- Total time, Screen Time style: one big number, the read/listen
-             split as a single bar, and the two parts underneath. -->
-        <h2 class="group-title">Total Time</h2>
-        <section class="card hero" aria-label="Total time">
-          <template v-if="trackedSeconds">
-            <p class="hero-number">{{ heroTime.value }}<span>{{ heroTime.unit }}</span></p>
-            <p class="hero-caption">across {{ activeDays }} {{ activeDays === 1 ? 'day' : 'days' }}</p>
-            <div class="split" role="img" :aria-label="`${readPercent}% read, ${100 - readPercent}% listened`">
-              <span v-if="readSeconds" class="split-read" :style="{ flexGrow: readSeconds }"></span>
-              <span v-if="listenedSeconds" class="split-listen" :style="{ flexGrow: listenedSeconds }"></span>
-            </div>
-            <div class="split-legend">
-              <div>
-                <span class="legend-label"><i class="dot read"></i>Read</span>
-                <strong>{{ formatTime(readSeconds) }}</strong>
-              </div>
-              <div>
-                <span class="legend-label"><i class="dot listen"></i>Listened</span>
-                <strong>{{ formatTime(listenedSeconds) }}</strong>
-              </div>
-            </div>
-          </template>
-          <p v-else class="empty-metric">Time tracking begins the next time you read or listen to this book.</p>
-        </section>
-
-        <!-- Last 14 days with a dashed daily-average line. -->
         <template v-if="trackedSeconds">
-          <h2 class="group-title">Last Two Weeks</h2>
-          <section class="card" aria-label="Last two weeks">
-            <div class="chart-head">
-              <div>
-                <p class="chart-kicker">Daily Average</p>
-                <p class="chart-average">{{ formatTime(dailyAverage) }}</p>
-              </div>
-              <span class="chart-days">{{ recentActiveDays }} of 14 days</span>
-            </div>
-            <div class="chart" role="img" :aria-label="chartSummary">
-              <span v-if="dailyAverage" class="avg-line" :style="{ bottom: `calc(22px + ${averageHeight * 1.2}px)` }" aria-hidden="true"><em>avg</em></span>
-              <button
-                v-for="(day, index) in recentDays"
-                :key="day.key"
-                type="button"
-                class="chart-col"
-                :class="{ selected: selectedDay === index, today: day.isToday, dim: selectedDay !== null && selectedDay !== index }"
-                :aria-label="`${day.label}: ${formatTime(day.read)} read, ${formatTime(day.listened)} listened`"
-                @click="selectedDay = selectedDay === index ? null : index"
-              >
-                <span class="bar-area">
-                  <span class="bar-stack" :style="{ height: `${day.height}%` }">
-                    <span v-if="day.listened" class="bar-listen" :style="{ flexGrow: day.listened }"></span>
-                    <span v-if="day.read" class="bar-read" :style="{ flexGrow: day.read }"></span>
-                  </span>
-                </span>
-                <span class="chart-tick">{{ day.tick }}</span>
-              </button>
-            </div>
-            <p class="chart-readout">
-              <template v-if="selectedDay !== null">
-                <strong>{{ recentDays[selectedDay].label }}</strong> · {{ formatTime(recentDays[selectedDay].read) }} read, {{ formatTime(recentDays[selectedDay].listened) }} listened
-              </template>
-              <template v-else>Busiest: <strong>{{ busiestDay }}</strong></template>
-            </p>
+          <SegmentTabs v-model="view" class="view-tabs" :options="VIEWS" label="Activity shown" />
+
+          <section class="card hero" aria-label="Total time">
+            <ActivityRings :read="readSeconds" :listened="listenedSeconds" :mode="view" />
+          </section>
+
+          <section class="card" aria-label="Reading activity">
+            <ActivityChart :title="chartTitle" subtitle="Last 14 days" :days="recentDays" :mode="view" />
           </section>
         </template>
-
-        <!-- The numbers as Health-style tiles: a tinted icon and label on
-             top, the value big underneath, a short note under that. -->
-        <h2 class="group-title">Pace</h2>
-        <section class="tiles" aria-label="Reading numbers">
-          <div v-for="tile in tiles" :key="tile.id" class="tile">
-            <p class="tile-label" :style="{ color: tile.tint }"><i :class="tile.icon" aria-hidden="true"></i>{{ tile.label }}</p>
-            <p class="tile-value">{{ tile.value }}</p>
-            <p class="tile-note">{{ tile.note }}</p>
-          </div>
+        <section v-else class="card" aria-label="Total time">
+          <p class="empty-metric">Time tracking begins the next time you read or listen to this book.</p>
         </section>
+
+        <section v-if="view !== 'listened'" class="card" aria-label="Pace">
+          <h3 class="card-title">Pace</h3>
+          <PaceGauge :seconds-per-page="secondsPerPage" :page="pagePace" :chapter="chapterPace" />
+        </section>
+
+        <div class="insights">
+          <InsightCard
+            title="Reading Sessions"
+            :lead="sessions ? `${averageSession} average` : 'Counted from now on'"
+            :note="`${sessions} session${sessions === 1 ? '' : 's'}`"
+          >
+            <template #art>
+              <span class="session-ring"><i class="ri-timer-line"></i></span>
+            </template>
+          </InsightCard>
+
+          <InsightCard title="Timeline" :lead="timelineLead" :note="startedLabel ? `Started ${startedLabel}` : 'No start date yet'">
+            <template #art>
+              <span class="track">
+                <i v-for="dot in timelineDots" :key="dot.key" :class="{ active: dot.active, now: dot.now }"></i>
+              </span>
+            </template>
+            <template #details>
+              <dl class="facts">
+                <div v-for="fact in timelineFacts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+              </dl>
+            </template>
+          </InsightCard>
+
+          <InsightCard
+            title="Consistency"
+            :lead="`Active Days: ${activeDays}`"
+            :note="`Streak: ${dayCount(streak)}, best ${dayCount(bestBookStreak)}`"
+          >
+            <template #art><TrendWave :values="waveValues" /></template>
+            <template #details><DayGrid :days="dayRows" :today="today" /></template>
+          </InsightCard>
+        </div>
 
         <!-- Where the reader engaged most, as an inset grouped list. -->
         <h2 class="group-title">Your Marks</h2>
@@ -134,6 +112,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
+import ActivityChart from '~/components/shared/analytics/ActivityChart.vue'
+import ActivityRings from '~/components/shared/analytics/ActivityRings.vue'
+import DayGrid from '~/components/shared/analytics/DayGrid.vue'
+import InsightCard from '~/components/shared/analytics/InsightCard.vue'
+import PaceGauge from '~/components/shared/analytics/PaceGauge.vue'
+import SegmentTabs from '~/components/shared/analytics/SegmentTabs.vue'
+import TrendWave from '~/components/shared/analytics/TrendWave.vue'
+import { clockDuration, formatDuration } from '~/utils/analyticsFormat'
 import { useBooks } from '~/composables/useBooks'
 import { loadAnnotations, useAnnotations } from '~/composables/useAnnotations'
 import { bookStreak, calendarDaysBetween, localDay, longestBookStreak, readBookAnalytics } from '~/composables/useBookAnalytics'
@@ -146,13 +132,12 @@ const book = computed(() => books.value.find(item => String(item.id) === bookId.
 const loading = ref(true)
 const activity = ref(null)
 const today = ref(new Date())
-const selectedDay = ref(null)
+const view = ref('all')
 
 const dayRows = computed(() => activity.value?.days || {})
 const readSeconds = computed(() => Object.values(dayRows.value).reduce((sum, day) => sum + (Number(day.read) || 0), 0))
 const listenedSeconds = computed(() => Object.values(dayRows.value).reduce((sum, day) => sum + (Number(day.listened) || 0), 0))
 const trackedSeconds = computed(() => readSeconds.value + listenedSeconds.value)
-const readPercent = computed(() => trackedSeconds.value ? Math.round(readSeconds.value / trackedSeconds.value * 100) : 0)
 const activeDays = computed(() => Object.values(dayRows.value).filter(day => (Number(day.read) || 0) + (Number(day.listened) || 0) > 0).length)
 const progress = computed(() => Math.max(0, Math.min(100, Math.round(Number(book.value?.progress) || 0))))
 const completed = computed(() => Boolean(activity.value?.completedAt || book.value?.status === 'Read'))
@@ -163,14 +148,6 @@ const daysTaken = computed(() => calendarDaysBetween(activity.value?.firstAt, fi
 const streak = computed(() => bookStreak(dayRows.value, today.value))
 const bestBookStreak = computed(() => longestBookStreak(dayRows.value))
 const sessions = computed(() => Number(activity.value?.sessions) || 0)
-const chapterCount = computed(() => Number(activity.value?.chaptersAdvanced) || 0)
-// The count shown under "Time per chapter": timed chapters, or a legacy count
-// only when its estimate is believable.
-const shownChapterCount = computed(() => {
-  const timed = Number(activity.value?.timedChapters) || 0
-  if (timed) return timed
-  return chapterCount.value && readSeconds.value / chapterCount.value >= 60 ? chapterCount.value : 0
-})
 
 const shortDate = (value) => {
   if (!value) return ''
@@ -180,87 +157,109 @@ const shortDate = (value) => {
 const startedLabel = computed(() => shortDate(activity.value?.firstAt))
 const completedLabel = computed(() => (finishedAt.value ? shortDate(finishedAt.value) : ''))
 
-function formatTime(seconds) {
-  const value = Number(seconds) || 0
-  if (value <= 0) return '0 min'
-  if (value < 60) return `${Math.round(value)} sec`
-  const minutes = Math.round(value / 60)
-  if (minutes < 60) return `${minutes} min`
-  const hours = Math.floor(minutes / 60)
-  return `${hours} hr${hours === 1 ? '' : 's'}${minutes % 60 ? ` ${minutes % 60} min` : ''}`
-}
-const heroTime = computed(() => {
-  const minutes = Math.round(trackedSeconds.value / 60)
-  if (minutes < 60) return { value: String(Math.max(1, minutes)), unit: minutes === 1 ? ' min' : ' mins' }
-  const hours = minutes / 60
-  return { value: hours >= 10 ? String(Math.round(hours)) : hours.toFixed(1).replace(/\.0$/, ''), unit: ' hrs' }
-})
 
 // Per-page speed comes from the time actually measured between page turns.
 // Older records only have the page count, so they fall back to read time over
 // pages — the old estimate, marked as such.
-const pageSpeed = computed(() => {
-  const timed = Number(activity.value?.timedPages) || 0
-  const seconds = Number(activity.value?.pageSeconds) || 0
-  if (timed >= 3 && seconds > 0) return formatTime(seconds / timed)
+const timedPages = computed(() => Number(activity.value?.timedPages) || 0)
+const pageIsTimed = computed(() => timedPages.value >= 3 && Number(activity.value?.pageSeconds) > 0)
+const secondsPerPage = computed(() => {
+  if (pageIsTimed.value) return Number(activity.value.pageSeconds) / timedPages.value
   const pages = Number(activity.value?.pagesAdvanced) || 0
-  return pages && readSeconds.value ? `~${formatTime(readSeconds.value / pages)}` : '—'
+  return pages && readSeconds.value ? readSeconds.value / pages : 0
 })
-const pageSampleNote = computed(() => {
-  const timed = Number(activity.value?.timedPages) || 0
-  if (timed >= 3) return `Across ${timed} timed page turns`
-  return Number(activity.value?.pagesAdvanced) ? 'Estimate — keep turning pages' : 'Turn a few pages to measure'
+const pagePace = computed(() => {
+  if (!secondsPerPage.value) return { value: '—', note: 'Turn a few pages to measure' }
+  return pageIsTimed.value
+    ? { value: clockDuration(secondsPerPage.value), note: `across ${timedPages.value} pages` }
+    : { value: `~${clockDuration(secondsPerPage.value)}`, note: 'Estimate, keep turning pages' }
 })
 // Chapters are timed by how long the reader stayed in each one. Older records
 // only have a count — shown as an estimate, and only when it is plausible.
-const chapterSpeed = computed(() => {
+const chapterPace = computed(() => {
+  const chapters = (count) => `${count} chapter${count === 1 ? '' : 's'}`
   const timed = Number(activity.value?.timedChapters) || 0
   const seconds = Number(activity.value?.chapterSeconds) || 0
-  if (timed && seconds) return formatTime(seconds / timed)
-  const legacy = chapterCount.value && readSeconds.value ? readSeconds.value / chapterCount.value : 0
-  return legacy >= 60 ? `~${formatTime(legacy)}` : '—'
+  if (timed && seconds) return { value: formatDuration(seconds / timed), note: chapters(timed) }
+  const count = Number(activity.value?.chaptersAdvanced) || 0
+  const legacy = count && readSeconds.value ? readSeconds.value / count : 0
+  return legacy >= 60
+    ? { value: `~${formatDuration(legacy)}`, note: chapters(count) }
+    : { value: '—', note: 'Finish a chapter to measure' }
 })
-const averageSession = computed(() => sessions.value ? formatTime(trackedSeconds.value / sessions.value) : '—')
+const averageSession = computed(() => (sessions.value ? formatDuration(trackedSeconds.value / sessions.value) : '—'))
+const dayCount = (count) => `${count} ${count === 1 ? 'day' : 'days'}`
 
-const recentDays = computed(() => {
-  const rows = []
-  const base = new Date(today.value.getFullYear(), today.value.getMonth(), today.value.getDate())
-  for (let offset = 13; offset >= 0; offset -= 1) {
-    const date = new Date(base)
-    date.setDate(base.getDate() - offset)
-    const row = dayRows.value[localDay(date)] || {}
-    rows.push({
-      key: localDay(date),
-      read: Number(row.read) || 0,
-      listened: Number(row.listened) || 0,
-      isToday: offset === 0,
-      tick: date.toLocaleDateString(undefined, { weekday: 'narrow' }),
-      label: date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
-    })
-  }
-  const peak = Math.max(1, ...rows.map(row => row.read + row.listened))
-  return rows.map(row => ({ ...row, height: row.read + row.listened ? Math.max(6, Math.round((row.read + row.listened) / peak * 100)) : 0 }))
+const VIEWS = [
+  { id: 'all', label: 'Overview' },
+  { id: 'read', label: 'Reading' },
+  { id: 'listened', label: 'Audio' },
+]
+const chartTitle = computed(() => (view.value === 'listened' ? 'Listening Activity' : 'Reading Activity'))
+
+const secondsOn = (key) => (Number(dayRows.value[key]?.read) || 0) + (Number(dayRows.value[key]?.listened) || 0)
+const midnight = (value) => { const date = new Date(value); return new Date(date.getFullYear(), date.getMonth(), date.getDate()) }
+
+const timelineLead = computed(() => {
+  if (!daysTaken.value) return 'Not started'
+  return `${daysTaken.value} ${daysTaken.value === 1 ? 'Day' : 'Days'} ${completed.value ? 'to Finish' : 'Reading'}`
 })
-const chartPeak = computed(() => Math.max(1, ...recentDays.value.map(day => day.read + day.listened)))
-// Screen Time draws the average over the whole window, empty days included.
-const dailyAverage = computed(() => recentDays.value.reduce((sum, day) => sum + day.read + day.listened, 0) / 14)
-const averageHeight = computed(() => Math.min(100, dailyAverage.value / chartPeak.value * 100))
+// The stretch from the first day to the last (or today), in at most nine
+// stops. A filled stop had activity; the ringed one is where the reader is.
+const timelineDots = computed(() => {
+  const span = Math.min(3660, daysTaken.value || 1)
+  const stops = Math.min(9, Math.max(3, span))
+  const start = midnight(activity.value?.firstAt || today.value)
+  return Array.from({ length: stops }, (_, index) => {
+    const from = Math.floor((index * span) / stops)
+    const to = Math.max(from + 1, Math.floor(((index + 1) * span) / stops))
+    let active = false
+    for (let day = from; day < to && !active && index < span; day += 1) {
+      const date = new Date(start)
+      date.setDate(start.getDate() + day)
+      active = secondsOn(localDay(date)) > 0
+    }
+    return { key: index, active, now: index === Math.min(stops, span) - 1 }
+  })
+})
+const timelineFacts = computed(() => {
+  const facts = [
+    { label: 'Started', value: startedLabel.value || 'No start date yet' },
+    { label: 'Last opened', value: shortDate(activity.value?.lastAt) || 'Not yet' },
+  ]
+  if (completed.value) {
+    facts.push({ label: 'Finished', value: completedLabel.value || 'Date not recorded' })
+  } else if (progress.value >= 5 && daysTaken.value) {
+    // Assumes the rest goes at the pace so far, days off included.
+    const daysLeft = Math.max(1, Math.round((daysTaken.value * (100 - progress.value)) / progress.value))
+    const date = new Date(today.value)
+    date.setDate(date.getDate() + daysLeft)
+    facts.push({ label: 'At this pace, done around', value: daysLeft > 730 ? 'More than 2 years' : shortDate(date) })
+  }
+  facts.push({ label: 'Days with activity', value: `${activeDays.value} of ${daysTaken.value || 0}` })
+  return facts
+})
+const waveValues = computed(() => Array.from({ length: 28 }, (_, index) => {
+  const date = midnight(today.value)
+  date.setDate(date.getDate() - 27 + index)
+  return secondsOn(localDay(date))
+}))
+
+const recentDays = computed(() => Array.from({ length: 14 }, (_, index) => {
+  const date = midnight(today.value)
+  date.setDate(date.getDate() - 13 + index)
+  const row = dayRows.value[localDay(date)] || {}
+  return {
+    key: localDay(date),
+    read: Number(row.read) || 0,
+    listened: Number(row.listened) || 0,
+    isCurrent: index === 13,
+    tick: date.toLocaleDateString(undefined, { weekday: 'narrow' }),
+    label: date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+  }
+}))
 const RING_LENGTH = 97.39
 const ringOffset = computed(() => RING_LENGTH * (1 - (completed.value ? 100 : progress.value) / 100))
-const tiles = computed(() => [
-  { id: "page", icon: "ri-file-text-fill", tint: "#007aff", label: "Per Page", value: pageSpeed.value, note: pageSampleNote.value },
-  { id: "chapter", icon: "ri-book-2-fill", tint: "#5856d6", label: "Per Chapter", value: chapterSpeed.value, note: shownChapterCount.value ? `${shownChapterCount.value} chapter${shownChapterCount.value === 1 ? "" : "s"} timed` : "Finish a chapter to measure" },
-  { id: "session", icon: "ri-timer-fill", tint: "#34c759", label: "Avg Session", value: averageSession.value, note: sessions.value ? `${sessions.value} session${sessions.value === 1 ? "" : "s"}` : "Counted from now on" },
-  { id: "days", icon: "ri-calendar-fill", tint: "#ff2d55", label: completed.value ? "Days to Finish" : "Days Reading", value: daysTaken.value ?? "—", note: startedLabel.value ? `Started ${startedLabel.value}` : "No start date yet" },
-  { id: "streak", icon: "ri-fire-fill", tint: "#ff9500", label: "Streak", value: `${streak.value} ${streak.value === 1 ? "day" : "days"}`, note: bestBookStreak.value > streak.value ? `Best run: ${bestBookStreak.value} days` : "Days in a row" },
-  { id: "active", icon: "ri-pulse-fill", tint: "#32ade6", label: "Active Days", value: String(activeDays.value), note: "Days with reading or listening" },
-])
-const recentActiveDays = computed(() => recentDays.value.filter(day => day.read + day.listened > 0).length)
-const busiestDay = computed(() => {
-  const best = [...recentDays.value].sort((a, b) => (b.read + b.listened) - (a.read + a.listened))[0]
-  return best && best.read + best.listened ? `${best.label} (${formatTime(best.read + best.listened)})` : 'none yet'
-})
-const chartSummary = computed(() => `Reading and listening time for the last 14 days. ${recentActiveDays.value} active days. Busiest ${busiestDay.value}.`)
 
 function chapterIndex(chunk) {
   const counts = book.value?.sectionCounts || []
@@ -318,7 +317,7 @@ onMounted(async () => {
   font-family: var(--mobile-font-family, inherit);
 }
 :global(:root[data-theme="dark"] .analytics-page) { --series-listen: #ff9f0a; }
-.analytics-page :is(h1, h2, p, span, strong, small, button, em) { font-weight: 400 !important; }
+.analytics-page :is(h1, h2, h3, p, span, strong, small, button, em) { font-weight: 400 !important; }
 .analytics-shell { width: min(100%, 680px); margin: 0 auto; padding: 8px var(--mobile-page-padding-inline, 18px) calc(var(--mobile-bottom-nav-height, 72px) + 38px); }
 .desktop-back { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 24px; color: var(--color-text-secondary, #334155); font-size: .85rem; text-decoration: none; }
 
@@ -340,49 +339,25 @@ onMounted(async () => {
 .group-title { margin: 22px 0 8px 16px; color: var(--color-text-muted); font-size: .8rem; letter-spacing: .02em; text-transform: uppercase; }
 .card { padding: 16px; border-radius: var(--settings-radius, 16px); background: var(--color-settings-group); }
 
-/* Hero */
-.hero-number { margin: 0; font-size: clamp(2.6rem, 12vw, 3.3rem); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.hero-number span { margin-left: 4px; color: var(--color-text-muted); font-size: 1.1rem; letter-spacing: 0; }
-.hero-caption { margin: 6px 0 16px; color: var(--color-text-muted); font-size: .9rem; }
-.split { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 14%, transparent); }
-.split span { flex-basis: 0; min-width: 4px; }
-.split-read { background: var(--series-read); }
-.split-listen { background: var(--series-listen); }
-.split-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.split-legend > div { display: grid; gap: 2px; }
-.legend-label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .82rem; }
-.split-legend strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
-.dot.read { background: var(--series-read); }
-.dot.listen { background: var(--series-listen); }
+.card + .card, .insights { margin-top: 12px; }
+.card-title { margin: 0 0 12px; font-size: 1.12rem; letter-spacing: -.01em; }
+.view-tabs { margin-bottom: 12px; }
+.hero { padding: 26px 16px 22px; }
+.insights { display: grid; gap: 12px; }
 
-/* Chart */
-.chart-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.chart-kicker { margin: 0; color: var(--color-text-muted); font-size: .8rem; }
-.chart-average { margin: 2px 0 0; font-size: 1.5rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.chart-days { color: var(--color-text-muted); font-size: .8rem; }
-.chart { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
-.avg-line { position: absolute; right: 0; left: 0; z-index: 1; border-top: 1.5px dashed color-mix(in srgb, #34c759 85%, transparent); pointer-events: none; }
-.avg-line em { position: absolute; top: -9px; right: 0; padding: 0 4px; border-radius: 4px; background: var(--color-settings-group); color: #34c759; font-size: .62rem; font-style: normal; }
-.chart-col { display: grid; grid-template-rows: 120px 22px; padding: 0; border: 0; background: none; cursor: pointer; transition: opacity .15s ease; -webkit-tap-highlight-color: transparent; }
-.chart-col.dim { opacity: .4; }
-.bar-area { position: relative; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--color-border-subtle); }
-.bar-stack { display: flex; flex-direction: column; gap: 1.5px; width: min(100%, 12px); overflow: hidden; border-radius: 4px 4px 0 0; }
-.bar-stack span { flex-basis: 0; min-height: 3px; }
-.bar-read { background: var(--series-read); }
-.bar-listen { background: var(--series-listen); }
-.chart-tick { padding-top: 5px; color: var(--color-text-muted); font-size: .68rem; text-align: center; }
-.chart-col.today .chart-tick { color: var(--series-read); }
-.chart-readout { min-height: 1.4em; margin: 10px 0 0; color: var(--color-text-muted); font-size: .82rem; }
-.chart-readout strong { color: var(--color-text-primary); }
-
-/* Tiles */
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 14px; border-radius: var(--settings-radius, 16px); background: var(--color-settings-group); }
-.tile-label { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: .82rem; }
-.tile-label i { font-size: 1rem; }
-.tile-value { margin: 0; font-size: 1.45rem; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.tile-note { margin: 2px 0 0; color: var(--color-text-muted); font-size: .74rem; line-height: 1.3; }
+/* Sessions: a ring around a stopwatch. */
+.session-ring { display: grid; width: 56px; height: 56px; place-items: center; box-sizing: border-box; border: 6px solid #34c759; border-radius: 50%; color: #34c759; font-size: 1.3rem; }
+/* Timeline: stops from the first day to the last. */
+.track { position: relative; display: flex; align-items: center; gap: 7px; }
+.track::before { position: absolute; right: 4px; left: 4px; height: 2px; background: color-mix(in srgb, var(--color-text-muted) 26%, transparent); content: ''; }
+.track i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--color-text-muted) 38%, var(--color-settings-group)); }
+.track i.active { background: color-mix(in srgb, var(--series-read) 55%, var(--color-settings-group)); }
+.track i.now { width: 13px; height: 13px; background: var(--series-read); box-shadow: 0 0 0 3px color-mix(in srgb, var(--series-read) 24%, var(--color-settings-group)); }
+.facts { display: grid; margin: 0; }
+.facts > div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); font-size: .9rem; }
+.facts > div:last-child { padding-bottom: 0; }
+.facts dt { color: var(--color-text-muted); }
+.facts dd { margin: 0; text-align: right; }
 
 /* Marks list */
 .list { padding: 0 var(--settings-row-inset, 16px); }

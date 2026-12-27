@@ -56,7 +56,9 @@ export default defineNuxtPlugin({
 
     vueApp.config.errorHandler = (error, instance, info) => {
       if (isChunkLoadError(error) && reloadOnceForChunks()) return
-      if (!started && isRenderError(info) && typeof nuxtHandler === 'function') {
+      const fatal = !started && isRenderError(info) && typeof nuxtHandler === 'function'
+      nuxtApp.callHook('pages:error', { error, fatal: fatal || isRenderError(info) })
+      if (fatal) {
         return nuxtHandler(error, instance, info)
       }
       console.error('[Pages] Recovered from an error:', info, error)
@@ -72,6 +74,7 @@ export default defineNuxtPlugin({
         if (reloadOnceForChunks()) event.preventDefault()
         return
       }
+      nuxtApp.callHook('pages:error', { error: event.reason, fatal: false })
       console.warn('[Pages] Unhandled background failure:', event.reason)
     })
   },

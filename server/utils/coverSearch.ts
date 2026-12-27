@@ -4,6 +4,7 @@ import { searchOpenLibrary } from './openLibraryApi'
 import { searchKobo, scrapeKoboBook } from './koboScraper'
 import { searchHardcover } from './hardcoverApi'
 import { searchAppleBooksCovers } from './appleBooksApi'
+import { settleUntilEnough, timeBox } from './lookupTiming'
 import { addUniqueImage, isUsefulCoverUrl } from './imageSearch'
 import { matchesRequestedBook } from '../../utils/bookCoverMatch'
 
@@ -76,52 +77,93 @@ async function matchingOpenLibraryEditions(
   }
 }
 
-export async function searchBookCovers(title: string, author?: string, _publisher?: string) {
-  const [googleResult, openLibraryResult, goodreadsResult, koboResult, hardcoverResult, appleResult] = await Promise.allSettled([
-    searchGoogleBooks(title, author),
-    searchOpenLibrary(title, author),
-    searchGoodreads(title, author),
-    searchKobo(title, author),
-    searchHardcover(title, author),
-    searchAppleBooksCovers(title, author),
-  ])
-  const google = googleResult.status === 'fulfilled' ? googleResult.value : []
-  const openLibrary = openLibraryResult.status === 'fulfilled' ? openLibraryResult.value : []
-  const goodreads = goodreadsResult.status === 'fulfilled' ? goodreadsResult.value : []
-  const koboUrls = koboResult.status === 'fulfilled' ? koboResult.value : []
-  const hardcover = hardcoverResult.status === 'fulfilled' ? hardcoverResult.value : []
-  const apple = appleResult.status === 'fulfilled' ? appleResult.value : []
+type CoverItem = { title?: string | null; author?: string | null; cover?: string | null } | null
+type CoverSearchOptions = { onImages?: (images: CoverImage[]) => void }
 
-  // Scrape only matching Goodreads results. A broad search can return books by
-  // a different author whose title shares words with the query.
-  const goodreadsCandidates = goodreads.filter((item) =>
-    matchesRequestedBook(title, author, item.title, item.author)).slice(0, 6)
-  const [goodreadsDetails, koboDetails, openLibraryEditions] = await Promise.allSettled([
-    Promise.allSettled(goodreadsCandidates.map((item) => scrapeGoodreadsBook(item.url, item))),
-    Promise.allSettled(koboUrls.slice(0, 5).map((url) => scrapeKoboBook(url))),
-    matchingOpenLibraryEditions(openLibrary, title, author),
-  ])
+// The order covers are listed in once everything has answered.
+const SOURCE_ORDER = ['goodreads', 'googleBooks', 'openLibrary', 'kobo', 'hardcover', 'appleBooks']
+
+// How long one provider may take from start to finish, and how much longer the
+// slow ones get once there is already a full page of covers to choose from.
+const PROVIDER_BUDGET_MS = 12_000
+const PLENTY_OF_COVERS = 8
+const PLENTY_GRACE_MS = 2_500
+
+const CACHE_TTL_MS = 10 * 60_000
+const CACHE_MAX = 40
+const coverCache = new Map<string, { until: number; images: CoverImage[] }>()
+
+/**
+ * Covers for one book. Every provider runs its own pipeline, so a slow one
+ * never holds up another's results: `onImages` receives the list each time it
+ * grows (existing entries keep their place), and the promise resolves with the
+ * final list in catalog order.
+ */
+export async function searchBookCovers(
+  title: string,
+  author?: string,
+  _publisher?: string,
+  { onImages }: CoverSearchOptions = {},
+) {
+  const cacheKey = `${title.trim().toLowerCase()}|${String(author || '').trim().toLowerCase()}`
+  const cached = coverCache.get(cacheKey)
+  if (cached && cached.until > Date.now()) {
+    onImages?.(cached.images)
+    return { images: cached.images }
+  }
+
+  const found: Record<string, CoverItem[]> = {}
+  const arrived: CoverImage[] = []
+  const arrivedUrls = new Set<string>()
+  let closed = false
+
+  const add = (source: string, items: CoverItem[]) => {
+    found[source] = [...(found[source] || []), ...items]
+    if (closed) return
+    const before = arrived.length
+    for (const item of items) addMatching(arrived, arrivedUrls, title, author, item, source)
+    if (arrived.length > before) onImages?.(arrived.slice(0, 24))
+  }
+
+  const pipelines: Array<() => Promise<void>> = [
+    async () => add('googleBooks', await searchGoogleBooks(title, author)),
+    async () => {
+      const works = await searchOpenLibrary(title, author, { details: false })
+      add('openLibrary', works)
+      add('openLibrary', await matchingOpenLibraryEditions(works, title, author))
+    },
+    async () => {
+      const results = (await searchGoodreads(title, author)).filter((item) =>
+        matchesRequestedBook(title, author, item.title, item.author)).slice(0, 6)
+      add('goodreads', results)
+      // A book page is ~900KB; it is only worth opening for a result that came
+      // without its cover.
+      const bare = results.filter((item) => !item.cover).slice(0, 2)
+      await Promise.all(bare.map(async (item) => add('goodreads', [await scrapeGoodreadsBook(item.url, item)])))
+    },
+    async () => {
+      const urls = (await searchKobo(title, author)).slice(0, 5)
+      await Promise.all(urls.map(async (url) => add('kobo', [await scrapeKoboBook(url)])))
+    },
+    async () => add('hardcover', await searchHardcover(title, author)),
+    async () => add('appleBooks', await searchAppleBooksCovers(title, author)),
+  ]
+
+  await settleUntilEnough(
+    pipelines.map((run) => timeBox(run(), undefined, PROVIDER_BUDGET_MS)),
+    () => (arrived.length >= PLENTY_OF_COVERS ? PLENTY_GRACE_MS : null),
+  )
+  closed = true
 
   const images: CoverImage[] = []
   const seen = new Set<string>()
-  for (const item of goodreadsCandidates) addMatching(images, seen, title, author, item, 'goodreads')
-  if (goodreadsDetails.status === 'fulfilled') {
-    goodreadsDetails.value.forEach((entry) => {
-      if (entry.status === 'fulfilled') addMatching(images, seen, title, author, entry.value, 'goodreads')
-    })
+  for (const source of SOURCE_ORDER) {
+    for (const item of found[source] || []) addMatching(images, seen, title, author, item, source)
   }
-  for (const item of google) addMatching(images, seen, title, author, item, 'googleBooks')
-  for (const item of openLibrary) addMatching(images, seen, title, author, item, 'openLibrary')
-  if (openLibraryEditions.status === 'fulfilled') {
-    for (const item of openLibraryEditions.value) addMatching(images, seen, title, author, item, 'openLibrary')
+  const result = images.slice(0, 24)
+  if (result.length) {
+    if (coverCache.size >= CACHE_MAX) coverCache.delete(coverCache.keys().next().value as string)
+    coverCache.set(cacheKey, { until: Date.now() + CACHE_TTL_MS, images: result })
   }
-  if (koboDetails.status === 'fulfilled') {
-    koboDetails.value.forEach((entry) => {
-      if (entry.status === 'fulfilled') addMatching(images, seen, title, author, entry.value, 'kobo')
-    })
-  }
-  for (const item of hardcover) addMatching(images, seen, title, author, item, 'hardcover')
-  for (const item of apple) addMatching(images, seen, title, author, item, 'appleBooks')
-
-  return { images: images.slice(0, 24) }
+  return { images: result }
 }

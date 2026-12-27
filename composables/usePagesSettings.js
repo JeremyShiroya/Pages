@@ -82,6 +82,9 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   formatChoiceMade: false,         // the first-boot chooser has been answered
   // The first-open setup flow (pages/welcome.vue) was finished or skipped.
   onboardingComplete: false,
+  // Anonymous totals of how each screen is used, plus error reports
+  // (composables/useUsageTracker.js). Switched off in the Privacy Policy page.
+  shareUsage: true,
   developerMode: false,
 })
 
@@ -171,8 +174,8 @@ const TTS_VOICE_IDS = new Set([
   'en-US-AvaNeural',
   'en-US-BrianNeural',
   'en-US-AndrewNeural',
-  'en-GB-SoniaNeural',
-  'en-GB-RyanNeural',
+  'en-GB-HollieNeural',
+  'en-GB-OliverNeural',
   'en-AU-NatashaNeural',
 ])
 
@@ -183,6 +186,9 @@ const LEGACY_TTS_VOICE_REPLACEMENTS = Object.freeze({
   'en-US-AnaNeural': 'en-US-AvaNeural',
   'en-US-JennyNeural': 'en-US-EmmaNeural',
   'en-US-DavisNeural': 'en-US-AndrewNeural',
+  // Microsoft retired both in 2026 and already answers their ids with these.
+  'en-GB-SoniaNeural': 'en-GB-HollieNeural',
+  'en-GB-RyanNeural': 'en-GB-OliverNeural',
 })
 
 const settingsState = ref({ ...DEFAULT_PAGES_SETTINGS })
@@ -374,6 +380,7 @@ export function normalizePagesSettings(value) {
     // Anyone who already answered the old first-boot format chooser is an
     // existing user: they never see the new setup flow.
     onboardingComplete: source.onboardingComplete === true || source.formatChoiceMade === true,
+    shareUsage: source.shareUsage !== false,
     developerMode: source.developerMode === true,
     settingsVersion: Number(source.settingsVersion) || DEFAULT_PAGES_SETTINGS.settingsVersion,
   }

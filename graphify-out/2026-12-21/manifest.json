@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "components/mobile/SettingsMobile.vue": {
-    "mtime": 1797857879.0381422,
-    "seen": 1797859776.6323106,
-    "ast_hash": "80fcbc10bb666d83b5a765c0ae84a16f",
+    "mtime": 1797863352.0961127,
+    "seen": 1797863708.1835537,
+    "ast_hash": "8e54f14c294b20263a4d5e8ac62b3445",
     "semantic_hash": ""
   },
   "components/mobile/SettingsStorageMobile.vue": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797287193.152228,
-    "seen": 1797287238.3479965,
-    "ast_hash": "2c9330a3e8479e36372dc6cbe134eed4",
+    "mtime": 1797863520.7382903,
+    "seen": 1797863708.269532,
+    "ast_hash": "9160c937639ddf65a4e1a030e2c410fe",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "tests/settingsPages.test.js": {
-    "mtime": 1797858502.6322093,
-    "seen": 1797859777.695626,
-    "ast_hash": "14d5cb464eb19850913f26eab546e60b",
+    "mtime": 1797863369.876576,
+    "seen": 1797863708.336721,
+    "ast_hash": "4f3c93b48ebca8bc790b3a385731dc5b",
     "semantic_hash": ""
   },
   "tests/shareApp.test.js": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "components/tablet/SettingsDesktop.vue": {
-    "mtime": 1797857879.0427158,
-    "seen": 1797859776.7877626,
-    "ast_hash": "f9214355c281693de84596157b5e6870",
+    "mtime": 1797863359.8498142,
+    "seen": 1797863708.2127845,
+    "ast_hash": "0f74f940bd915341676075661f142072",
     "semantic_hash": ""
   },
   "components/tablet/Sidebar.vue": {
@@ -7800,9 +7800,9 @@
     "semantic_hash": ""
   },
   "pages/settings/support.vue": {
-    "mtime": 1797857871.4266286,
-    "seen": 1797859777.3332756,
-    "ast_hash": "69cbe996c9bb667b5d317e4681ea31a3",
+    "mtime": 1797863369.5423992,
+    "seen": 1797863708.284031,
+    "ast_hash": "bbfebb77fbb13eeeaec39e178e4980ea",
     "semantic_hash": ""
   },
   "tests/pdfToEpubParagraphs.test.js": {
@@ -7824,9 +7824,21 @@
     "semantic_hash": ""
   },
   "utils/supportConfig.js": {
-    "mtime": 1797862461.788101,
-    "seen": 1797862598.955766,
-    "ast_hash": "1d967706f933fcea06804404e387ea60",
+    "mtime": 1797863352.0951142,
+    "seen": 1797863708.3488367,
+    "ast_hash": "dd7813684230f6ff673ab3a2c4e4e401",
+    "semantic_hash": ""
+  },
+  "composables/useSupportAvailability.js": {
+    "mtime": 1797863351.906202,
+    "seen": 1797863708.2651372,
+    "ast_hash": "20327bf10c79c78ee48426f5deb74490",
+    "semantic_hash": ""
+  },
+  "support.json": {
+    "mtime": 1797863351.7914717,
+    "seen": 1797863708.3218014,
+    "ast_hash": "56f22d4a427108f4f91a299a5e9bf5d0",
     "semantic_hash": ""
   }
 }

@@ -1,6 +1,7 @@
 // Activity is kept per book and per local calendar day. Older books have no
 // history to reconstruct, so the analytics screen treats missing values as such.
-const keyFor = (bookId) => `bookish:book-analytics:v1:${bookId}`
+const KEY_PREFIX = 'bookish:book-analytics:v1:'
+const keyFor = (bookId) => `${KEY_PREFIX}${bookId}`
 // Quiet time that ends a reading session.
 const SESSION_GAP_MS = 1000 * 60 * 20
 // A page that took longer than this was not being read the whole time.
@@ -24,6 +25,21 @@ export function readBookAnalytics(bookId) {
   } catch {
     return null
   }
+}
+
+// Every book's record, keyed by book id, for the reader-wide analytics page.
+// Books removed from the library keep theirs, so past reading still counts.
+export function readAllBookAnalytics() {
+  const all = {}
+  if (typeof localStorage === 'undefined') return all
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index)
+    if (!key?.startsWith(KEY_PREFIX)) continue
+    const id = key.slice(KEY_PREFIX.length)
+    const record = readBookAnalytics(id)
+    if (record) all[id] = record
+  }
+  return all
 }
 
 export function recordBookActivity(bookId, { mode, seconds = 0, page, chapter, completed = false } = {}) {

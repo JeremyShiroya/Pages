@@ -16,6 +16,8 @@ describe('requested mobile UX updates', () => {
 
   test('legacy Edge narrators migrate to their replacements', () => {
     expect(normalizePagesSettings({ ttsVoice: 'en-US-ChristopherNeural' }).ttsVoice).toBe('en-CA-LiamNeural')
+    expect(normalizePagesSettings({ ttsVoice: 'en-GB-SoniaNeural' }).ttsVoice).toBe('en-GB-HollieNeural')
+    expect(normalizePagesSettings({ ttsVoice: 'en-GB-RyanNeural' }).ttsVoice).toBe('en-GB-OliverNeural')
     expect(normalizePagesSettings({ ttsVoice: 'en-US-GuyNeural' }).ttsVoice).toBe('en-US-BrianNeural')
     expect(normalizePagesSettings({ ttsVoice: 'en-US-AriaNeural' }).ttsVoice).toBe('en-US-AvaNeural')
     expect(normalizePagesSettings({ ttsVoice: 'en-US-AnaNeural' }).ttsVoice).toBe('en-US-AvaNeural')
@@ -110,9 +112,10 @@ describe('requested mobile UX updates', () => {
     }
   })
 
-  test('completed book cards keep a purple check and white percentage', () => {
+  test('completed book cards keep an accent check, white in Black & White, and a white percentage', () => {
     const card = read('components/shared/LibraryBookCard.vue')
-    expect(card).toMatch(/\.card-progress :deep\(\.complete-icon\)\s*\{[^}]*color:\s*var\(--color-brand-primary\)/s)
+    expect(read('components/shared/BookProgressDisplay.vue')).toContain('color: var(--color-book-complete, var(--color-brand-primary))')
+    expect(card).toContain('--color-book-complete: var(--color-book-progress)')
     expect(card).toMatch(/\.card-progress :deep\(\.complete-text\)\s*\{[^}]*color:\s*var\(--color-text-on-image-primary\)/s)
   })
 

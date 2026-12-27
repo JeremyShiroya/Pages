@@ -16,6 +16,16 @@ const IDS = { top: 'pages-status-bar-scrim', bottom: 'pages-navigation-bar-scrim
 
 export const SCRIM_Z_INDEX = 1999
 
+// True for anything drawn over the strips: a backdrop, sheet, alert or dimmer.
+// The strips show the PAGE, so these never decide their colour.
+export const isAboveScrims = (element) => {
+  for (let node = element; node && node !== document.body; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    if (style.position !== 'static' && Number(style.zIndex) > SCRIM_Z_INDEX) return true
+  }
+  return false
+}
+
 const ensure = (edge) => {
   let el = document.getElementById(IDS[edge])
   if (el) return el

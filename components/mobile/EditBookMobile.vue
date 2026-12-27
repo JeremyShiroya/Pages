@@ -606,6 +606,8 @@ const restoreOriginalCover = async () => {
   lockCover(false)
 }
 
+let coverSearchRun = 0
+
 const searchBookCovers = async () => {
   if (!editBook.value.title) {
     addToast('Enter a title before searching for covers.', 'error')
@@ -615,21 +617,25 @@ const searchBookCovers = async () => {
   coverModalMode.value = 'picker'
   isSearchingCovers.value = true
   coverOptions.value = []
+  const run = ++coverSearchRun
 
   try {
-    coverOptions.value = await fetchCoverImageResults(
+    const found = await fetchCoverImageResults(
       editBook.value.title,
       editBook.value.author,
       editBook.value.publisher,
+      { onImages: (images) => { if (run === coverSearchRun) coverOptions.value = images } },
     )
+    if (run !== coverSearchRun) return
+    coverOptions.value = found
     if (!coverOptions.value.length) {
       addToast('No cover images found on the web.', 'error')
     }
   } catch (error) {
     console.error('Failed to search covers:', error)
-    addToast('Failed to search for cover images.', 'error')
+    if (run === coverSearchRun) addToast('Failed to search for cover images.', 'error')
   } finally {
-    isSearchingCovers.value = false
+    if (run === coverSearchRun) isSearchingCovers.value = false
   }
 }
 

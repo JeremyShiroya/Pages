@@ -3042,7 +3042,7 @@ onUnmounted(async () => {
 .read-confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 500;
+  z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import { isUsefulCoverUrl, normalizeImageUrl } from './imageSearch';
 import { scoreSource } from './metadataAggregator';
+import { settleUntilEnough } from './lookupTiming';
 import { knownPublisherDomains, resolvePublisherDomain } from './publisherSites';
 
 export type PublisherMetadataResult = {
@@ -176,7 +177,7 @@ function hostLooksLikePublisher(url: string, publisher: string) {
 
 async function fetchHtml(url: string): Promise<string | null> {
   try {
-    const response = await fetch(url, { headers: HEADERS });
+    const response = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(6000) });
     if (!response.ok) return null;
     const contentType = response.headers.get('content-type') || '';
     if (contentType && !/text\/html|application\/xhtml\+xml/i.test(contentType)) return null;
@@ -388,12 +389,16 @@ async function findPublisherBookUrls(title: string, author: string | undefined, 
     return html ? extractDuckDuckGoResultUrls(html, publisher, domains) : [];
   });
 
-  const searchResults = await Promise.allSettled([...directSiteResults, ...googleResults, ...duckDuckGoResults]);
+  // Up to two dozen guesses at the publisher's search address go out at once.
+  // Most miss; once some have found book pages the rest are not worth waiting for.
+  const searchResults = await settleUntilEnough(
+    [...directSiteResults, ...googleResults, ...duckDuckGoResults],
+    (values) => (values.some((found) => found?.length) ? 1200 : null),
+  );
 
   const urls: string[] = [];
-  for (const result of searchResults) {
-    if (result.status !== 'fulfilled') continue;
-    for (const url of result.value) {
+  for (const found of searchResults) {
+    for (const url of found || []) {
       if (seen.has(url)) continue;
       seen.add(url);
       urls.push(url);
@@ -409,16 +414,16 @@ async function findPublisherBookUrlsFromSite(title: string, author: string | und
   const seen = new Set<string>();
   const urls: string[] = [];
 
-  const directSiteResults = await Promise.allSettled(
+  const directSiteResults = await settleUntilEnough(
     publisherSiteSearchUrls(domain, title, author).map(async (url) => {
       const html = await fetchHtml(url);
       return html ? extractPublisherSiteUrls(html, url, title, author, domain, domains) : [];
     }),
+    (values) => (values.some((found) => found?.length) ? 1200 : null),
   );
 
-  for (const result of directSiteResults) {
-    if (result.status !== 'fulfilled') continue;
-    for (const url of result.value) {
+  for (const found of directSiteResults) {
+    for (const url of found || []) {
       if (seen.has(url)) continue;
       seen.add(url);
       urls.push(url);
@@ -677,7 +682,7 @@ export async function searchKnownPublisherSites(
 
   const results: PublisherMetadataResult[] = [];
 
-  for (const domain of domains) {
+  const tryDomain = async (domain: string): Promise<PublisherMetadataResult[]> => {
     options.onProgress?.({
       stage: 'publisherSearch',
       status: 'active',
@@ -685,7 +690,7 @@ export async function searchKnownPublisherSites(
     });
 
     const urls = await findPublisherBookUrlsFromSite(title, author, domain);
-    if (!urls.length) continue;
+    if (!urls.length) return [];
 
     options.onProgress?.({
       stage: 'publisherSearch',
@@ -713,9 +718,14 @@ export async function searchKnownPublisherSites(
         status: 'success',
         message: `Scraped ${parsedPages.length} result${parsedPages.length === 1 ? '' : 's'} from ${domain}`,
       });
-      results.push(...parsedPages);
-      break;
     }
+    return parsedPages;
+  };
+
+  // Three sites at a time, in priority order, until one has the book.
+  for (let at = 0; at < domains.length && !results.length; at += 3) {
+    const found = await Promise.all(domains.slice(at, at + 3).map((domain) => tryDomain(domain).catch(() => [])));
+    results.push(...(found.find((pages) => pages.length) || []));
   }
 
   return results

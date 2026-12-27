@@ -157,6 +157,7 @@ const bookInitial = computed(() => props.book.title?.trim()?.charAt(0)?.toUpperC
 }
 
 .continue-info {
+  --color-book-complete: var(--color-book-progress);
   position: relative;
   z-index: 1;
   display: flex;

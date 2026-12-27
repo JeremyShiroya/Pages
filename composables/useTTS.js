@@ -52,8 +52,8 @@ const EDGE_VOICES = [
   { id: 'en-US-AvaNeural',          name: 'Ava (US)' },
   { id: 'en-US-BrianNeural',        name: 'Brian (US)' },
   { id: 'en-US-AndrewNeural',       name: 'Andrew (US)' },
-  { id: 'en-GB-SoniaNeural',       name: 'Sonia (UK)' },
-  { id: 'en-GB-RyanNeural',        name: 'Ryan (UK)' },
+  { id: 'en-GB-HollieNeural',       name: 'Hollie (UK)' },
+  { id: 'en-GB-OliverNeural',        name: 'Oliver (UK)' },
   { id: 'en-AU-NatashaNeural',     name: 'Natasha (AU)' },
 ]
 
@@ -65,6 +65,9 @@ const LEGACY_EDGE_VOICE_REPLACEMENTS = Object.freeze({
   'en-US-AnaNeural': 'en-US-AvaNeural',
   'en-US-JennyNeural': 'en-US-EmmaNeural',
   'en-US-DavisNeural': 'en-US-AndrewNeural',
+  // Microsoft retired both in 2026 and already answers their ids with these.
+  'en-GB-SoniaNeural': 'en-GB-HollieNeural',
+  'en-GB-RyanNeural': 'en-GB-OliverNeural',
 })
 
 let _audioCache = new Map()
@@ -597,7 +600,7 @@ export const useTTS = () => {
   const ttsVoices       = useState('tts:voices',       () => EDGE_VOICES.flatMap(voice => {
     if (Capacitor.getPlatform() !== 'android') return [voice]
     if (voice.id === 'en-CA-LiamNeural') return [voice, LOCAL_TTS_VOICES[0]]
-    if (voice.id === 'en-GB-SoniaNeural') return [voice, LOCAL_TTS_VOICES[1]]
+    if (voice.id === 'en-GB-HollieNeural') return [voice, LOCAL_TTS_VOICES[1]]
     return [voice]
   }))
   // The phone's built-in TTS voices (offline). Loaded on demand so the narrator

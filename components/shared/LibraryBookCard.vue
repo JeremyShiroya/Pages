@@ -772,8 +772,11 @@ const truncateWords = (value, limit) => {
   background: var(--gradient-library-progress);
 }
 
+.library-book-card:not(.no-backdrop) .card-progress {
+  --color-book-complete: var(--color-book-progress);
+}
+
 .card-progress :deep(.complete-icon) {
-  color: var(--color-brand-primary);
   font-size: 1rem;
 }
 

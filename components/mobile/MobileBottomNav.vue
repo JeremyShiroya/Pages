@@ -67,6 +67,8 @@ const items = [
 
 const isActive = (item) => {
   if (item.path === "/") return route.path === "/";
+  // Your analytics opens from the profile and belongs to it.
+  if (item.path === "/profile" && route.path === "/analytics") return true;
   return route.path.startsWith(item.path);
 };
 

@@ -113,6 +113,8 @@ const getActiveRouteIndex = () => {
   ) {
     return menuItems.findIndex((item) => item.path === "/books");
   }
+  // The reader's own analytics hang off the profile, which has no entry here.
+  if (route.path === "/analytics") return -1;
   if (route.path.startsWith("/suggestion/")) {
     return menuItems.findIndex((item) => item.path === "/series");
   }

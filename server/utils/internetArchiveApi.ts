@@ -72,6 +72,7 @@ async function fetchItemDetails(identifier: string) {
   try {
     const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
       headers: internetArchiveHeaders,
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
     return await response.json();
@@ -111,7 +112,7 @@ export async function searchInternetArchive(title: string, author?: string): Pro
     const seen = new Set<string>();
     const docs: any[] = [];
 
-    for (const q of buildQueries(title, author)) {
+    const search = async (q: string): Promise<any[]> => {
       const params = new URLSearchParams({
         q,
         rows: '8',
@@ -123,14 +124,24 @@ export async function searchInternetArchive(title: string, author?: string): Pro
 
       const response = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
         headers: internetArchiveHeaders,
+        signal: AbortSignal.timeout(8000),
       });
-      if (!response.ok) continue;
-
+      if (!response.ok) return [];
       const data: any = await response.json();
-      for (const doc of data.response?.docs || []) {
-        if (!doc.identifier || seen.has(doc.identifier)) continue;
-        seen.add(doc.identifier);
-        docs.push(doc);
+      return data.response?.docs || [];
+    };
+
+    // The exact wordings go out together; the loose ones only when those left
+    // the list short.
+    const queries = buildQueries(title, author);
+    for (const batch of [queries.slice(0, 2), queries.slice(2)]) {
+      if (!batch.length || docs.length >= 4) break;
+      for (const found of await Promise.all(batch.map((q) => search(q).catch(() => [])))) {
+        for (const doc of found) {
+          if (!doc.identifier || seen.has(doc.identifier)) continue;
+          seen.add(doc.identifier);
+          docs.push(doc);
+        }
       }
     }
 

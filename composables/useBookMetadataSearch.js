@@ -279,7 +279,22 @@ const lookupSuffix = (options = {}) => {
   return `${options.light ? 'light' : 'full'}:${planCacheSuffix(plan)}`;
 };
 
-export const fetchBookMetadataResults = async (title, author, publisher, options = {}) => {
+// Two callers asking for the same book at the same time (the book page and the
+// background loop, say) share one lookup. A caller that shows progress always
+// runs its own, because the steps belong to it.
+const lookupsInFlight = new Map();
+
+export const fetchBookMetadataResults = (title, author, publisher, options = {}) => {
+  if (options.onProgress) return lookUpBookMetadata(title, author, publisher, options);
+  const key = `${normalizeKey(title)}:${normalizeKey(author)}:${normalizeKey(publisher)}:${lookupSuffix(options)}:${options.force ? 'force' : ''}`;
+  if (!lookupsInFlight.has(key)) {
+    lookupsInFlight.set(key, lookUpBookMetadata(title, author, publisher, options)
+      .finally(() => lookupsInFlight.delete(key)));
+  }
+  return lookupsInFlight.get(key);
+};
+
+const lookUpBookMetadata = async (title, author, publisher, options = {}) => {
   const base = `${normalizeKey(title)}:${normalizeKey(author)}:${normalizeKey(publisher)}`;
   const cacheKey = `${base}:${lookupSuffix(options)}`;
   if (!options.force) {

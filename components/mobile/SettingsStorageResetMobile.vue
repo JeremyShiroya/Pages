@@ -11,10 +11,11 @@
           <i :class="storageLoading ? 'ri-loader-4-line spin' : 'ri-refresh-line'"></i>
         </button>
       </div>
-      <div class="overview-facts">
+      <div class="overview-facts" :class="{ four: appSize }">
         <div><strong>{{ totalBookCount }}</strong><span>Books</span></div>
         <div><strong>{{ hiddenCount }}</strong><span>Hidden</span></div>
         <div><strong>{{ scanFolders.length }}</strong><span>Locations</span></div>
+        <div v-if="appSize"><strong>{{ appSize }}</strong><span>App size</span></div>
       </div>
     </section>
 
@@ -67,6 +68,14 @@
       </div>
     </section>
 
+    <section v-if="laterCount" class="section">
+      <h2>Files to review</h2>
+      <div class="surface hidden-surface">
+        <p>{{ laterCount }} file{{ laterCount === 1 ? '' : 's' }} you chose to decide on later.</p>
+        <button type="button" class="plain-button" @click="router.push('/review-documents?later=1')">Review files <i class="ri-arrow-right-s-line"></i></button>
+      </div>
+    </section>
+
     <section class="section">
       <h2>Hidden books</h2>
       <div class="surface hidden-surface">
@@ -116,6 +125,8 @@ import { DEFAULT_SCAN_FOLDERS, normalizeScanFolder, readScanFolders, syncDeviceL
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 import { useBooks } from '~/composables/useBooks'
 import { useBookStorage } from '~/composables/useBookStorage'
+import { readAppSizeLabel } from '~/composables/useAppInfo'
+import { deferredDocumentReviews } from '~/composables/useDocumentReview'
 import { useToast } from '~/composables/useToast'
 import { registerPlugin, Capacitor } from '@capacitor/core'
 
@@ -143,6 +154,9 @@ const resetApp = async () => {
   }
 }
 
+// The installed app by itself: no books, no data. Empty on the web.
+const appSize = ref('')
+const laterCount = computed(() => deferredDocumentReviews(books.value).length)
 const hiddenCount = ref(0)
 const totalBookCount = computed(() => (books.value?.length || 0) + hiddenCount.value)
 const storageLoading = ref(false)
@@ -220,7 +234,11 @@ const scanNow = () => {
   if (!isNativeCapacitorPlatform()) { addToast('Device scanning runs in the installed mobile app.', 'info'); return }
   syncDeviceLibrary()
 }
-onMounted(() => { refreshStorageSummary(); refreshHiddenCount() })
+onMounted(async () => {
+  refreshStorageSummary()
+  refreshHiddenCount()
+  appSize.value = await readAppSizeLabel()
+})
 </script>
 
 <style scoped>
@@ -232,6 +250,8 @@ onMounted(() => { refreshStorageSummary(); refreshHiddenCount() })
 .muted { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.45; }
 .icon-button { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid var(--color-border-card); border-radius: 12px; background: transparent; color: var(--color-text-secondary); font-size: 20px; }
 .overview-facts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 24px; }
+.overview-facts.four { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); }
+.overview-facts strong { white-space: nowrap; }
 .overview-facts div { display: grid; gap: 2px; padding-left: 14px; border-left: 1px solid var(--color-border-subtle); }
 .overview-facts div:first-child { padding-left: 0; border: 0; }
 .overview-facts strong { font-size: 21px; font-weight: 550; }

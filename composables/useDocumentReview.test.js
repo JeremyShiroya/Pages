@@ -15,7 +15,7 @@ import { mergeMetadataIntoBook } from './useDeviceLibrarySync'
 import { matchesLibraryFilters } from './useLibraryFilters'
 
 describe('PDF review state', () => {
-  it('moves deferred files from the Books notice to notifications and clears them on classification', () => {
+  it('moves deferred files from the Books notice to Files to review and clears them on classification', () => {
     const file = { id: 'pdf-1', title: 'My notes', format: 'pdf', documentType: 'unclassified', reviewState: 'new', intelligence: { engineVersion: 1, kind: 'unclassified', review: 'conflict' } }
     expect(newDocumentReviews([file])).toHaveLength(1)
     const deferred = withDocumentType(file, 'unclassified', { defer: true })

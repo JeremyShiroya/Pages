@@ -49,6 +49,15 @@
         <button
           type="button"
           class="reader-nav-btn"
+          aria-label="Choose narrator"
+          :aria-expanded="narratorOpen"
+          @click="openNarrator"
+        >
+          <i class="ri-speak-line"></i>
+        </button>
+        <button
+          type="button"
+          class="reader-nav-btn"
           aria-label="Reading settings"
           :aria-expanded="displayOpen"
           @click="displayOpen = true"
@@ -224,7 +233,6 @@
             type="button"
             class="listen-aux"
             aria-label="Choose narrator"
-            ref="narratorButton"
             @click="openNarrator"
           >
             <i class="ri-speak-line"></i>
@@ -572,7 +580,7 @@
       @search="openWordSearch"
     />
 
-    <!-- Narrator picker (opened from the Listen controls) -->
+    <!-- Narrator picker (opened from the Listen controls or the top bar) -->
     <Teleport to="body">
       <div v-if="narratorOpen" class="reader-media-layer" :class="{ 'tablet-narrator-layer': tabletMode }">
         <button
@@ -897,17 +905,19 @@ const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
 
 const voicePickerOpen = ref(false);
 const narratorOpen = ref(false);
-const narratorButton = ref(null);
 const narratorMenuStyle = ref({});
-const openNarrator = () => {
-  if (props.tabletMode && narratorButton.value) {
-    const rect = narratorButton.value.getBoundingClientRect();
-    const height = Math.min(360, window.innerHeight - 24);
+// Opened from the Listen controls or the reading page's top bar; on tablets
+// the menu hangs from whichever button was pressed.
+const openNarrator = (event) => {
+  const button = event?.currentTarget;
+  if (props.tabletMode && button) {
+    const rect = button.getBoundingClientRect();
+    const height = Math.min(460, window.innerHeight - 24);
     const openAbove = window.innerHeight - rect.bottom < height && rect.top > window.innerHeight - rect.bottom;
     narratorMenuStyle.value = {
       position: 'fixed',
       top: `${openAbove ? Math.max(12, rect.top - height - 8) : Math.min(window.innerHeight - height - 12, rect.bottom + 8)}px`,
-      left: `${Math.max(12, Math.min(window.innerWidth - 292, rect.right - 280))}px`,
+      left: `${Math.max(12, Math.min(window.innerWidth - 332, rect.right - 320))}px`,
     };
   }
   narratorOpen.value = true;
@@ -1320,8 +1330,8 @@ const voiceTone = (id) => {
 // shrunk to thumbs/ for the 44px avatar). Phone voices keep a lettered avatar.
 const NARRATOR_PORTRAITS = Object.freeze({
   "en-CA-LiamNeural": "liam", "en-US-EmmaNeural": "emma", "en-US-AvaNeural": "ava",
-  "en-US-BrianNeural": "brain", "en-US-AndrewNeural": "andrew", "en-GB-SoniaNeural": "sonia",
-  "en-GB-RyanNeural": "ryan", "en-AU-NatashaNeural": "natasha",
+  "en-US-BrianNeural": "brain", "en-US-AndrewNeural": "andrew", "en-GB-HollieNeural": "hollie",
+  "en-GB-OliverNeural": "oliver", "en-AU-NatashaNeural": "natasha",
   "pocket:charles": "charles", "kokoro:af_nicole": "nicole",
 });
 const NARRATOR_FLAGS = Object.freeze({ US: "us", UK: "uk", Canada: "ca", AU: "au" });
@@ -1339,8 +1349,8 @@ const NARRATOR_PERSONALITIES = Object.freeze({
   "en-US-AvaNeural": ["Expressive", "Caring", "Pleasant", "Friendly"],
   "en-US-BrianNeural": ["Approachable", "Casual", "Sincere"],
   "en-US-AndrewNeural": ["Warm", "Confident", "Authentic", "Honest"],
-  "en-GB-SoniaNeural": ["Friendly", "Positive"],
-  "en-GB-RyanNeural": ["Friendly", "Positive"],
+  "en-GB-HollieNeural": ["Friendly", "Positive"],
+  "en-GB-OliverNeural": ["Friendly", "Positive"],
   "en-AU-NatashaNeural": ["Friendly", "Positive"],
 });
 const voicePortrait = (id) => (NARRATOR_PORTRAITS[id] ? `/images/Narrators/thumbs/${NARRATOR_PORTRAITS[id]}.webp` : "");

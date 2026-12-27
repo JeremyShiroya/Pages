@@ -8,7 +8,7 @@ import {
   isModalLikeNode,
   parseCssColor,
 } from '~/utils/systemBarOverlay'
-import { paintSystemBarScrims } from '~/utils/systemBarScrims'
+import { isAboveScrims, paintSystemBarScrims } from '~/utils/systemBarScrims'
 
 const TRANSPARENT = '#00000000'
 
@@ -40,6 +40,26 @@ const dimmed = (color, element, amount) => {
 
 const layered = (overlays, base) => overlays.reduceRight((result, layer) => compositeOver(layer, result), base)
 
+// The colour of the in-page strip at a point: the page's own surface there.
+// Whatever sits above the strips (an open modal, the reader's dimmer) already
+// covers them in the same frame, so it is skipped: opening a modal must leave
+// the strips exactly as they were, on every page.
+const pageColorAt = (x, y) => {
+  for (const element of document.elementsFromPoint(x, y)) {
+    if (!(element instanceof Element) || isAboveScrims(element)) continue
+    const style = getComputedStyle(element)
+    if (hasImageBackground(style)) return TRANSPARENT
+    const color = parseCssColor(style.backgroundColor)
+    if (!color || color.alpha <= 0.02) continue
+    return color.alpha >= 0.98 ? toAndroidColor(color) : TRANSPARENT
+  }
+  const color = [document.body, document.documentElement]
+    .map((element) => parseCssColor(getComputedStyle(element).backgroundColor))
+    .find((candidate) => candidate?.alpha > 0.02)
+  return color ? toAndroidColor(color) : TRANSPARENT
+}
+
+// What is really showing at a point, modal included: used for icon contrast.
 const surfaceAt = (x, y) => {
   const dim = dimAmount()
   // Full-screen translucent backdrops (an open modal) above the surface. They
@@ -56,16 +76,13 @@ const surfaceAt = (x, y) => {
     // A native solid scrim would flatten gradients and cover art. Keeping the
     // bar transparent lets the real page continue through the safe-area strip.
     if (hasImageBackground(style)) {
-      return { color: TRANSPARENT, base: TRANSPARENT, sample: overlays.length ? layered(overlays, { red: 128, green: 128, blue: 128, alpha: 1 }) : null }
+      return { sample: overlays.length ? layered(overlays, { red: 128, green: 128, blue: 128, alpha: 1 }) : null }
     }
 
     if (!color || color.alpha <= 0.02) continue
 
     if (color.alpha >= 0.98) {
-      const solid = layered(overlays, color)
-      // `base` is the page colour alone: a backdrop above the in-page strip
-      // already dims it there, so the strip must not be dimmed twice.
-      return { color: toAndroidColor(solid), base: toAndroidColor(color), sample: solid }
+      return { sample: layered(overlays, color) }
     }
 
     if (isFullScreenLayer(element)) {
@@ -76,7 +93,7 @@ const surfaceAt = (x, y) => {
     // A translucent bar or card (frosted navigation): layering the same
     // surface in a native scrim would double it, so keep the WebView rendering
     // and use the colour only for icon contrast.
-    return { color: TRANSPARENT, base: TRANSPARENT, sample: color }
+    return { sample: color }
   }
 
   const documentColors = [
@@ -85,12 +102,7 @@ const surfaceAt = (x, y) => {
   ]
   const found = documentColors.find((color) => color?.alpha > 0.02) || null
   const rootColor = found && layered(overlays, dimmed(found, null, dim))
-  const rootBase = found && dimmed(found, null, dim)
-  return {
-    color: rootColor ? toAndroidColor(rootColor) : TRANSPARENT,
-    base: rootBase ? toAndroidColor(rootBase) : TRANSPARENT,
-    sample: rootColor,
-  }
+  return { sample: rootColor }
 }
 
 const isDarkSurface = (sample, fallbackDark) => {
@@ -133,13 +145,15 @@ export default defineNuxtPlugin((nuxtApp) => {
     const forcedDark = pagePreference === 'light'
       ? true
       : pagePreference === 'dark' ? false : null
-    const forceTransparent = !overlayOpen && document.querySelector('[data-system-bar-color="transparent"]') !== null
+    // Also while a modal is open: painting a solid strip then replaced the
+    // cover art under the status bar with a flat band (book details).
+    const forceTransparent = document.querySelector('[data-system-bar-color="transparent"]') !== null
 
     // Colour: the in-page strips (see utils/systemBarScrims). The native
     // strips are kept transparent; Android is only asked for icon contrast.
     paintSystemBarScrims({
-      status: forceTransparent ? TRANSPARENT : status.base,
-      navigation: forceTransparent ? TRANSPARENT : navigation.base,
+      status: forceTransparent ? TRANSPARENT : pageColorAt(width / 2, 1),
+      navigation: forceTransparent ? TRANSPARENT : pageColorAt(width / 2, height - 1),
     })
     bridge.Plugins?.SystemBars?.setAppearance?.({
       dark: fallbackDark,

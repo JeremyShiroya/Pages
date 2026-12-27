@@ -14,7 +14,7 @@
         <li><i class="ri-smartphone-line" aria-hidden="true"></i><span>Your library stays on your device.</span></li>
         <li><i class="ri-user-line" aria-hidden="true"></i><span>An account is optional, and only for cloud backup.</span></li>
         <li><i class="ri-forbid-line" aria-hidden="true"></i><span>No ads, no trackers, and no selling of your data.</span></li>
-        <li><i class="ri-bar-chart-line" aria-hidden="true"></i><span>One anonymous check-in a day counts active devices. It says nothing about you or your books.</span></li>
+        <li><i class="ri-bar-chart-line" aria-hidden="true"></i><span>Anonymous usage totals and error reports help fix the app. They never include your books, and you can turn them off below.</span></li>
         <li><i class="ri-delete-bin-line" aria-hidden="true"></i><span>Export or delete everything at any time.</span></li>
       </ul>
     </section>
@@ -121,13 +121,28 @@
             do not identify you, and do not include the contents of your library.
           </p>
           <p>
-            To know how many devices use Pages, the app (mobile and web) sends one anonymous check-in
-            a day when it is opened: a random ID created on your device the first time Pages runs, the
-            app version, and whether it is the Android app or the website. The date is added when it is
-            received, and if you are signed in, your account ID is included so signed-in users can be
-            counted too. The check-in contains nothing about your library, your reading, or what you
-            search for, and it is only ever used to count active devices and users.
+            To know how many devices use Pages, the app (mobile and web) sends one check-in a day
+            when it is opened: an anonymous device ID, the app version, and whether it is the Android
+            app or the website. If you are signed in, your account ID is included so signed-in users
+            can be counted too.
           </p>
+          <p>
+            To see which screens work well and which fail, the app also counts, per day: which kinds of
+            screen were opened (for example “book page”, never which book), for how long and at what
+            hour, which buttons were tapped, and how fast screens opened. When something breaks it
+            sends an error report: the technical error, the kind of screen, the app and Android
+            version, and the phone model. Quoted text, addresses and file names are removed from
+            error reports before they leave your device.
+          </p>
+          <p>
+            None of this includes your books, what you read, what you search for, or your notes. It is
+            stored with our database provider (Supabase), read only by the app’s developer, never
+            shared, and the detail is deleted after thirteen months.
+          </p>
+      </div>
+      <div class="group share-row">
+        <label for="share-usage">Share usage and error reports<small>The daily check-in still counts this device.</small></label>
+        <input id="share-usage" type="checkbox" class="share-switch" :checked="settings.shareUsage" @change="updateSettings({ shareUsage: $event.target.checked })" />
       </div>
     </section>
 
@@ -139,7 +154,7 @@
             <li>No selling, renting, or sharing of personal data with third parties for marketing;</li>
             <li>No advertising and no advertising trackers;</li>
             <li>No reading of your files beyond what is needed to display and narrate them;</li>
-            <li>No transmission of your library, notes, or reading habits, except the cloud backup you choose to turn on.</li>
+            <li>No transmission of your library, notes, or the books you read, except the cloud backup you choose to turn on.</li>
           </ul>
       </div>
     </section>
@@ -175,8 +190,8 @@
       <div class="group prose">
         <p>
             Pages does not knowingly collect personal information from anyone, including children.
-            Apart from the anonymous daily check-in described in section 6, which identifies no one, no
-            data is transmitted to us unless you sign in for cloud backup.
+            Apart from the usage totals and error reports described in section 6, no data is
+            transmitted to us unless you sign in for cloud backup.
           </p>
       </div>
     </section>
@@ -213,13 +228,16 @@
             <a href="https://github.com/JeremyShiroya/Pages" target="_blank" rel="noopener">github.com/JeremyShiroya/Pages</a>.
           </p>
       </div>
-      <p class="footnote">Effective date: 30 November 2026 · Applies to the Pages web app and the Pages mobile app.</p>
+      <p class="footnote">Effective date: 27 December 2026 · Applies to the Pages web app and the Pages mobile app.</p>
     </section>
   </main>
 </template>
 
 <script setup>
 import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
+import { usePagesSettings } from '~/composables/usePagesSettings'
+
+const { settings, updateSettings } = usePagesSettings()
 </script>
 
 <style scoped>
@@ -275,6 +293,14 @@ import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
 .prose p, .prose ul { margin: 0; color: var(--color-text-secondary); font-size: 15px; line-height: 1.55; }
 .prose ul { display: grid; gap: 6px; padding-left: 20px; }
 .prose strong { color: var(--color-text-primary); font-weight: 500 !important; }
+
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 10px; padding: 14px var(--settings-row-inset); }
+.share-row label { display: grid; gap: 2px; font-size: 16px; }
+.share-row small { color: var(--color-text-muted); font-size: 13px; }
+.share-switch { position: relative; flex: 0 0 auto; appearance: none; width: 46px; height: 27px; margin: 0; border-radius: 99px; background: var(--color-border-card); cursor: pointer; }
+.share-switch::after { position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0003; transition: transform .2s; content: ''; }
+.share-switch:checked { background: #34c759; }
+.share-switch:checked::after { transform: translateX(19px); }
 
 a { color: var(--apple-blue); text-decoration: none; }
 a:hover { text-decoration: underline; }

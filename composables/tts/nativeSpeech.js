@@ -97,7 +97,7 @@ const voiceKey = (voice) => String(voice?.voiceURI || voice?.name || '')
 // most OEM engines carry no token, so the word hints are the second pass and
 // anything still unknown is offered unlabelled rather than guessed at.
 const GENDER_TOKEN = /#(female|male)_?(\d*)/i
-const FEMALE_NAME_HINT = /female|woman|zira|jenny|aria|sonia|natasha|samantha|karen|moira|tessa|fiona|-x-(?:sfg|tpf|gba|aua)/i
+const FEMALE_NAME_HINT = /female|woman|zira|jenny|aria|sonia|hollie|natasha|samantha|karen|moira|tessa|fiona|-x-(?:sfg|tpf|gba|aua)/i
 const MALE_NAME_HINT = /male|man|david|guy|ryan|christopher|davis|daniel|alex|fred|oliver|arthur|william|-x-(?:iom|tpd|gbb|aub)/i
 
 // 'Female' | 'Male' | '' — plus the ordinal the OS itself assigned, when it
@@ -220,7 +220,7 @@ export function offeredDeviceVoices(voices) {
 }
 
 const FEMALE_EDGE_VOICES = new Set([
-  'en-US-EmmaNeural', 'en-US-AvaNeural', 'en-GB-SoniaNeural', 'en-AU-NatashaNeural',
+  'en-US-EmmaNeural', 'en-US-AvaNeural', 'en-GB-HollieNeural', 'en-AU-NatashaNeural',
 ])
 
 function langForEdgeVoice(edgeVoiceId) {

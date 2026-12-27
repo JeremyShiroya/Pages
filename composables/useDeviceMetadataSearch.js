@@ -23,6 +23,7 @@ import { searchLibraryOfCongress } from '~/server/utils/libraryOfCongressApi'
 import { searchKobo, scrapeKoboBook } from '~/server/utils/koboScraper'
 import { buildMetadataResults } from '~/server/utils/metadataAggregator'
 import { searchKnownPublisherSites, searchPublisherMetadata } from '~/server/utils/publisherMetadata'
+import { settleUntilEnough, once } from '~/server/utils/lookupTiming'
 import { metadataPlan, fieldsStillMissing, fallbackProviders } from '~/utils/metadataPlan'
 import { normalizeMetadataText } from '~/utils/metadataIdentity'
 
@@ -171,10 +172,17 @@ function uniquePublishers(sources) {
   return publishers.slice(0, 4)
 }
 
+// Every field a reader sees is filled for the book that was asked for, so more
+// sources can only add alternatives.
+function answersTheLookup(results) {
+  const top = results?.[0]
+  return Boolean(top?.title && top.author && top.cover && top.blurb && top.publishYear && top.genre)
+}
+
 // Mirrors the publisher stage of server/api/books/metadata.get.ts: try the
 // publisher names found in provider records first, then research the major
 // publisher sites directly.
-async function getPublisherSources(title, author, publisherCandidates, onProgress, { light = false } = {}) {
+async function getPublisherSources(title, author, publisherCandidates, onProgress, { light = false, early = null, complete = false } = {}) {
   const relayProgress = (event) => {
     onProgress?.({ type: 'step', id: event.stage, status: event.status, detail: event.message })
   }
@@ -182,11 +190,18 @@ async function getPublisherSources(title, author, publisherCandidates, onProgres
   let publisherSources = []
   if (publisherCandidates.length) {
     onProgress?.({ type: 'step', id: 'publisherSearch', status: 'active', detail: 'Finding official publisher book pages' })
-    publisherSources = await withTimeout(
-      searchPublisherMetadata(title, author, publisherCandidates, { onProgress: relayProgress }),
-      [],
-      14000,
-    ).then((results) => results.map(fromPublisher))
+    // The search on the names the fast catalogs returned is already running
+    // (see `early` below). A book that is already complete gives it a few more
+    // seconds; an incomplete one gives it the full budget.
+    if (early) publisherSources = await withTimeout(early.results, [], complete ? 2500 : 12000)
+    const untried = publisherCandidates.filter((name) => !early?.names.includes(name))
+    if (!publisherSources.length && untried.length && !complete) {
+      publisherSources = await withTimeout(
+        searchPublisherMetadata(title, author, untried, { onProgress: relayProgress }),
+        [],
+        12000,
+      ).then((results) => results.map(fromPublisher))
+    }
   }
 
   // The blind crawl of major publisher sites is the slowest stage by far: on a
@@ -195,7 +210,8 @@ async function getPublisherSources(title, author, publisherCandidates, onProgres
   // watching and wants the best result) still runs it. Bulk/background work
   // passes `light` and skips it — at ~300 books those 15s each are the
   // difference between a ~2 hour and a ~3 hour sweep.
-  if (!publisherSources.length && (publisherCandidates.length || !light)) {
+  // It is also skipped when the catalogs already filled every field.
+  if (!complete && !publisherSources.length && (publisherCandidates.length || !light)) {
     onProgress?.({
       type: 'step',
       id: 'publisherSearch',
@@ -207,22 +223,22 @@ async function getPublisherSources(title, author, publisherCandidates, onProgres
     publisherSources = await withTimeout(
       searchKnownPublisherSites(title, author, { onProgress: relayProgress }),
       [],
-      18000,
+      12000,
     ).then((results) => results.map(fromPublisher))
   }
 
   onProgress?.({
     type: 'step',
     id: 'publisherSearch',
-    status: publisherSources.length ? 'success' : 'error',
+    status: publisherSources.length ? 'success' : (complete ? 'skipped' : 'error'),
     detail: publisherSources.length
       ? 'Found publisher-site metadata'
-      : 'No matching publisher book page was found',
+      : (complete ? 'The catalogs already had every detail' : 'No matching publisher book page was found'),
   })
   onProgress?.({
     type: 'step',
     id: 'publisherScrape',
-    status: publisherSources.length ? 'success' : 'error',
+    status: publisherSources.length ? 'success' : (complete ? 'skipped' : 'error'),
     detail: publisherSources.length
       ? `Scraped ${publisherSources.length} publisher result${publisherSources.length === 1 ? '' : 's'}`
       : 'Publisher pages could not be scraped or did not match this book',
@@ -251,7 +267,7 @@ export async function fetchBookMetadataOnDevice(title, author, publisher, option
   const goodreadsDetails = plan.targeted ? 1 : 2
   const providers = {
     hardcover: () => withTimeout(searchHardcover(title, author), [], 5000),
-    openLibrary: () => withTimeout(searchOpenLibrary(title, author), [], 9000).then((list) => list.map(asSource('openLibrary'))),
+    openLibrary: () => withTimeout(searchOpenLibrary(title, author), [], 11000).then((list) => list.map(asSource('openLibrary'))),
     googleBooks: () => withTimeout(searchGoogleBooks(title, author), [], 9000).then((list) => list.map(asSource('googleBooks'))),
     wikidata: () => withTimeout(searchWikidata(title, author), [], 5000),
     openAlex: () => withTimeout(searchOpenAlex(title, author), [], 5000),
@@ -261,9 +277,11 @@ export async function fetchBookMetadataOnDevice(title, author, publisher, option
     goodreads: () => getGoodreadsSources(title, author, { detailLimit: goodreadsDetails }),
   }
   const found = {}
-  const run = async (names) => {
-    const lists = await Promise.all(names.map((name) => providers[name]().catch(() => [])))
-    names.forEach((name, index) => { found[name] = lists[index] || [] })
+  const run = async (names, graceFor = () => null) => {
+    await settleUntilEnough(names.map((name) => providers[name]()
+      .catch(() => [])
+      .then((list) => { found[name] = list || [] })), graceFor)
+    names.forEach((name) => { found[name] ||= [] })
   }
   const merged = () => buildMetadataResults(title, author, {
     goodreadsSources: found.goodreads || [],
@@ -278,7 +296,33 @@ export async function fetchBookMetadataOnDevice(title, author, publisher, option
     libraryOfCongressSources: found.libraryOfCongress || [],
   })
 
-  await run(['hardcover', 'openLibrary', 'googleBooks', ...plan.first])
+  // The publisher stage used to begin only after the slowest catalog. The names
+  // it needs come from the fast ones, so it starts as soon as those answer.
+  const startPublishers = once(() => {
+    const names = uniquePublishers([
+      ...(publisher ? [{ publisher }] : []),
+      ...(found.googleBooks || []),
+      ...(found.openLibrary || []),
+      ...(found.internetArchive || []),
+    ])
+    if (!names.length) return null
+    return {
+      names,
+      results: searchPublisherMetadata(title, author, names)
+        .then((results) => results.map(fromPublisher))
+        .catch(() => []),
+    }
+  })
+  let earlyPublishers = null
+
+  await run(['hardcover', 'openLibrary', 'googleBooks', ...plan.first], () => {
+    if (plan.targeted) return null
+    if (!light && !earlyPublishers && found.googleBooks && found.openLibrary) earlyPublishers = startPublishers()
+    if (!answersTheLookup(merged())) return null
+    // Complete already: the stragglers get a moment. Goodreads gets longer,
+    // because the rating and the series usually come from nowhere else.
+    return found.goodreads || skipGoodreads ? 1200 : 12000
+  })
   if (plan.targeted) {
     const fallback = fallbackProviders(plan, fieldsStillMissing(merged(), plan.needs), Object.keys(found))
     if (fallback.length) await run(fallback)
@@ -334,7 +378,12 @@ export async function fetchBookMetadataOnDevice(title, author, publisher, option
       : 'No publisher field was found; researching major publisher sites by title and author',
   })
 
-  const publisherSources = light ? [] : await getPublisherSources(title, author, publisherCandidates, onProgress, { light })
+  const complete = !publisher && answersTheLookup(merged())
+  const publisherSources = light ? [] : await getPublisherSources(title, author, publisherCandidates, onProgress, {
+    light,
+    early: earlyPublishers || startPublishers(),
+    complete,
+  })
 
   onProgress?.({ type: 'step', id: 'merge', status: 'active', detail: 'Combining provider and publisher metadata' })
   const results = buildMetadataResults(title, author, {

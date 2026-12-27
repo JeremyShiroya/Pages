@@ -16,10 +16,16 @@ const ALLOWED_VOICES = new Set([
   'en-US-AvaNeural',
   'en-US-BrianNeural',
   'en-US-AndrewNeural',
-  'en-GB-SoniaNeural',
-  'en-GB-RyanNeural',
+  'en-GB-HollieNeural',
+  'en-GB-OliverNeural',
   'en-AU-NatashaNeural',
 ])
+
+// Installed apps from before the rename still ask for the retired ids.
+const RENAMED_VOICES: Record<string, string> = {
+  'en-GB-SoniaNeural': 'en-GB-HollieNeural',
+  'en-GB-RyanNeural': 'en-GB-OliverNeural',
+}
 
 function escapeXml(text: string): string {
   return text
@@ -32,7 +38,8 @@ function escapeXml(text: string): string {
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  const { text, voice = 'en-CA-LiamNeural', speed = 1.0 } = body ?? {}
+  const { text, voice: requestedVoice = 'en-CA-LiamNeural', speed = 1.0 } = body ?? {}
+  const voice = RENAMED_VOICES[requestedVoice] ?? requestedVoice
 
   if (!text?.trim()) {
     throw createError({ statusCode: 400, message: 'text is required' })

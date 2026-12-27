@@ -11,6 +11,7 @@ import { searchLibraryOfCongress } from '../../utils/libraryOfCongressApi';
 import { buildMetadataResults, evaluateResultsConfidence, type MetadataSource } from '../../utils/metadataAggregator';
 import { searchPublisherMetadata, type PublisherMetadataResult } from '../../utils/publisherMetadata';
 import { verifyBookMetadataResults } from '../../utils/aiMetadataVerifier';
+import { hedge, once } from '../../utils/lookupTiming';
 import { metadataCacheKey, readMetadataCache, withMetadataCache } from '../../utils/canonicalMetadataCache';
 import { CORE_PROVIDERS, answerCoversPlan, metadataPlan, fieldsStillMissing, fallbackProviders, planCacheSuffix } from '~/utils/metadataPlan';
 import { normalizeMetadataText } from '~/utils/metadataIdentity';
@@ -211,7 +212,7 @@ async function getTargetedResults(title: string, author: string | undefined, pla
   onProgress?.({ id: 'core', status: 'active', detail: 'Searching the providers that can fill the missing fields' });
   const providers: Record<string, () => Promise<MetadataSource[]>> = {
     hardcover: () => withTimeout('Hardcover', searchHardcover(title, author), [] as MetadataSource[], 5000),
-    openLibrary: () => withTimeout('Open Library', searchOpenLibrary(title, author), [] as OLResult[], 9000).then((list) => list.map(fromOpenLibrary)),
+    openLibrary: () => withTimeout('Open Library', searchOpenLibrary(title, author), [] as OLResult[], 11000).then((list) => list.map(fromOpenLibrary)),
     googleBooks: () => withTimeout('Google Books', searchGoogleBooks(title, author), [] as GBResult[], 9000).then((list) => list.map(fromGoogleBooks)),
     wikidata: () => withTimeout('Wikidata', searchWikidata(title, author), [] as MetadataSource[], 5000),
     openAlex: () => withTimeout('OpenAlex', searchOpenAlex(title, author), [] as MetadataSource[], 5000),
@@ -261,6 +262,9 @@ async function getKoboSources(title: string, author?: string) {
     .map((entry) => fromKobo(entry.value));
 }
 
+// A tier that has not answered by now is slow, not thorough.
+const HEDGE_MS = 2500;
+
 async function getMetadataResults(
   title: string,
   author: string | undefined,
@@ -281,7 +285,7 @@ async function getMetadataResults(
     'Open Library',
     searchOpenLibrary(title, author),
     [] as OLResult[],
-    9000,
+    11000,
   ).then((results) => results.map(fromOpenLibrary));
 
   const googleBooksSourcesPromise = withTimeout(
@@ -291,11 +295,24 @@ async function getMetadataResults(
     9000,
   ).then((results) => results.map(fromGoogleBooks));
 
-  const [hardcoverSources, openLibrarySources, googleBooksSources] = await Promise.all([
+  // Each tier starts early when the one before it is slow, instead of waiting
+  // its turn: a stalled catalog used to add its whole timeout to the lookup.
+  const startTier2 = once(() => Promise.all([
+    withTimeout('Wikidata', searchWikidata(title, author), [] as MetadataSource[], 5000),
+    withTimeout('OpenAlex', searchOpenAlex(title, author), [] as MetadataSource[], 5000),
+    withTimeout('Library of Congress', searchLibraryOfCongress(title, author), [] as MetadataSource[], 5000),
+    withTimeout('Internet Archive', searchInternetArchive(title, author), [] as IAResult[], 9000).then((results) => results.map(fromInternetArchive)),
+  ]));
+  const startTier3 = once(() => Promise.all([
+    getKoboSources(title, author),
+    options.skipGoodreads ? Promise.resolve([] as MetadataSource[]) : getGoodreadsSources(title, author),
+  ]));
+
+  const [hardcoverSources, openLibrarySources, googleBooksSources] = await hedge(Promise.all([
     hardcoverSourcesPromise,
     openLibrarySourcesPromise,
     googleBooksSourcesPromise,
-  ]);
+  ]), HEDGE_MS, startTier2);
 
   let intermediateResults = buildMetadataResults(title, author, {
     hardcoverSources,
@@ -312,17 +329,12 @@ async function getMetadataResults(
   // Tier 2: Bibliographic Authorities (if Tier 1 confidence is below 85 or results incomplete)
   if (confidence < 85 || !intermediateResults.length) {
     onProgress?.({ id: 'core', status: 'active', detail: 'Consulting Tier 2 bibliographic authorities (Wikidata, LOC, OpenAlex, IA)' });
-    const wikidataPromise = withTimeout('Wikidata', searchWikidata(title, author), [] as MetadataSource[], 5000);
-    const openAlexPromise = withTimeout('OpenAlex', searchOpenAlex(title, author), [] as MetadataSource[], 5000);
-    const locPromise = withTimeout('Library of Congress', searchLibraryOfCongress(title, author), [] as MetadataSource[], 5000);
-    const iaPromise = withTimeout('Internet Archive', searchInternetArchive(title, author), [] as IAResult[], 9000).then((results) => results.map(fromInternetArchive));
-
-    [wikidataSources, openAlexSources, libraryOfCongressSources, internetArchiveSources] = await Promise.all([
-      wikidataPromise,
-      openAlexPromise,
-      locPromise,
-      iaPromise,
-    ]);
+    const needsScrapers = confidence < 80 || Boolean(requestedPublisher) || !intermediateResults.length;
+    [wikidataSources, openAlexSources, libraryOfCongressSources, internetArchiveSources] = await hedge(
+      startTier2(),
+      HEDGE_MS,
+      () => { if (needsScrapers) startTier3(); },
+    );
 
     intermediateResults = buildMetadataResults(title, author, {
       hardcoverSources,
@@ -344,10 +356,7 @@ async function getMetadataResults(
   // requested).
   if (confidence < 80 || requestedPublisher || !intermediateResults.length) {
     onProgress?.({ id: 'core', status: 'active', detail: 'Escalating to Tier 3 scrapers (Goodreads, Kobo, Publisher sites)' });
-    [koboSources, goodreadsSources] = await Promise.all([
-      getKoboSources(title, author),
-      options.skipGoodreads ? Promise.resolve([] as MetadataSource[]) : getGoodreadsSources(title, author),
-    ]);
+    [koboSources, goodreadsSources] = await startTier3();
   } else if (!options.skipGoodreads
     && (!intermediateResults[0]?.genre || Number(intermediateResults[0]?.genreConfidence || 0) < 0.6)) {
     // The catalogs agree on the book but not on its genre. Only Goodreads'

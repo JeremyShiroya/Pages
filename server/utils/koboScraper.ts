@@ -2,6 +2,7 @@
 
 import * as cheerio from 'cheerio';
 import { sourceGenreFields } from '~/utils/genreIntelligence';
+import { settleUntilEnough } from './lookupTiming';
 
 export interface KoboBookData {
   url: string;
@@ -25,7 +26,7 @@ const HEADERS = {
 
 async function fetchHtml(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, { headers: HEADERS });
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(7000) });
     return res.ok ? res.text() : null;
   } catch {
     return null;
@@ -47,68 +48,60 @@ function extractJsonLdBook(html: string, $: cheerio.CheerioAPI): any | null {
   return book;
 }
 
-// Returns up to 5 Kobo book-page URLs for a query.
-export async function searchKobo(title: string, author?: string): Promise<string[]> {
-  const seen = new Set<string>();
+// Book-page URLs on one Kobo search page, best match first.
+function koboUrlsFromSearch(html: string, region: string): string[] {
   const urls: string[] = [];
-  const regions = ['us', 'ww', 'ca', 'gb'];
-  const queries = [
-    { q: encodeURIComponent(title), titleOnly: true },
-    { q: encodeURIComponent([title, author].filter(Boolean).join(' ')), titleOnly: false },
-  ];
+  const add = (url: string) => { if (!urls.includes(url)) urls.push(url); };
+  const $ = cheerio.load(html);
 
-  for (const region of regions) {
-    if (urls.length >= 8) break;
+  // Primary: ebook links directly from anchor tags
+  $('a[href*="/ebook/"]').each((_, el) => {
+    const href = $(el).attr('href');
+    if (!href) return;
+    const full = href.startsWith('http') ? href : `https://www.kobo.com${href}`;
+    add(full.split('?')[0].split('#')[0]);
+  });
 
-    for (const query of queries) {
-      if (urls.length >= 8) break;
-      const html = await fetchHtml(`https://www.kobo.com/${region}/en/search?query=${query.q}${query.titleOnly ? '&fcsearchfield=Title' : ''}`);
-      if (!html) continue;
-
-      const $ = cheerio.load(html);
-
-      // Primary: extract ebook links directly from anchor tags
-      $('a[href*="/ebook/"]').each((_, el) => {
-        if (urls.length >= 8) return;
-        const href = $(el).attr('href');
-        if (!href) return;
-        const full = href.startsWith('http') ? href : `https://www.kobo.com${href}`;
-        const clean = full.split('?')[0].split('#')[0];
-        if (!seen.has(clean)) { seen.add(clean); urls.push(clean); }
-      });
-
-      // Fallback: parse __NEXT_DATA__ SSR blob (Kobo uses Next.js)
-      const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-      if (match) {
-        try {
-          const nd = JSON.parse(match[1]);
-          const pp = nd?.props?.pageProps;
-          // Current Kobo structure: searchResultSSR.Items[].Book.Slug
-          const ssrItems: any[] = pp?.searchResultSSR?.Items || [];
-          for (const item of ssrItems) {
-            const slug = item.Book?.Slug || item.Book?.slug;
-            if (slug && urls.length < 8) {
-              const u = `https://www.kobo.com/${region}/en/ebook/${slug}`;
-              if (!seen.has(u)) { seen.add(u); urls.push(u); }
-            }
-          }
-          // Legacy structure fallback
-          if (urls.length === 0) {
-            const legacyItems: any[] = pp?.searchResults?.items || pp?.items || [];
-            for (const item of legacyItems) {
-            const slug = item.slug || item.Slug || item.id;
-              if (slug && urls.length < 8) {
-                const u = `https://www.kobo.com/${region}/en/ebook/${slug}`;
-                if (!seen.has(u)) { seen.add(u); urls.push(u); }
-              }
-            }
-          }
-        } catch {}
+  // Fallback: the __NEXT_DATA__ SSR blob (Kobo uses Next.js)
+  const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if (match) {
+    try {
+      const pageProps = JSON.parse(match[1])?.props?.pageProps;
+      // Current structure: searchResultSSR.Items[].Book.Slug
+      const current = (pageProps?.searchResultSSR?.Items || []).map((item: any) => item.Book?.Slug || item.Book?.slug);
+      const legacy = urls.length || current.length
+        ? []
+        : (pageProps?.searchResults?.items || pageProps?.items || []).map((item: any) => item.slug || item.Slug || item.id);
+      for (const slug of [...current, ...legacy]) {
+        if (slug) add(`https://www.kobo.com/${region}/en/ebook/${slug}`);
       }
-    }
+    } catch {}
   }
+  return urls;
+}
 
-  return urls.slice(0, 8);
+// Returns up to 8 Kobo book-page URLs for a query. The two wordings go out
+// together; title + author ranks first because its hits are the right book.
+// Other regional stores carry the same catalog, so they are asked only when
+// the first store found nothing (it used to walk up to four stores one by one).
+export async function searchKobo(title: string, author?: string): Promise<string[]> {
+  const full = encodeURIComponent([title, author].filter(Boolean).join(' '));
+  const search = async (region: string, query: string) => {
+    const html = await fetchHtml(`https://www.kobo.com/${region}/en/search?query=${query}`);
+    return html ? koboUrlsFromSearch(html, region) : [];
+  };
+  const merge = (lists: Array<string[] | undefined>) => [...new Set(lists.flatMap((list) => list || []))].slice(0, 8);
+
+  const first = merge(await settleUntilEnough([
+    search('us', full),
+    search('us', `${encodeURIComponent(title)}&fcsearchfield=Title`),
+  ], (values) => ((values[0]?.length || 0) >= 4 ? 0 : null)));
+  if (first.length) return first;
+
+  return merge(await settleUntilEnough(
+    ['ww', 'gb', 'ca'].map((region) => search(region, full)),
+    (values) => (values.some((list) => list?.length) ? 0 : null),
+  ));
 }
 
 // Scrapes a Kobo book detail page. Returns null if blocked or page has no cover.

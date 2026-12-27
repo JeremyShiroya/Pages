@@ -87,7 +87,7 @@ export const checkInKey = (day, userId) => `${day}|${userId || ''}`
 
 // Builds of the app running on a developer's computer would inflate the
 // numbers; the phone app and the real website count.
-const countsHere = () => {
+export const appCountsHere = () => {
   if (isNativeCapacitorPlatform()) return true
   const host = globalThis.location?.hostname || ''
   return !!host && !/^(localhost|127\.|\[::1\]|0\.0\.0\.0|.*\.local$|.*\.localhost$)/i.test(host)
@@ -96,7 +96,7 @@ const countsHere = () => {
 let inflight = null
 
 export async function recordAppActivity({ appVersion = '', force = false } = {}) {
-  if (!import.meta.client || !isAccountConfigured() || !countsHere()) return false
+  if (!import.meta.client || !isAccountConfigured() || !appCountsHere()) return false
   if (inflight) return inflight
   inflight = (async () => {
     try {
@@ -131,20 +131,34 @@ export async function recordAppActivity({ appVersion = '', force = false } = {})
   return inflight
 }
 
-export async function fetchAppStats() {
+// Only the app owner's account may read the totals (app_admins, checked in the
+// database). Anyone else gets a plain explanation instead of an error code.
+async function readAsOwner(call) {
   if (!isAccountConfigured()) throw new Error('App stats need the Pages server, which this build is not set up with.')
   const supabase = await getSupabase()
   if (!supabase) throw new Error('App stats are not available in this build.')
-  // Only the app owner's account may read the totals (app_admins, checked in
-  // the database). Anyone else gets a plain explanation instead of an error code.
   const { data: { session } = {} } = await supabase.auth.getSession()
   if (!session) throw new Error('Sign in with the app owner’s Google account (Settings → Storage → Backup) to see app stats.')
-  const { data, error } = await supabase.rpc('app_stats')
+  const { data, error } = await call(supabase)
   if (error) {
     if (error.code === '42501' || /owner|permission/i.test(error.message || '')) {
       throw new Error('App stats are only available to the app owner’s account.')
     }
-    throw new Error(error.message || 'Could not load app stats.')
+    throw Object.assign(new Error(error.message || 'Could not load app stats.'), { code: error.code })
   }
   return data
+}
+
+export const fetchAppStats = () => readAsOwner((supabase) => supabase.rpc('app_stats'))
+
+// Everything about one stretch of days ('YYYY-MM-DD', both included).
+export async function fetchAppInsights(from, to) {
+  try {
+    return await readAsOwner((supabase) => supabase.rpc('app_insights', { p_from: from, p_to: to }))
+  } catch (error) {
+    if (error.code === 'PGRST202') {
+      throw new Error('The database has not been updated for detailed stats yet (supabase/migrations/20261227000000_app_usage_insights.sql).')
+    }
+    throw error
+  }
 }
