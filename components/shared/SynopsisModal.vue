@@ -1,7 +1,7 @@
 <template>
   <!-- The full synopsis in the same alert card as Delete Book: a left-aligned
        title, the text (scrolling when it is long), one plain Done button. -->
-  <div class="synopsis-overlay" role="presentation" @click="close">
+  <div class="synopsis-overlay" data-accent-part="modals" role="presentation" @click="close">
     <section
       class="synopsis-sheet"
       role="dialog"

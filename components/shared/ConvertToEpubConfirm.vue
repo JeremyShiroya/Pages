@@ -1,7 +1,7 @@
 <template>
   <!-- Same alert card as Delete Book: title, message, then text buttons at the
        bottom right. Confirming goes straight to the conversion. -->
-  <div class="cte-overlay" role="presentation" @click="emit('close')">
+  <div class="cte-overlay" data-accent-part="modals" role="presentation" @click="emit('close')">
     <section
       class="cte-sheet"
       role="alertdialog"

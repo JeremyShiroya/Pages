@@ -360,6 +360,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, toRaw, watch } from 'v
 import { createMobileReaderDomState } from '~/architectures/mobile/readerDomState'
 import { useBooks } from '~/composables/useBooks'
 import { isRenderableSection, splitContentSections, buildReadableChunks, buildReadableSectionChunks, useTTS } from '~/composables/useTTS'
+import { useNarratorActivity } from '~/composables/useNarratorActivity'
+import { isLocalTtsVoice } from '~/composables/tts/localTtsDriver'
 import { extractSectionTitle, innerChapterEntries } from '~/composables/useBookChapters'
 import { useBookStorage } from '~/composables/useBookStorage'
 import { recordBookActivity } from '~/composables/useBookAnalytics'
@@ -413,7 +415,11 @@ const {
   ttsBook,
   ttsChunkIdx,
   ttsPlayingChunkIdx,
+  ttsPlayingChunkText,
   ttsChunkSource,
+  ttsVoiceId,
+  ttsSpeed,
+  ttsPlaybackClock,
   ttsStatus,
   ttsWordIdx,
   ttsBoundaries,
@@ -1063,6 +1069,9 @@ const tocEmptyMessage = computed(() => {
   return 'This document has no table of contents.'
 })
 
+// True while the Listen screen covers the reading surface (onReaderModeChange).
+const listenScreenOpen = ref(false)
+
 // The section highlight can be turned off in Preferences. Gating it here
 // disables both the EPUB sentence band and the PDF chunk overlay at once.
 const highlightEnabled = computed(() => settings.value.readerHighlight !== false)
@@ -1076,8 +1085,26 @@ const activeTtsChunkIndex = computed(() => (
   highlightEnabled.value ? currentNarrationChunkIndex.value : -1
 ))
 
+// On-device narrators (Charles, Nicole) report no word timings, so the word is
+// estimated from the narration clock, as on the Listen screen.
+const { estimatedWordIndex } = useNarratorActivity({
+  clock: () => ttsPlaybackClock?.() ?? null,
+  playing: computed(() => activeTtsChunkIndex.value >= 0 && ttsStatus.value === 'playing'
+    && isLocalTtsVoice(ttsVoiceId.value) && !listenScreenOpen.value),
+  text: computed(() => ttsPlayingChunkText.value || ''),
+  boundaries: ttsBoundaries,
+  speed: ttsSpeed,
+  target: ref(null),
+})
+const estimatedWordRange = computed(() => {
+  if (estimatedWordIndex.value < 0 || ttsBoundaries.value?.length) return null
+  const word = [...String(ttsPlayingChunkText.value || '').matchAll(/\S+/g)][estimatedWordIndex.value]
+  return word ? { start: word.index, end: word.index + word[0].length } : null
+})
+
 const activeWordRange = computed(() => {
   if (activeTtsChunkIndex.value < 0) return null
+  if (estimatedWordRange.value) return estimatedWordRange.value
   const boundary = ttsBoundaries.value?.[ttsWordIdx.value]
   if (!boundary || typeof boundary.charIndex !== 'number' || boundary.charIndex < 0) return null
   const end = boundary.charIndex + (boundary.word?.length || 0)
@@ -1716,7 +1743,6 @@ function _isNearViewport(el) {
 // scroll of the whole laid-out book every sentence, a word highlight repainted
 // every word — was main-thread work nobody could see, and it is what stalled
 // the Listen screen's text and orb. It is caught up on the way back to Read.
-const listenScreenOpen = ref(false)
 function onReaderModeChange(mode) {
   const listening = mode === 'listen'
   if (listenScreenOpen.value === listening) return
@@ -1783,14 +1809,20 @@ function _updateEpubWordHighlight() {
   const range = activeWordRange.value
   if (chunkIdx < 0 || !range) return
 
+  // Page mode keeps its own sentence elements: only the chapter on screen is in
+  // the page, rendered by ReaderPagedEpub. Looking here for scroll mode's alone
+  // is why the word was never marked in page mode, the default.
   const state = _readerDom()
-  const el = state.chunkEls[chunkIdx]
+  const el = usePagedReader.value
+    ? mobileReaderRefs.pagedRef?.value?.chunkElement?.(chunkIdx)
+    : state.chunkEls[chunkIdx]
   if (!el?.isConnected) return
 
-  if (state.activeWordMapIdx !== chunkIdx || !state.activeWordMap) {
+  if (state.activeWordMapIdx !== chunkIdx || state.activeWordMapEl !== el || !state.activeWordMap) {
     // Word offsets count across every fragment of a sentence that crosses blocks.
     state.activeWordMap = chunkTextIndex(el)
     state.activeWordMapIdx = chunkIdx
+    state.activeWordMapEl = el
   }
 
   const map = state.activeWordMap.map
@@ -2379,7 +2411,7 @@ watch(activeTtsChunkIndex, async (index) => {
   _highlightChunk(index)
 })
 
-watch([activeTtsChunkIndex, ttsWordIdx], () => {
+watch([activeTtsChunkIndex, activeWordRange], () => {
   if (readsAsEpub.value) _updateEpubWordHighlight()
 })
 

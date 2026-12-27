@@ -681,7 +681,10 @@ const jumpToChunk = (chunkIdx, savedPosition = null) => {
   return goToChunk(chunkIdx, savedPosition);
 };
 
-defineExpose({ nextPage, prevPage, goToSection, goToSectionPage, goToChunk: jumpToChunk, getPosition });
+// The sentence's element, for the reader page to paint the spoken word in.
+const chunkElement = (chunkIdx) => chunkFirstEls.get(chunkIdx) || null;
+
+defineExpose({ nextPage, prevPage, goToSection, goToSectionPage, goToChunk: jumpToChunk, getPosition, chunkElement });
 </script>
 
 <style scoped>

@@ -96,7 +96,7 @@ const chooseRatingSource = (source) => {
 .sync-title { font-size: 15px; }
 .sync-percent { flex: none; color: var(--color-text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .sync-track { height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 22%, transparent); }
-.sync-track span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-primary); transition: width 0.25s ease; }
+.sync-track span { display: block; height: 100%; border-radius: inherit; background: var(--color-progress-fill); transition: width 0.25s ease; }
 .sync-detail { overflow: hidden; color: var(--color-text-muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes sync-spin { to { transform: rotate(360deg); } }
 </style>

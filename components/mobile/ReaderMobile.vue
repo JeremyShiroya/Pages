@@ -3290,7 +3290,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-brand-primary) var(--fill, 0%),
+    var(--color-progress-fill) var(--fill, 0%),
     color-mix(in srgb, var(--mobile-reader-muted) 30%, transparent) var(--fill, 0%)
   );
   touch-action: pan-x;
@@ -3303,7 +3303,7 @@ onUnmounted(() => {
   height: 14px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
 }
 
 .listen-controls {
@@ -4222,7 +4222,7 @@ onUnmounted(() => {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.3s ease;
 }
 
@@ -4908,7 +4908,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-brand-primary) var(--fill, 0%),
+    var(--color-progress-fill) var(--fill, 0%),
     color-mix(in srgb, var(--sheet-control-text) 30%, transparent) var(--fill, 0%)
   );
   touch-action: pan-x;
@@ -4921,7 +4921,7 @@ onUnmounted(() => {
   height: 14px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
 }
 
 .speed-btn {

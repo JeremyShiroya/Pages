@@ -39,6 +39,7 @@ public class MainActivity extends BridgeActivity {
         }
         enableEdgeToEdge();
         lockTextZoom();
+        hideScrollBars();
         installRenderProcessGoneHandler();
         // Cold start from the system "Open with" sheet: the web layer isn't
         // loaded yet, so just park the document until JS asks for it.
@@ -101,6 +102,17 @@ public class MainActivity extends BridgeActivity {
     private void lockTextZoom() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         getBridge().getWebView().getSettings().setTextZoom(100);
+    }
+
+    /**
+     * Pages that scroll as a whole get their scroll bar from Android, not from
+     * the page: the WebView draws it as a view, where no stylesheet reaches.
+     * (Lists and sheets that scroll inside a page are covered by main.css.)
+     */
+    private void hideScrollBars() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        getBridge().getWebView().setVerticalScrollBarEnabled(false);
+        getBridge().getWebView().setHorizontalScrollBarEnabled(false);
     }
 
     private void installRenderProcessGoneHandler() {

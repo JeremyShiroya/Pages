@@ -1,3 +1,4 @@
+import { createJsonObjectReader } from './jsonStream'
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts'
 
 // msedge-tts 2.0.5 still dials the retired speech.platform.bing.com endpoint,
@@ -91,6 +92,7 @@ async function synthesizeOnce(options: SynthesizeEdgeSpeechOptions) {
           try {
             const lowerText = options.text.toLowerCase()
             let searchFrom = 0
+            const readMessages = createJsonObjectReader()
 
             const pushBoundary = (meta: any) => {
               const word = meta?.Data?.text?.Text ?? ''
@@ -114,15 +116,14 @@ async function synthesizeOnce(options: SynthesizeEdgeSpeechOptions) {
               // {"Metadata":[{"Type":"WordBoundary","Data":{...}}]}; older
               // versions emitted parsed objects with a lowercase `type`.
               if (Buffer.isBuffer(chunk) || chunk instanceof Uint8Array || typeof chunk === 'string') {
-                let payload: any
-                try {
-                  payload = JSON.parse(Buffer.from(chunk as any).toString())
-                } catch {
-                  continue
-                }
-                const items = Array.isArray(payload?.Metadata) ? payload.Metadata : []
-                for (const meta of items) {
-                  if (meta?.Type === 'WordBoundary') pushBoundary(meta)
+                // Messages that arrive close together come out as ONE chunk.
+                // Parsing a chunk as one message failed then and dropped every
+                // word in it, so highlighting skipped about half the words.
+                for (const payload of readMessages(chunk as any)) {
+                  const items = Array.isArray(payload?.Metadata) ? payload.Metadata : []
+                  for (const meta of items) {
+                    if (meta?.Type === 'WordBoundary') pushBoundary(meta)
+                  }
                 }
               } else if ((chunk as any)?.type === 'WordBoundary') {
                 pushBoundary(chunk)

@@ -657,7 +657,7 @@ const coverFallback = (event, title) => {
   height: 100%;
   min-width: 2px;
   border-radius: inherit;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.3s ease;
 }
 
@@ -685,7 +685,7 @@ const coverFallback = (event, title) => {
   position: absolute;
   inset: 0;
   width: 0%;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   border-radius: inherit;
   transition: width 0.3s ease;
 }

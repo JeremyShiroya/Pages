@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionLabel, calendarCells, changeFrom, monthSpan, pageName, rankPages } from './appInsights'
+import { actionLabel, calendarCells, changeFrom, monthSpan, pageName, rankPages, deviceRows } from './appInsights'
 
 describe('app stats calendar', () => {
   it('shows every day with its rise or drop, across the month edge', () => {
@@ -16,6 +16,24 @@ describe('app stats calendar', () => {
     expect(monthSpan(2028, 1)).toEqual({ from: '2028-02-01', to: '2028-02-29' })
     expect(changeFrom(5, 4)).toEqual({ direction: 'up', text: '+25%' })
     expect(changeFrom(0, 0)).toBeNull()
+  })
+})
+
+describe('app stats devices', () => {
+  const list = [
+    { device_id: 'aaaa1111', mine: false, model: 'Pixel 9', days: 9, last_day: '2026-12-27' },
+    { device_id: 'bbbb2222', mine: false, model: 'samsung SM-A566B', days: 1, last_day: '2026-12-20' },
+    { device_id: 'cccc3333', mine: true, model: 'samsung SM-A566B', days: 20, last_day: '2026-12-27' },
+    { device_id: 'dddd4444', mine: true, model: null, platform: 'web', days: 2, last_day: '2026-12-02' },
+  ]
+  it('puts this device first, then the owner’s, then ones that look like theirs', () => {
+    const rows = deviceRows(list, 'dddd4444')
+    expect(rows.map((row) => row.code)).toEqual(['DDDD', 'CCCC', 'BBBB', 'AAAA'])
+    expect(rows[0]).toMatchObject({ here: true, name: 'Website' })
+    expect(rows.filter((row) => row.maybeMine).map((row) => row.code)).toEqual(['BBBB'])
+  })
+  it('never guesses from devices with no known model', () => {
+    expect(deviceRows([{ device_id: 'a', mine: true, model: null, days: 1 }, { device_id: 'b', mine: false, model: null, days: 1 }]).some((row) => row.maybeMine)).toBe(false)
   })
 })
 

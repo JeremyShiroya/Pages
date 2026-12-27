@@ -86,6 +86,20 @@
         </div>
         <p class="theme-footnote">Changes the icon on your home screen and the launch screen.</p>
       </section>
+
+      <!-- Advanced: parts that can wear a colour of their own. -->
+      <section aria-labelledby="theme-advanced-title">
+        <h2 id="theme-advanced-title" class="theme-section-title">Advanced</h2>
+        <div class="advanced-card">
+          <NuxtLink v-for="part in ACCENT_PARTS" :key="part.id" class="advanced-row" :to="{ path: '/settings/accents', query: { part: part.id } }">
+            <span class="advanced-dot" :class="{ mono: partAccent(part) === 'mono' }" :style="{ background: swatchFor(partAccent(part)) }"></span>
+            <span class="advanced-label">{{ part.label }}</span>
+            <span class="advanced-value">{{ followsApp(part) ? 'Match Accent' : accentLabel(partAccent(part)) }}</span>
+            <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+          </NuxtLink>
+        </div>
+        <p class="theme-footnote">Give these a colour of their own, with a preview of each.</p>
+      </section>
     </main>
 
     <!-- What changing the icon involves, before it happens (same alert card as
@@ -118,7 +132,7 @@
 import { computed, ref } from 'vue'
 import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
 import { effectiveLauncherIcon, usePagesSettings } from '~/composables/usePagesSettings'
-import { ACCENT_SWATCHES, accentLabel } from '~/utils/accentPalette'
+import { ACCENT_PARTS, ACCENT_SWATCHES, accentLabel, isAccentId } from '~/utils/accentPalette'
 import { isNativeCapacitorPlatform } from '~/composables/useNativePlatform'
 import { useToast } from '~/composables/useToast'
 
@@ -134,6 +148,13 @@ const modes = [
 // Swatches show each accent as it will look in the current theme (the dark
 // theme uses brighter shades).
 const accents = ACCENT_SWATCHES
+
+const followsApp = (part) => !isAccentId(settings.value[part.setting])
+const partAccent = (part) => (followsApp(part) ? settings.value.accentColor : settings.value[part.setting])
+const swatchFor = (id) => {
+  const accent = accents.find((item) => item.id === id) || accents[0]
+  return isDark.value ? accent.dark : accent.light
+}
 
 const logoFor = (id) => '/images/logos/' + (id || 'purple') + '.png'
 const followsAccent = computed(() => !settings.value.launcherIcon || settings.value.launcherIcon === 'accent')
@@ -342,6 +363,16 @@ const confirmIcon = () => {
 .icon-img { width: 46px; height: 46px; padding: 2px; border-radius: 14px; transition: box-shadow 0.16s ease, transform 0.16s ease; }
 .icon-option.active .icon-img { box-shadow: 0 0 0 2px var(--color-brand-primary); }
 .icon-option:active .icon-img { transform: scale(0.92); }
+
+/* ── Advanced ── */
+.advanced-card { overflow: hidden; border-radius: var(--settings-radius, 14px); background: var(--color-settings-group); }
+.advanced-row { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 20px; align-items: center; gap: 12px; min-height: 54px; padding: 0 12px 0 var(--settings-row-inset, 16px); color: var(--color-text-primary); text-decoration: none; }
+.advanced-row + .advanced-row::before { position: absolute; top: 0; right: 0; left: calc(var(--settings-row-inset, 16px) + 38px); height: 1px; background: var(--color-border-subtle); content: ""; }
+.advanced-row:active { background: var(--color-surface-hover); }
+.advanced-dot { width: 26px; height: 26px; border-radius: 50%; }
+.advanced-dot.mono { box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.55); }
+.advanced-label { font-size: var(--settings-label-size); }
+.advanced-value, .advanced-row > i { color: var(--color-text-muted); font-size: var(--settings-label-size); }
 
 /* ── Icon alert (the Delete alert's card) ── */
 .icon-alert-layer {

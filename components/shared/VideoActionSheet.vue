@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="vas" appear>
-      <div v-if="video" class="vas-layer">
+      <div v-if="video" class="vas-layer" data-accent-part="modals">
         <button type="button" class="vas-backdrop" aria-label="Close video options" @click="$emit('close')"></button>
         <section class="vas-sheet" role="dialog" aria-modal="true" :aria-label="`Options for ${video.title}`">
           <span class="vas-grabber" aria-hidden="true"></span>

@@ -704,7 +704,7 @@ onMounted(() => {
 .backfill-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.35s ease;
 }
 

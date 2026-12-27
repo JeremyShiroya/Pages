@@ -5,7 +5,7 @@
       <i class="ri-arrow-down-s-line" aria-hidden="true"></i>
     </button>
     <Teleport to="body">
-      <div v-if="open" class="type-overlay" @click.self="open = false" @keydown.esc="open = false">
+      <div v-if="open" class="type-overlay" data-accent-part="modals" @click.self="open = false" @keydown.esc="open = false">
         <div class="type-dialog" role="dialog" aria-modal="true" aria-labelledby="type-dialog-title" tabindex="-1">
           <button type="button" class="type-close" aria-label="Close" @click="open = false"><i class="ri-close-line"></i></button>
           <div class="type-icon"><i class="ri-file-list-3-line"></i></div>

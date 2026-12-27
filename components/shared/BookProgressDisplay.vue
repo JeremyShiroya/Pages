@@ -100,7 +100,7 @@ const percent = computed(() => Math.round(Math.max(0, Math.min(100, Number(props
    is white for Black & White: its black ink vanished on the dark card. */
 .complete-icon,
 .complete-text {
-  color: var(--color-book-complete, var(--color-brand-primary));
+  color: var(--color-book-complete, var(--color-progress-fill));
 }
 
 /* ── Playable pill ─────────────────────────────────────────────────────── */
@@ -168,6 +168,6 @@ const percent = computed(() => Math.round(Math.max(0, Math.min(100, Number(props
 }
 
 .playable.complete .progress-text {
-  color: var(--color-brand-primary);
+  color: var(--color-progress-fill);
 }
 </style>

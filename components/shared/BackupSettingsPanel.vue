@@ -344,7 +344,7 @@ watch(() => prefs.value.lastBackupAt, () => loadVersions())
 .work-progress { display: grid; gap: 8px; }
 .work-label { display: flex; justify-content: space-between; gap: 12px; color: var(--color-text-secondary); font-size: 12.5px; }
 .track { position: relative; height: 6px; overflow: hidden; border-radius: 99px; background: var(--color-border-card); }
-.track span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-primary); transition: width .3s; }
+.track span { display: block; height: 100%; border-radius: inherit; background: var(--color-progress-fill); transition: width .3s; }
 .track span.indeterminate { width: 40%; animation: backup-slide 1.2s ease-in-out infinite; }
 .spin { display: inline-block; animation: backup-spin 1s linear infinite; }
 .sheet-overlay { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: flex-end; background: #0f172a73; }

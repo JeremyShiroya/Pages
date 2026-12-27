@@ -800,7 +800,7 @@ watch(seriesBooks, async (books) => {
 .sweep-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.25s ease;
 }
 

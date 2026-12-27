@@ -1958,12 +1958,12 @@ onUnmounted(() => {
 
 .progress-complete-icon {
   font-size: 1.1rem;
-  color: var(--color-brand-primary);
+  color: var(--color-progress-fill);
 }
 
 .progress-complete-text {
   font-size: 0.82rem;
-  color: var(--color-brand-primary);
+  color: var(--color-progress-fill);
   font-weight: 500;
 }
 

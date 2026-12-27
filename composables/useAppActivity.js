@@ -151,14 +151,25 @@ async function readAsOwner(call) {
 
 export const fetchAppStats = () => readAsOwner((supabase) => supabase.rpc('app_stats'))
 
-// Everything about one stretch of days ('YYYY-MM-DD', both included).
-export async function fetchAppInsights(from, to) {
+const readUpdated = async (call) => {
   try {
-    return await readAsOwner((supabase) => supabase.rpc('app_insights', { p_from: from, p_to: to }))
+    return await readAsOwner(call)
   } catch (error) {
     if (error.code === 'PGRST202') {
-      throw new Error('The database has not been updated for detailed stats yet (supabase/migrations/20261227000000_app_usage_insights.sql).')
+      throw new Error('The database has not been updated for this page yet (supabase/migrations/20261227120000_app_own_devices.sql).')
     }
     throw error
   }
 }
+
+// Everything about one stretch of days ('YYYY-MM-DD', both included), for
+// 'others' (without the owner's devices), 'mine' (only those) or 'all'.
+export const fetchAppInsights = (from, to, scope = 'all') => (
+  readUpdated((supabase) => supabase.rpc('app_insights', { p_from: from, p_to: to, p_scope: scope }))
+)
+
+// Every device that checked in, and whether it counts as the owner's.
+export const fetchAppDevices = () => readUpdated((supabase) => supabase.rpc('app_devices'))
+export const setOwnDevice = (id, mine) => (
+  readUpdated((supabase) => supabase.rpc('app_set_own_device', { p_device: id, p_mine: mine }))
+)

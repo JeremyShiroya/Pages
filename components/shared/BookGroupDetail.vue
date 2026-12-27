@@ -818,12 +818,12 @@ const getDetailStackStyle = (index, total = 3) => {
 }
 
 .progress-complete-icon {
-  color: var(--color-brand-primary);
+  color: var(--color-progress-fill);
   font-size: 1.1rem;
 }
 
 .progress-complete-text {
-  color: var(--color-brand-primary);
+  color: var(--color-progress-fill);
   font-size: 0.82rem;
   font-weight: 500;
 }

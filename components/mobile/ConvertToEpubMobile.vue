@@ -697,7 +697,7 @@ button.cv-row:disabled { opacity: 0.55; cursor: default; }
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.3s ease;
 }
 

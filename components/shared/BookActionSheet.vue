@@ -1,8 +1,8 @@
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="inline">
     <Transition name="bas" appear>
-      <div v-if="open" class="bas-layer" @keydown.esc="close">
-        <button type="button" class="bas-backdrop" aria-label="Close book options" @click="close"></button>
+      <div v-if="open" class="bas-layer" :class="{ inline }" data-accent-part="modals" @keydown.esc="close">
+        <button v-if="!inline" type="button" class="bas-backdrop" aria-label="Close book options" @click="close"></button>
 
         <section
           ref="sheetRef"
@@ -85,6 +85,8 @@ const props = defineProps({
   shareable: { type: Boolean, default: true },
   // The book detail page offers an accent of its own for all book pages.
   accentOption: { type: Boolean, default: false },
+  // Drawn in place, as the preview on Theme → Advanced.
+  inline: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'action', 'cover-error'])
 
@@ -189,7 +191,7 @@ const onTouchEnd = () => {
 
 const onKey = (event) => { if (event.key === 'Escape') close() }
 watch(() => props.open, (open) => {
-  if (open) {
+  if (open && !props.inline) {
     document.addEventListener('keydown', onKey)
     nextTick(() => sheetRef.value?.querySelector('.bas-item')?.focus({ preventScroll: true }))
   } else {
@@ -233,6 +235,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   --bas-tile-bg: rgba(255, 255, 255, 0.07);
   --bas-destructive: #ff453a;
 }
+
+.bas-layer.inline { position: static; z-index: auto; }
+.inline .bas-sheet { max-height: none; }
 
 .bas-backdrop {
   position: absolute;

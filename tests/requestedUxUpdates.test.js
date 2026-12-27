@@ -114,7 +114,7 @@ describe('requested mobile UX updates', () => {
 
   test('completed book cards keep an accent check, white in Black & White, and a white percentage', () => {
     const card = read('components/shared/LibraryBookCard.vue')
-    expect(read('components/shared/BookProgressDisplay.vue')).toContain('color: var(--color-book-complete, var(--color-brand-primary))')
+    expect(read('components/shared/BookProgressDisplay.vue')).toContain('color: var(--color-book-complete, var(--color-progress-fill))')
     expect(card).toContain('--color-book-complete: var(--color-book-progress)')
     expect(card).toMatch(/\.card-progress :deep\(\.complete-text\)\s*\{[^}]*color:\s*var\(--color-text-on-image-primary\)/s)
   })

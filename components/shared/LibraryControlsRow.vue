@@ -14,7 +14,7 @@
           <i class="ri-arrow-down-s-line dropdown-arrow" :class="{ rotated: filterOpen }"></i>
         </button>
 
-        <div v-show="filterOpen" class="dropdown-menu filter-panel">
+        <div v-show="filterOpen" class="dropdown-menu filter-panel" data-accent-part="filter">
           <div v-for="section in resolvedSections" :key="section.key" class="sfp-section">
             <div class="sfp-section-header">
               <i :class="section.icon"></i>

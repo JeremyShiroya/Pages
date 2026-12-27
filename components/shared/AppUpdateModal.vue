@@ -296,7 +296,7 @@ const UpdateAction = defineComponent({
 .ua-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--color-brand-primary);
+  background: var(--color-progress-fill);
   transition: width 0.2s ease;
 }
 

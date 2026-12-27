@@ -5,7 +5,7 @@
        back to the book's own cover, and last, apart and red, take it away. -->
   <Teleport to="body">
     <Transition name="cas" appear>
-      <div v-if="visible && mode === 'choice'" class="cas-layer">
+      <div v-if="visible && mode === 'choice'" class="cas-layer" data-accent-part="modals">
         <button type="button" class="cas-backdrop" aria-label="Close cover options" @click="$emit('close')"></button>
         <section
           ref="sheetRef"
@@ -63,7 +63,7 @@
     @change="onPhoto"
   />
 
-  <div v-if="visible && mode === 'picker'" class="cover-modal-overlay" @click="$emit('close')">
+  <div v-if="visible && mode === 'picker'" class="cover-modal-overlay" data-accent-part="modals" @click="$emit('close')">
     <div class="cover-modal search-dialog-glass" @click.stop>
       <div class="cover-modal-header">
         <div>

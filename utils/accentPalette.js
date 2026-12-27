@@ -76,3 +76,44 @@ export const accentScopeVars = (id, dark) => {
     '--color-progress-ink': mono ? '#000000' : onBrand,
   }
 }
+
+// Settings → Theme → Advanced: parts of the app that can wear an accent of
+// their own. 'accent' (or nothing) follows the app's.
+export const ACCENT_PARTS = Object.freeze([
+  { id: 'modals', setting: 'modalAccent', label: 'Book Modals' },
+  { id: 'progress', setting: 'progressAccent', label: 'Progress Bars' },
+  { id: 'filter', setting: 'filterAccent', label: 'Filter Modal' },
+])
+
+const block = (selector, vars) => `${selector}{${Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(';')}}`
+
+// The stylesheet that recolours those parts. Modals and the filter sheet carry
+// data-accent-part; progress bars all read two variables. Empty when every part
+// follows the app, so nothing is overridden.
+export const accentPartsCss = (settings, dark) => {
+  const css = []
+  for (const part of ['modals', 'filter']) {
+    const id = settings?.[ACCENT_PARTS.find((item) => item.id === part).setting]
+    if (isAccentId(id)) css.push(block(`[data-accent-part="${part}"]`, accentScopeVars(id, dark)))
+  }
+  const progress = settings?.progressAccent
+  if (isAccentId(progress)) {
+    const vars = accentScopeVars(progress, dark)
+    const solid = accentSolid(progress, dark)
+    // Repeated so it outranks the Black & White rules in main.css.
+    const root = 'html' + '[data-progress-accent]'.repeat(4)
+    css.push(block(root, {
+      '--color-book-progress': vars['--color-book-progress'],
+      '--color-progress-fill': solid,
+      '--color-progress-ink': vars['--color-progress-ink'],
+    }))
+    // On a book page white would vanish in the light theme, so there Black &
+    // White fills in ink. A book with a colour of its own keeps it.
+    const inkFill = progress === 'mono' && !dark
+    css.push(block(`${root} .book-detail-page:not(.own-accent)`, {
+      '--detail-progress-fill': inkFill ? solid : vars['--color-book-progress'],
+      '--color-progress-ink': inkFill ? '#ffffff' : vars['--color-progress-ink'],
+    }))
+  }
+  return css.join('\n')
+}

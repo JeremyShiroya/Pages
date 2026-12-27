@@ -78,6 +78,7 @@ const PAGE_NAMES = {
   '/streak': 'Streak calendar',
   '/welcome': 'Welcome',
   '/settings': 'Settings',
+  '/settings/accents': 'Settings: Theme, advanced',
   '/unknown': 'Unknown screen',
 }
 
@@ -113,6 +114,21 @@ export function rankPages(pages = [], sort = 'opens') {
     // A screen with no crashes has no place in a list of crashing ones.
     .filter((row) => (sort === 'crashes' ? row.crashes > 0 : sort === 'load_ms' ? row.load_ms > 0 : true))
     .sort((a, b) => by(a, b) || a.name.localeCompare(b.name))
+}
+
+// The device list: this phone first, then the owner's, then the rest. A phone
+// of the same model as one of the owner's is pointed out, because a test build
+// is a device of its own and may never have been signed in.
+export function deviceRows(devices = [], thisDevice = '') {
+  const ownModels = new Set(devices.filter((device) => device.mine && device.model).map((device) => device.model))
+  return devices.map((device) => ({
+    ...device,
+    here: Boolean(thisDevice) && device.device_id === thisDevice,
+    name: device.model || (device.platform === 'web' ? 'Website' : 'Android phone'),
+    code: String(device.device_id).slice(0, 4).toUpperCase(),
+    maybeMine: !device.mine && ownModels.has(device.model),
+  })).sort((a, b) => (b.here - a.here) || (b.mine - a.mine) || (b.maybeMine - a.maybeMine)
+    || String(b.last_day).localeCompare(String(a.last_day)) || b.days - a.days)
 }
 
 export const CRASH_KINDS = {

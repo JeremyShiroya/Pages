@@ -1,8 +1,8 @@
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="inline">
     <Transition name="lfs" appear>
-      <div v-if="open" class="lfs-layer">
-        <button type="button" class="lfs-backdrop" aria-label="Close filters" @click="$emit('close')"></button>
+      <div v-if="open" class="lfs-layer" :class="{ inline }" data-accent-part="filter">
+        <button v-if="!inline" type="button" class="lfs-backdrop" aria-label="Close filters" @click="$emit('close')"></button>
 
         <section
           ref="sheetRef"
@@ -68,6 +68,8 @@ const props = defineProps({
   sortBy: { type: String, default: 'name' },
   sortDirection: { type: String, default: 'asc' },
   active: { type: Boolean, default: false },
+  // Drawn in place, as the preview on Theme → Advanced.
+  inline: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'reset', 'document-type', 'format', 'sort'])
 
@@ -140,7 +142,7 @@ const onTouchEnd = () => {
 
 const onKey = (event) => { if (event.key === 'Escape') emit('close') }
 watch(() => props.open, (open) => {
-  if (open) document.addEventListener('keydown', onKey)
+  if (open && !props.inline) document.addEventListener('keydown', onKey)
   else document.removeEventListener('keydown', onKey)
 }, { immediate: true })
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
@@ -175,6 +177,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   --lfs-line: rgba(84, 84, 88, 0.55);
   --lfs-press: rgba(255, 255, 255, 0.08);
 }
+
+.lfs-layer.inline { position: static; z-index: auto; }
+.inline .lfs-sheet { max-height: none; }
 
 .lfs-backdrop {
   position: absolute;

@@ -1,4 +1,5 @@
 import { readonly, ref } from 'vue'
+import { accentPartsCss, isAccentId } from '~/utils/accentPalette'
 
 export const PAGES_SETTINGS_KEY = 'bookish:settings'
 
@@ -10,6 +11,9 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   highlightColor: 'accent',        // reading highlights: 'accent' (follow accentColor) or an accent id
   launcherIcon: 'accent',          // home-screen launcher icon only: 'accent' or an accent id
   navAccent: 'accent',             // bottom navigation colour: 'accent' or an accent id
+  modalAccent: 'accent',           // sheets and alerts about a book: 'accent' or an accent id
+  progressAccent: 'accent',        // progress bars: 'accent' or an accent id
+  filterAccent: 'accent',          // the Filter & Sort sheet: 'accent' or an accent id
   bookDetailAccent: 'accent',      // LEGACY (1.3.15–1.4.0), no longer read: book pages follow accentColor unless the book has its own detailAccent
   readerZoom: 1.0,
   libraryView: 'table',
@@ -238,6 +242,15 @@ export function normalizePagesSettings(value) {
     bookDetailAccent: ACCENT_COLOR_OPTIONS.includes(source.bookDetailAccent)
       ? source.bookDetailAccent
       : DEFAULT_PAGES_SETTINGS.bookDetailAccent,
+    modalAccent: ACCENT_COLOR_OPTIONS.includes(source.modalAccent)
+      ? source.modalAccent
+      : DEFAULT_PAGES_SETTINGS.modalAccent,
+    progressAccent: ACCENT_COLOR_OPTIONS.includes(source.progressAccent)
+      ? source.progressAccent
+      : DEFAULT_PAGES_SETTINGS.progressAccent,
+    filterAccent: ACCENT_COLOR_OPTIONS.includes(source.filterAccent)
+      ? source.filterAccent
+      : DEFAULT_PAGES_SETTINGS.filterAccent,
     navAccent: ACCENT_COLOR_OPTIONS.includes(source.navAccent)
       ? source.navAccent
       : DEFAULT_PAGES_SETTINGS.navAccent,
@@ -581,14 +594,33 @@ const resolveThemeMode = (value) => (value.themeMode === 'system'
   ? { ...value, readerTheme: systemPrefersDark() ? 'dark' : 'light' }
   : { ...value, readerTheme: value.themeMode === 'dark' ? 'dark' : 'light' })
 
-const applyCurrentTheme = () => applyPagesTheme(
-  settingsState.value.readerTheme,
-  settingsState.value.appBackground,
-  settingsState.value.darkAppBackground,
-  settingsState.value.accentColor,
-  settingsState.value.highlightColor,
-  settingsState.value.navAccent,
-)
+// Accents of single parts (Theme → Advanced) live in one small stylesheet.
+export function applyAccentParts(settings) {
+  if (typeof document === 'undefined') return
+  if (isAccentId(settings.progressAccent)) document.documentElement.dataset.progressAccent = settings.progressAccent
+  else delete document.documentElement.dataset.progressAccent
+  const css = accentPartsCss(settings, settings.readerTheme === 'dark')
+  let sheet = document.getElementById('pages-accent-parts')
+  if (!css) { sheet?.remove(); return }
+  if (!sheet) {
+    sheet = document.createElement('style')
+    sheet.id = 'pages-accent-parts'
+    document.head.appendChild(sheet)
+  }
+  sheet.textContent = css
+}
+
+const applyCurrentTheme = () => {
+  applyAccentParts(settingsState.value)
+  applyPagesTheme(
+    settingsState.value.readerTheme,
+    settingsState.value.appBackground,
+    settingsState.value.darkAppBackground,
+    settingsState.value.accentColor,
+    settingsState.value.highlightColor,
+    settingsState.value.navAccent,
+  )
+}
 
 let systemThemeWatched = false
 const watchSystemTheme = () => {

@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1798364357.9342363,
-    "seen": 1798366706.253466,
+    "mtime": 1798367513.4098947,
+    "seen": 1798367771.8106549,
     "ast_hash": "a3f5186283b43c363a376a7b27dc2224",
     "semantic_hash": ""
   },
@@ -84,8 +84,8 @@
     "semantic_hash": ""
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1798364357.9332361,
-    "seen": 1798366706.2690597,
+    "mtime": 1798367513.4048958,
+    "seen": 1798367771.823238,
     "ast_hash": "b4d9264dcc0a0263b7dc995cd6fed430",
     "semantic_hash": ""
   },
@@ -228,9 +228,9 @@
     "semantic_hash": "b1ea933a896e0ec17f08f7b3b3c54e10"
   },
   "components/mobile/ReaderMobile.vue": {
-    "mtime": 1798366505.4166067,
-    "seen": 1798366706.3053331,
-    "ast_hash": "dfefa6012630e6482baaa503c1a49306",
+    "mtime": 1798367175.522588,
+    "seen": 1798367333.2982183,
+    "ast_hash": "1ca9b3366be36b90d4f83ac43898ac03",
     "semantic_hash": ""
   },
   "components/mobile/ReaderNoteEditor.vue": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797863520.7382903,
-    "seen": 1797863708.269532,
-    "ast_hash": "9160c937639ddf65a4e1a030e2c410fe",
+    "mtime": 1798367738.3736796,
+    "seen": 1798367772.0061183,
+    "ast_hash": "e86cb567ea773b708670fd1fcfc1af4b",
     "semantic_hash": ""
   },
   "pages/add.vue": {
@@ -2737,20 +2737,20 @@
   },
   "server/database/migrations/0000_add-pages-column.sql": {
     "mtime": 1778139591.9198406,
-    "seen": 1797863739.4111483,
-    "ast_hash": "",
+    "seen": 1798367480.065714,
+    "ast_hash": "fae8f00f3932a1e5e3f11be8ea24f3ea",
     "semantic_hash": ""
   },
   "server/database/migrations/0001_naive_stark_industries.sql": {
     "mtime": 1778224044.757941,
-    "seen": 1797863739.4111545,
-    "ast_hash": "",
+    "seen": 1798367480.0657227,
+    "ast_hash": "bcb6d05640ed56e698637c15d100f6e7",
     "semantic_hash": ""
   },
   "server/database/migrations/0002_drop_content_column.sql": {
     "mtime": 1778991194.1574428,
-    "seen": 1797863739.4111602,
-    "ast_hash": "",
+    "seen": 1798367480.0657287,
+    "ast_hash": "812224c49041ad46b8e8d1e772855b69",
     "semantic_hash": ""
   },
   "components/shared/BookProgressDisplay.vue": {
@@ -5497,8 +5497,8 @@
   },
   "supabase/migrations/20261124000000_cloud_backups.sql": {
     "mtime": 1795508661.807664,
-    "seen": 1797863739.411533,
-    "ast_hash": "",
+    "seen": 1798367480.1076887,
+    "ast_hash": "64e3d55245b328262131ef027e35fc55",
     "semantic_hash": ""
   },
   ".github/workflows/supabase-keepalive.yml": {
@@ -5587,14 +5587,14 @@
   },
   "supabase/migrations/20261124010000_keepalive.sql": {
     "mtime": 1795511034.2257404,
-    "seen": 1797863739.4115386,
-    "ast_hash": "",
+    "seen": 1798367480.107694,
+    "ast_hash": "2e3d4e51915a0e44588770eff351e720",
     "semantic_hash": ""
   },
   "supabase/migrations/20261124020000_backup_asset_refs.sql": {
     "mtime": 1795514704.8371067,
-    "seen": 1797863739.4115436,
-    "ast_hash": "",
+    "seen": 1798367480.1076977,
+    "ast_hash": "2a5819f6cb2121230bfbb9ed8431feff",
     "semantic_hash": ""
   },
   "utils/backupLocalData.js": {
@@ -7363,14 +7363,14 @@
   },
   "supabase/migrations/20261130000000_app_activity_stats.sql": {
     "mtime": 1796050216.8465436,
-    "seen": 1797863739.4115486,
-    "ast_hash": "",
+    "seen": 1798367480.107702,
+    "ast_hash": "2c68256cf36a2b61c15e75a1038059a1",
     "semantic_hash": ""
   },
   "supabase/migrations/20261201000000_app_stats_admin_only.sql": {
     "mtime": 1796118177.516076,
-    "seen": 1797863739.4115539,
-    "ast_hash": "",
+    "seen": 1798367480.1077054,
+    "ast_hash": "32bdbf2f9f8bcf0527d595f19352705e",
     "semantic_hash": ""
   },
   "components/shared/WebViewUpdatePrompt.vue": {
@@ -7681,8 +7681,8 @@
   },
   "supabase/migrations/20261202000000_app_activity_stable_device.sql": {
     "mtime": 1796232299.3846781,
-    "seen": 1797863739.411559,
-    "ast_hash": "",
+    "seen": 1798367480.1077104,
+    "ast_hash": "ec8f7cb2582409263c1be93d48daa3fa",
     "semantic_hash": ""
   },
   "components/mobile/ConvertToEpubMobile.vue": {

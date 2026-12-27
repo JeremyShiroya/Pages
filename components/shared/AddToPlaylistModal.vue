@@ -1,5 +1,5 @@
 <template>
-  <div class="playlist-overlay" role="presentation" @click="emit('close')">
+  <div class="playlist-overlay" data-accent-part="modals" role="presentation" @click="emit('close')">
     <section
       class="playlist-sheet"
       role="dialog"

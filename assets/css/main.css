@@ -217,6 +217,9 @@
   --color-nav-indicator: color-mix(in srgb, var(--color-nav-accent) 22%, transparent);
   /* Book progress bars (cards, Continue Reading, book page). */
   --color-book-progress: var(--color-brand-primary);
+  /* Every other progress bar, and the finished check: always a solid ink that
+     shows on a plain page (the one above is white in Black & White). */
+  --color-progress-fill: var(--color-brand-primary);
   /* The round play button on Continue Reading while playing. */
   --color-play-fill: var(--color-brand-primary);
   --color-play-ink: var(--color-text-on-brand);

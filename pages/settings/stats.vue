@@ -3,6 +3,9 @@
     <MobileSettingsNav title="App stats" back-to="/settings" aria-label="Settings navigation" />
 
     <div class="stats-body">
+      <!-- Whose devices: everyone else first, since the owner's own testing
+           hides how people really use the app. -->
+      <SegmentTabs v-model="who" :options="AUDIENCES" label="Whose devices" />
       <SegmentTabs v-model="scope" :options="SCOPES" label="Period" />
 
       <div v-if="scope === 'month'" class="period">
@@ -68,7 +71,7 @@
         </section>
         <p v-if="scope === 'month'" class="caption">Arrows compare with {{ chosenDay ? 'the day before' : 'the same number of days before' }}.</p>
 
-        <p v-if="!detailed" class="notice">Screens, taps and crashes appear here once devices are on a version of Pages that reports them.</p>
+        <p v-if="!detailed" class="notice">{{ who === 'others' ? 'None of these devices has a version of Pages that reports screens, taps and crashes yet. They appear here as people update to 1.4.3 or later.' : 'Screens, taps and crashes appear here once devices are on a version of Pages that reports them.' }}</p>
 
         <section v-if="shown.pages.length" class="card" aria-label="Screens">
           <h3>Screens</h3>
@@ -125,6 +128,23 @@
           <RankedBars :rows="group.rows" />
         </section>
 
+        <section v-if="devices.length" class="card" aria-label="Devices">
+          <h3>Devices<small>{{ count(ownCount) }} of {{ count(devices.length) }} yours</small></h3>
+          <p class="devices-hint">Turn on the ones you use. Phones you signed in on are already on; a test build counts as a device of its own.</p>
+          <ul class="devices">
+            <li v-for="device in shownDevices" :key="device.device_id">
+              <label :for="`device-${device.device_id}`">
+                {{ device.name }} <span class="code">{{ device.code }}</span>
+                <b v-if="device.here">This device</b><b v-else-if="device.maybeMine">Same model as yours</b>
+                <small>{{ [device.os, device.version].filter(Boolean).join(' · ') }}{{ device.os || device.version ? ' · ' : '' }}{{ plural(device.days, 'day') }}, last {{ shortDay(device.last_day) }}</small>
+              </label>
+              <input :id="`device-${device.device_id}`" type="checkbox" class="device-switch" role="switch" :checked="device.mine" :disabled="saving === device.device_id" @change="markDevice(device, $event)" />
+            </li>
+          </ul>
+          <button v-if="devices.length > DEVICE_LIMIT" type="button" class="pill more" @click="allDevices = !allDevices">{{ allDevices ? 'Show fewer' : `Show all ${devices.length} devices` }}</button>
+        </section>
+        <p v-if="deviceError" class="notice">{{ deviceError }}</p>
+
         <section class="card" aria-label="All time">
           <h3>All time</h3>
           <dl class="facts">
@@ -151,13 +171,15 @@ import { computed, onMounted, ref, watch } from 'vue'
 import MobileSettingsNav from '~/components/mobile/MobileSettingsNav.vue'
 import RankedBars from '~/components/shared/analytics/RankedBars.vue'
 import SegmentTabs from '~/components/shared/analytics/SegmentTabs.vue'
-import { fetchAppInsights, recordAppActivity, utcDay } from '~/composables/useAppActivity'
+import { fetchAppDevices, fetchAppInsights, recordAppActivity, resolveDeviceId, setOwnDevice, utcDay } from '~/composables/useAppActivity'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { flushUsage } from '~/composables/useUsageTracker'
 import { clockDuration } from '~/utils/analyticsFormat'
-import { actionLabel, CALENDAR_MEASURES, calendarCells, changeFrom, CRASH_KINDS, monthSpan, PAGE_SORTS, pageName, rankPages } from '~/utils/appInsights'
+import { actionLabel, CALENDAR_MEASURES, calendarCells, changeFrom, CRASH_KINDS, deviceRows, monthSpan, PAGE_SORTS, pageName, rankPages } from '~/utils/appInsights'
 
 const SCOPES = [{ id: 'month', label: 'By month' }, { id: 'all', label: 'Last 12 months' }]
+const AUDIENCES = [{ id: 'others', label: 'Everyone else' }, { id: 'mine', label: 'My devices' }, { id: 'all', label: 'All' }]
+const DEVICE_LIMIT = 8
 const ARROWS = { up: 'ri-arrow-up-line', down: 'ri-arrow-down-line', level: 'ri-equal-line' }
 const PAGE_LIMIT = 8
 
@@ -167,6 +189,7 @@ const appVersion = String(useRuntimeConfig().public.appVersion || '')
 
 const today = ref(utcDay())
 const scope = ref('month')
+const who = ref('others')
 const year = ref(Number(today.value.slice(0, 4)))
 const month = ref(Number(today.value.slice(5, 7)) - 1)
 const measure = ref('devices')
@@ -209,6 +232,41 @@ const shortTime = (seconds) => {
 }
 // More crashes is the one rise that is bad news.
 const changeTone = (value, lessIsBetter = measure.value === 'crashes') => ((value > 0) === !lessIsBetter ? 'good' : 'poor')
+
+// ── Which devices are the owner's ──
+const deviceList = ref([])
+const deviceError = ref('')
+const thisDevice = ref('')
+const allDevices = ref(false)
+const saving = ref('')
+const devices = computed(() => deviceRows(deviceList.value, thisDevice.value))
+const shownDevices = computed(() => devices.value.slice(0, allDevices.value ? undefined : DEVICE_LIMIT))
+const ownCount = computed(() => devices.value.filter((device) => device.mine).length)
+const shortDay = (key) => localDate(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const loadDevices = async () => {
+  try {
+    deviceList.value = await fetchAppDevices() || []
+    deviceError.value = ''
+  } catch (err) {
+    // The totals above say why when nothing at all can be loaded.
+    if (period.value) deviceError.value = err?.message || 'Could not load the device list.'
+  }
+}
+const markDevice = async (device, event) => {
+  const mine = event.target.checked
+  saving.value = device.device_id
+  try {
+    await setOwnDevice(device.device_id, mine)
+    deviceList.value = deviceList.value.map((item) => (item.device_id === device.device_id ? { ...item, mine } : item))
+    deviceError.value = ''
+    if (who.value !== 'all') refreshAll()
+  } catch (err) {
+    event.target.checked = !mine
+    deviceError.value = navigator.onLine === false ? 'You are offline, so that was not saved.' : (err?.message || 'That was not saved. Try again.')
+  } finally {
+    saving.value = ''
+  }
+}
 
 const focusLabel = computed(() => (chosenDay.value ? dayLabel(chosenDay.value) : scope.value === 'month' ? monthLabel.value : 'Last 12 months'))
 
@@ -288,7 +346,7 @@ const request = async (from, to, apply) => {
   loading.value = true
   error.value = ''
   try {
-    const data = await fetchAppInsights(from, to)
+    const data = await fetchAppInsights(from, to, who.value)
     if (mine === run) apply(data)
   } catch (err) {
     if (mine !== run) return
@@ -304,15 +362,21 @@ const loadPeriod = () => {
   const to = span.to > today.value ? today.value : span.to
   return request(span.from, to, (data) => { period.value = data })
 }
-const load = async () => {
+// The month (its calendar) and, when a day is open, that day.
+const loadDay = () => request(chosenDay.value, chosenDay.value, (data) => { dayDetail.value = data })
+const refreshAll = async () => {
   today.value = utcDay()
-  if (chosenDay.value) return request(chosenDay.value, chosenDay.value, (data) => { dayDetail.value = data })
-  return loadPeriod()
+  await loadPeriod()
+  if (chosenDay.value && period.value) await loadDay()
+}
+const load = async () => {
+  await refreshAll()
+  await loadDevices()
 }
 const chooseDay = (key) => {
   chosenDay.value = chosenDay.value === key ? '' : key
   dayDetail.value = null
-  if (chosenDay.value) load()
+  if (chosenDay.value) loadDay()
   else { run += 1; loading.value = false; error.value = '' }
 }
 const moveMonth = (by) => {
@@ -320,6 +384,12 @@ const moveMonth = (by) => {
   year.value = date.getFullYear()
   month.value = date.getMonth()
 }
+watch(who, () => {
+  openPage.value = ''
+  dayDetail.value = null
+  period.value = null
+  refreshAll()
+})
 watch([scope, year, month], () => {
   chosenDay.value = ''
   dayDetail.value = null
@@ -332,6 +402,7 @@ onMounted(async () => {
     router.replace('/settings')
     return
   }
+  resolveDeviceId().then(({ id }) => { thisDevice.value = id || '' }).catch(() => {})
   // This device's own numbers first, so the totals include them.
   await recordAppActivity({ appVersion })
   if (settings.value.shareUsage !== false) await flushUsage({ appVersion })
@@ -388,6 +459,21 @@ onMounted(async () => {
 .facts > div:last-child { padding-bottom: 0; }
 .facts dt { color: var(--color-text-muted); }
 .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.devices-hint { margin: -6px 0 6px; color: var(--color-text-muted); font-size: .84rem; line-height: 1.4; }
+.devices { margin: 0; padding: 0; list-style: none; }
+.devices li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.devices li + li { border-top: 1px solid var(--color-border-subtle); }
+.devices li:last-child { padding-bottom: 0; }
+.devices label { flex: 1; min-width: 0; font-size: .94rem; overflow-wrap: anywhere; cursor: pointer; }
+.devices .code { color: var(--color-text-muted); font-size: .76rem; letter-spacing: .04em; }
+.devices b { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 14%, transparent); color: var(--color-text-secondary); font-size: .72rem; }
+.devices small { display: block; margin-top: 2px; color: var(--color-text-muted); font-size: .78rem; }
+.device-switch { position: relative; flex: none; width: var(--settings-switch-width, 51px); height: var(--settings-switch-height, 31px); margin: 0; appearance: none; -webkit-appearance: none; border-radius: 999px; background: color-mix(in srgb, var(--color-text-muted) 35%, transparent); cursor: pointer; transition: background .2s ease; }
+.device-switch::after { position: absolute; top: 2px; left: 2px; width: var(--settings-switch-knob, 27px); height: var(--settings-switch-knob, 27px); border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(15, 23, 42, .25); transition: transform .2s ease; content: ""; }
+.device-switch:checked { background: var(--color-switch-on); }
+.device-switch:checked::after { background: var(--color-switch-knob-on); transform: translateX(calc(var(--settings-switch-width, 51px) - var(--settings-switch-knob, 27px) - 4px)); }
+.device-switch:disabled { opacity: .5; }
 
 .crash + .crash { border-top: 1px solid var(--color-border-subtle); }
 .crash summary { display: grid; gap: 3px; padding: 11px 0; list-style: none; cursor: pointer; }
