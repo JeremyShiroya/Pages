@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T10:36:14.603634+00:00",
+  "generated_at": "2027-01-01T01:15:56.414605+00:00",
   "nodes": {
     "capacitor_config": {
       "code_fingerprint": "0c658b029deb5e8d47a8f58de8d83ec2ad7a80c3ca3d23fabe2d3319266f34bc",
@@ -12,13 +12,13 @@
           "q": "is electron the best for this project? for performance and speed without eating resources?"
         }
       ],
-      "score": 0.086469209,
+      "score": 0.077730985,
       "source_file": "capacitor.config.ts",
       "status": "tentative",
       "uses": 1
     },
     "components_mobile_preferencesmobile": {
-      "code_fingerprint": "4e0743889303bf5a9087efe1c6da80e6de1f03711faaee9a83f2700dd76cde7e",
+      "code_fingerprint": "7647d7251340fe7d1a007c654ded004a13084794b000e15365c9e522e342c935",
       "label": "PreferencesMobile.vue",
       "last": "2026-09-15T10:56:20.844599+00:00",
       "provenance": [
@@ -33,13 +33,13 @@
           "q": "Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default"
         }
       ],
-      "score": 0.185155624,
+      "score": 0.166444556,
       "source_file": "components/mobile/PreferencesMobile.vue",
       "status": "preferred",
       "uses": 2
     },
     "components_shared_bookprogressdisplay": {
-      "code_fingerprint": "b1063096794272847ce297a2b92a1a1b03d60b41ed5c9485a28c977bf2b3af5f",
+      "code_fingerprint": "b17142aa587f1d27e2ad694ea9af8056c6fd22c885e8d1d9a6f29a80183ec2c5",
       "label": "BookProgressDisplay.vue",
       "last": "2026-09-15T10:56:20.844599+00:00",
       "provenance": [
@@ -54,7 +54,7 @@
           "q": "Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default"
         }
       ],
-      "score": 0.185155624,
+      "score": 0.166444556,
       "source_file": "components/shared/BookProgressDisplay.vue",
       "status": "preferred",
       "uses": 2
@@ -75,13 +75,13 @@
           "q": "Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default"
         }
       ],
-      "score": 0.185155624,
+      "score": 0.166444556,
       "source_file": "components/shared/BookRatingDisplay.vue",
       "status": "preferred",
       "uses": 2
     },
     "components_shared_librarybookcard": {
-      "code_fingerprint": "b8854be1c25ef53a53521bf511851636fd16a3015bb227539f874c89bb78df44",
+      "code_fingerprint": "d0443ee02e52e6252f5133419a8fc4a8a466b25d7cb60b439175d0177cb353c4",
       "label": "LibraryBookCard.vue",
       "last": "2026-09-15T10:56:20.844599+00:00",
       "provenance": [
@@ -91,7 +91,7 @@
           "q": "Fix the progress ring fidelity, restore provider icon plus stars plus plain rating on book cards, and improve the Preferences ratings UI"
         }
       ],
-      "score": 0.092598462,
+      "score": 0.083240841,
       "source_file": "components/shared/LibraryBookCard.vue",
       "status": "tentative",
       "uses": 1
@@ -112,7 +112,7 @@
           "q": "is electron the best for this project? for performance and speed without eating resources?"
         }
       ],
-      "score": 0.172946301,
+      "score": 0.155469058,
       "source_file": "composables/tts/desktopTtsDriver.test.js",
       "status": "preferred",
       "uses": 2
@@ -128,7 +128,7 @@
           "q": "every time i try to play a book in horizintal for tablet, it says tts failed check your connection, find the problem and fix"
         }
       ],
-      "score": 0.084599894,
+      "score": 0.076050576,
       "source_file": "composables/tts/mobileTtsDriver.js",
       "status": "tentative",
       "uses": 1
@@ -144,7 +144,7 @@
           "q": "every time i try to play a book in horizintal for tablet, it says tts failed check your connection, find the problem and fix"
         }
       ],
-      "score": 0.084599894,
+      "score": 0.076050576,
       "source_file": "composables/tts/mobileTtsDriver.js",
       "status": "tentative",
       "uses": 1
@@ -165,7 +165,7 @@
           "q": "is electron the best for this project? for performance and speed without eating resources?"
         }
       ],
-      "score": 0.172946301,
+      "score": 0.155469058,
       "source_file": "composables/tts/nativeSpeech.js",
       "status": "preferred",
       "uses": 2
@@ -181,7 +181,7 @@
           "q": "will it function/behave like an actual desktop app and not just a mock?"
         }
       ],
-      "score": 0.086477092,
+      "score": 0.077738072,
       "source_file": "composables/useDeviceAssets.js",
       "status": "tentative",
       "uses": 1
@@ -197,7 +197,7 @@
           "q": "will it function/behave like an actual desktop app and not just a mock?"
         }
       ],
-      "score": 0.086477092,
+      "score": 0.077738072,
       "source_file": "composables/useDeviceLibrarySync.js",
       "status": "tentative",
       "uses": 1
@@ -213,29 +213,13 @@
           "q": "Add visual progress choices, selectable Goodreads StoryGraph or personal ratings with persistent background sync, settings system-bar backgrounds, and Minimal actions by default"
         }
       ],
-      "score": 0.092557162,
+      "score": 0.083203715,
       "source_file": "composables/useRatingSync.js",
       "status": "tentative",
       "uses": 1
     },
-    "composables_usetts": {
-      "code_fingerprint": "a78374df45d79a2f5b260c9f6470079b1976f73d2ee8261582f06c69c3419089",
-      "label": "useTTS.js",
-      "last": "2026-09-11T13:05:59.345212+00:00",
-      "provenance": [
-        {
-          "date": "2026-09-11T13:05:59.345212+00:00",
-          "outcome": "useful",
-          "q": "every time i try to play a book in horizintal for tablet, it says tts failed check your connection, find the problem and fix"
-        }
-      ],
-      "score": 0.084599894,
-      "source_file": "composables/useTTS.js",
-      "status": "tentative",
-      "uses": 1
-    },
     "package": {
-      "code_fingerprint": "e2d0fc491506b70260fef433140cd20a9f2a130c8455e20df44092ccc9760fd7",
+      "code_fingerprint": "61fbb5de335f210a0eea4ad121f7b9b8cea0b97dd0f22dd997139d9fe6e426fe",
       "label": "package.json",
       "last": "2026-09-12T11:53:47.654862+00:00",
       "provenance": [
@@ -250,7 +234,7 @@
           "q": "is electron the best for this project? for performance and speed without eating resources?"
         }
       ],
-      "score": 0.172946301,
+      "score": 0.155469058,
       "source_file": "package.json",
       "status": "preferred",
       "uses": 2
@@ -266,7 +250,7 @@
           "q": "will it function/behave like an actual desktop app and not just a mock?"
         }
       ],
-      "score": 0.086477092,
+      "score": 0.077738072,
       "source_file": "plugins/media-session.client.js",
       "status": "tentative",
       "uses": 1

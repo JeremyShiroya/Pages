@@ -119,9 +119,11 @@ describe('Book page accent', () => {
   test('a book can keep its own accent, and the Black & White rules never outrank it', () => {
     const page = read('components/mobile/BookDetailMobile.vue')
     // Books follow the app's accent; only a book's own choice overrides it.
-    expect(page).toContain("const detailAccent = computed(() => (isAccentId(book.value?.detailAccent) ? book.value.detailAccent : null));")
+    expect(page).toContain("if (!isAccentId(own)) return null;")
+    // In Adaptive Mode the cover wins, unless the accent was picked there.
+    expect(page).toContain("return adaptive.value && !book.value.accentOverCover ? null : own;")
     expect(page).not.toMatch(/settings\.value\.bookDetailAccent/)
-    expect(page).toContain("await updateBook({ ...target, detailAccent: next });")
+    expect(page).toContain("await updateBook({ ...target, detailAccent: next, accentOverCover: overCover });")
     expect(page).toContain(':global(html[data-accent="mono"] .book-detail-page:not(.own-accent))')
     expect(page).toContain(':global(html:not([data-theme="dark"])[data-accent="mono"] .book-detail-page:not(.own-accent))')
     const sheet = read('components/shared/BookAccentSheet.vue')

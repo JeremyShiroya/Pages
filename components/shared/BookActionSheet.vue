@@ -133,7 +133,11 @@ const groups = computed(() => [
   ...(props.shareable ? [{
     id: 'share',
     label: 'Share',
-    items: [{ action: 'share', icon: 'ri-share-line', label: 'Share Book' }],
+    items: [
+      // An image for Stories and Status; Share Book sends the file itself.
+      { action: 'share-card', icon: 'ri-image-line', label: 'Share as Card' },
+      { action: 'share', icon: 'ri-share-line', label: 'Share Book' },
+    ],
   }] : []),
   {
     id: 'remove',

@@ -33,6 +33,10 @@
               <i class="ri-edit-line"></i>
               Edit
             </button>
+            <button v-if="book" type="button" class="card-btn" @click="startShare(item)">
+              <i class="ri-share-line"></i>
+              Share
+            </button>
             <button type="button" class="card-btn danger" @click="confirmDelete = item">
               <i class="ri-delete-bin-line"></i>
               Delete
@@ -61,6 +65,14 @@
       @delete="deleteEditing"
     />
 
+    <ShareCardSheet
+      v-if="book"
+      :open="shareOpen"
+      :book="book"
+      :cards="shareCards"
+      @close="shareOpen = false"
+    />
+
     <!-- Deleting a highlight cannot be undone, so it asks first. -->
     <div v-if="confirmDelete" class="confirm-overlay" role="presentation" @click="confirmDelete = null">
       <section class="confirm-sheet" role="alertdialog" aria-modal="true" @click.stop>
@@ -79,6 +91,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '~/components/shared/EmptyState.vue'
+import ShareCardSheet from '~/components/shared/ShareCardSheet.vue'
+import { SHARE_CARDS } from '~/utils/shareCards'
 import {
   colorValue,
   deleteAnnotation,
@@ -142,6 +156,19 @@ const openInBook = (item) => {
   // Reading position is expressed in chunks, so the reader can land exactly
   // on the sentence the annotation starts at.
   router.push(`/reader/${bookId.value}?mode=read&chunk=${item.startChunk}`)
+}
+
+// The passage as an image card. A note goes under it, and the sheet can leave
+// it out: what you wrote is often only meant for you.
+const shareOpen = ref(false)
+const shareCards = ref([])
+const startShare = (item) => {
+  shareCards.value = [{
+    id: 'quote',
+    label: SHARE_CARDS.quote.label,
+    data: { quote: String(item.text || '').trim(), note: String(item.note || '').trim() },
+  }]
+  shareOpen.value = true
 }
 
 const startEdit = (item) => { editing.value = { ...item } }

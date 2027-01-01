@@ -1,8 +1,16 @@
 <template>
   <div class="analytics-page">
-    <MobileSettingsNav title="Analytics" :back-to="`/book/${bookId}`" aria-label="Book analytics navigation" />
+    <MobileSettingsNav title="Analytics" :back-to="`/book/${bookId}`" aria-label="Book analytics navigation">
+      <template v-if="book" #actions>
+        <button type="button" class="share-button" aria-label="Share your reading" aria-haspopup="dialog" @click="shareOpen = true">
+          <i class="ri-share-2-line" aria-hidden="true"></i>
+        </button>
+      </template>
+    </MobileSettingsNav>
+    <ShareCardSheet v-if="book" :open="shareOpen" :book="book" :cards="shareCards" @close="shareOpen = false" />
     <main class="analytics-shell">
       <NuxtLink class="desktop-back" :to="`/book/${bookId}`"><i class="ri-arrow-left-line"></i> Book details</NuxtLink>
+      <button v-if="book" type="button" class="desktop-back desktop-share" aria-haspopup="dialog" @click="shareOpen = true"><i class="ri-share-2-line" aria-hidden="true"></i> Share your reading</button>
 
       <div v-if="!book && !loading" class="empty-book">Book not found.</div>
       <template v-else-if="book">
@@ -119,6 +127,8 @@ import InsightCard from '~/components/shared/analytics/InsightCard.vue'
 import PaceGauge from '~/components/shared/analytics/PaceGauge.vue'
 import SegmentTabs from '~/components/shared/analytics/SegmentTabs.vue'
 import TrendWave from '~/components/shared/analytics/TrendWave.vue'
+import ShareCardSheet from '~/components/shared/ShareCardSheet.vue'
+import { readingShareCards } from '~/utils/readingShareCards'
 import { clockDuration, formatDuration } from '~/utils/analyticsFormat'
 import { useBooks } from '~/composables/useBooks'
 import { loadAnnotations, useAnnotations } from '~/composables/useAnnotations'
@@ -147,6 +157,14 @@ const finishedAt = computed(() => activity.value?.completedAt || (completed.valu
 const daysTaken = computed(() => calendarDaysBetween(activity.value?.firstAt, finishedAt.value || today.value))
 const streak = computed(() => bookStreak(dayRows.value, today.value))
 const bestBookStreak = computed(() => longestBookStreak(dayRows.value))
+const shareOpen = ref(false)
+const shareCards = computed(() => readingShareCards({
+  book: book.value,
+  activity: activity.value,
+  completed: completed.value,
+  finishedAt: finishedAt.value,
+  today: today.value,
+}))
 const sessions = computed(() => Number(activity.value?.sessions) || 0)
 
 const shortDate = (value) => {
@@ -320,6 +338,10 @@ onMounted(async () => {
 .analytics-page :is(h1, h2, h3, p, span, strong, small, button, em) { font-weight: 400 !important; }
 .analytics-shell { width: min(100%, 680px); margin: 0 auto; padding: 8px var(--mobile-page-padding-inline, 18px) calc(var(--mobile-bottom-nav-height, 72px) + 38px); }
 .desktop-back { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 24px; color: var(--color-text-secondary, #334155); font-size: .85rem; text-decoration: none; }
+.desktop-share { float: right; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.share-button { display: grid; width: 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--settings-back-surface, transparent); color: inherit; font-size: 21px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.share-button:active { transform: scale(.94); }
+.share-button:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 2px; }
 
 /* Masthead */
 .masthead { display: grid; justify-items: center; gap: 4px; margin: 6px 0 26px; text-align: center; }

@@ -87,6 +87,25 @@
       <section class="pref-group">
         <h2 class="pref-group-title">Appearance</h2>
 
+        <!-- A book's page: Read, Listen and the chapter rings. -->
+        <div class="pref-row">
+          <div class="pref-copy">
+            <span class="pref-label">Adaptive Mode</span>
+            <span class="pref-hint">Color a book's buttons and chapter rings from its cover, and fill Read up to how far you've read.</span>
+          </div>
+          <button
+            type="button"
+            class="pref-toggle"
+            role="switch"
+            aria-label="Adaptive Mode"
+            :aria-checked="settings.adaptiveMode !== false"
+            :class="{ on: settings.adaptiveMode !== false }"
+            @click="set('adaptiveMode', settings.adaptiveMode === false)"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+
         <NuxtLink class="pref-link" to="/settings/preferences/bottom-navigation">
           <span class="pref-link-label">Bottom Navigation</span>
           <span class="pref-link-value"></span>

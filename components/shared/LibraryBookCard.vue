@@ -37,6 +37,7 @@
       @action="runMenuAction"
       @cover-error="handleCoverError"
     />
+    <ShareCardSheet v-if="shareCardMounted" :open="shareCardOpen" :book="book" :cards="BOOK_CARDS" @close="shareCardOpen = false" />
     <Teleport v-if="convertPrompt" to="body">
       <ConvertToEpubConfirm :book="book" @close="convertPrompt = false" @confirm="startConversion" />
     </Teleport>
@@ -116,6 +117,7 @@
       @action="runMenuAction"
       @cover-error="handleCoverError"
     />
+    <ShareCardSheet v-if="shareCardMounted" :open="shareCardOpen" :book="book" :cards="BOOK_CARDS" @close="shareCardOpen = false" />
     <Teleport v-if="convertPrompt" to="body">
       <ConvertToEpubConfirm :book="book" @close="convertPrompt = false" @confirm="startConversion" />
     </Teleport>
@@ -231,6 +233,8 @@ import BookProgressDisplay from './BookProgressDisplay.vue'
 import BookRatingDisplay from './BookRatingDisplay.vue'
 import BookActionSheet from './BookActionSheet.vue'
 import ConvertToEpubConfirm from './ConvertToEpubConfirm.vue'
+import ShareCardSheet from './ShareCardSheet.vue'
+import { BOOK_CARDS } from '~/utils/shareCards'
 import { usePagesSettings } from '~/composables/usePagesSettings'
 import { useDeviceArchitecture } from '~/composables/useDeviceArchitecture'
 import { useRouter } from 'vue-router'
@@ -358,6 +362,9 @@ const toggleMenu = async () => {
 }
 
 const convertPrompt = ref(false)
+// Mounted on first use, so a long library does not carry a sheet per book.
+const shareCardMounted = ref(false)
+const shareCardOpen = ref(false)
 const startConversion = () => {
   convertPrompt.value = false
   router.push({ path: '/settings/convert', query: { book: props.book.id } })
@@ -366,6 +373,7 @@ const startConversion = () => {
 const runMenuAction = (action) => {
   menuOpen.value = false
   if (action === 'convert') { convertPrompt.value = true; return }
+  if (action === 'share-card') { shareCardMounted.value = true; shareCardOpen.value = true; return }
   if (action === 'analytics') return router.push(`/analytics/${props.book.id}`)
   if (action === 'search') return router.push(`/search/${encodeURIComponent(props.book.id)}`)
   emit(action, props.book)

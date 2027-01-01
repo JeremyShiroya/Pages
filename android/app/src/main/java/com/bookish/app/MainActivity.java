@@ -28,8 +28,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PageSyncPlugin.class);
         registerPlugin(AppResetPlugin.class);
         registerPlugin(LocalSpeechPlugin.class);
-        registerPlugin(AppIconPlugin.class);
         registerPlugin(AppInfoPlugin.class);
+        registerPlugin(ShareTargetsPlugin.class);
         AppInfoPlugin.installCrashHandler(this);
         super.onCreate(savedInstanceState);
         // Phones stay in portrait when tilted; tablets keep the responsive

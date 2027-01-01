@@ -3,7 +3,7 @@
        soft cover bleed runs up under it, and its icons follow the theme. -->
   <div
     class="book-detail-page"
-    :class="{ 'own-accent': !!detailAccent }"
+    :class="{ 'own-accent': !!detailAccent, 'paint-pending': paintPending }"
     :style="accentVars"
     data-system-bar-color="transparent"
     :data-system-bar-icons="isDark ? 'light' : 'dark'"
@@ -37,6 +37,8 @@
         <VideoActionSheet :video="videoSheet" @close="videoSheet = null" @share="shareVideo" />
       </template>
     </MobileSettingsNav>
+
+    <AdaptiveModeIntroModal :open="showAdaptiveIntro" :cover-url="coverUrl" :paint="introPaint" />
 
     <div v-if="loading && !book" class="state-panel">
       <i class="ri-loader-4-line spinner"></i>
@@ -89,16 +91,23 @@
       </div>
 
       <div v-else class="detail-actions">
-        <button type="button" class="read-btn" @click="openReader">
+        <button type="button" class="read-btn" :style="readButtonStyle" @click="openReader">
           <i class="ri-book-open-line"></i>
           <span class="read-label">{{ readLabel }}</span>
+          <!-- Adaptive Mode, on a started book: the same label again in the button's
+               full colour, cut off at how far the book has been read. -->
+          <span v-if="readFill" class="read-fill" :style="readFill" aria-hidden="true">
+            <i class="ri-book-open-line"></i>
+            <span class="read-label">{{ readLabel }}</span>
+          </span>
         </button>
         <!-- "Continue Reading · 18%" needs the room, so Listen shrinks to a
              round icon button while a book is in progress. -->
         <button
           type="button"
           class="listen-btn"
-          :class="{ 'icon-only': compactListen }"
+          :class="{ 'icon-only': compactListen, tinted: adaptive }"
+          :style="listenButtonStyle"
           :aria-label="listenLabel"
           @click="handleListen"
         >
@@ -308,6 +317,14 @@
       @close="showSynopsis = false"
     />
 
+    <ShareCardSheet
+      v-if="book && !isSuggestion"
+      :open="showShareCard"
+      :book="book"
+      :cards="BOOK_CARDS"
+      @close="showShareCard = false"
+    />
+
     <BookAccentSheet
       v-if="book && !isSuggestion"
       :open="showAccentSheet"
@@ -338,6 +355,7 @@ import { useTTS } from "~/composables/useTTS";
 import { getBookRating } from "~/composables/useBookRating";
 import { chapterPosition, chaptersForStoredContent } from "~/composables/useBookChapters";
 import { accentScopeVars, isAccentId } from "~/utils/accentPalette";
+import { useCoverButton } from "~/composables/useCoverButton";
 import { normalizeWorkTitle, useAuthorWorks } from "~/composables/useAuthorWorks";
 import AddToPlaylistModal from "~/components/shared/AddToPlaylistModal.vue";
 import DeleteConfirmModal from "~/components/shared/DeleteConfirmModal.vue";
@@ -345,7 +363,10 @@ import ConvertToEpubConfirm from "~/components/shared/ConvertToEpubConfirm.vue";
 import BookRatingDisplay from "~/components/shared/BookRatingDisplay.vue";
 import SynopsisModal from "~/components/shared/SynopsisModal.vue";
 import BookAccentSheet from "~/components/shared/BookAccentSheet.vue";
+import ShareCardSheet from "~/components/shared/ShareCardSheet.vue";
+import { BOOK_CARDS } from "~/utils/shareCards";
 import MobileSettingsNav from "./MobileSettingsNav.vue";
+import AdaptiveModeIntroModal from "./AdaptiveModeIntroModal.vue";
 import BookActionSheet from "~/components/shared/BookActionSheet.vue";
 import VideoActionSheet from "~/components/shared/VideoActionSheet.vue";
 import { useBookVideos } from "~/composables/useBookVideos";
@@ -390,6 +411,7 @@ const startConversion = () => {
 };
 const showSynopsis = ref(false);
 const showAccentSheet = ref(false);
+const showShareCard = ref(false);
 const detailMenuOpen = ref(false);
 const minimalActions = computed(() => settings.value.bookActionDisplay === 'minimal');
 
@@ -436,6 +458,10 @@ const runDetailAction = async (action) => {
   }
   if (action === 'hide') return handleHide();
   if (action === 'share') return handleShare();
+  if (action === 'share-card') {
+    showShareCard.value = true;
+    return;
+  }
   if (action === 'delete') showDeleteModal.value = true;
 };
 
@@ -513,9 +539,20 @@ const shareVideo = async (video) => {
 // the colour to each book instead (and Match Accent clears them all).
 const isDark = computed(() => settings.value.readerTheme === 'dark');
 const accentBookOnly = ref(true);
-const detailAccent = computed(() => (isAccentId(book.value?.detailAccent) ? book.value.detailAccent : null));
+// Adaptive Mode takes the colours from the cover, so there a book's own accent
+// counts only if it was picked while Adaptive Mode was on (accentOverCover).
+// One from before is kept, and is back when Adaptive Mode is turned off.
+const adaptive = computed(() => settings.value.adaptiveMode !== false);
+const detailAccent = computed(() => {
+  const own = book.value?.detailAccent;
+  if (!isAccentId(own)) return null;
+  return adaptive.value && !book.value.accentOverCover ? null : own;
+});
 const accentVars = computed(() => {
-  if (!detailAccent.value) return {};
+  if (!detailAccent.value) {
+    const paint = buttonPaint.value;
+    return paint ? { '--detail-progress-fill': paint.ring, '--detail-progress-ink': paint.ringInk } : {};
+  }
   const vars = accentScopeVars(detailAccent.value, isDark.value);
   // Same rule as the stylesheet: a white chapter fill vanishes on the light
   // page, so light Black & White fills in ink instead.
@@ -525,16 +562,50 @@ const accentVars = computed(() => {
   }
   return vars;
 });
+// Preferences > Adaptive Mode: Read, Listen and the chapter rings take their
+// colours from the cover, and Read fills up to how far the book has been read.
+// A book given an accent of its own wears that instead.
+const { paint: coverPaint, pending: paintPending } = useCoverButton(
+  computed(() => (adaptive.value && !detailAccent.value ? book.value : null)),
+  isDark,
+);
+// The one-time introduction shows this book's colours whichever way it is set.
+const showAdaptiveIntro = computed(() => !!book.value && !isSuggestion.value && !settings.value.adaptiveIntroSeen);
+const { paint: introPaint } = useCoverButton(computed(() => (showAdaptiveIntro.value ? book.value : null)), isDark);
+const buttonPaint = computed(() => (adaptive.value && !detailAccent.value ? coverPaint.value : null));
+const showReadFill = computed(() => adaptive.value && compactListen.value && progress.value >= 1);
+const readButtonStyle = computed(() => {
+  const paint = buttonPaint.value;
+  if (showReadFill.value) {
+    return paint
+      ? { background: paint.track, color: paint.trackInk }
+      : { background: 'color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-background-app))', color: 'var(--color-text-primary)' };
+  }
+  return paint ? { background: paint.background, color: paint.ink } : {};
+});
+const readFill = computed(() => {
+  if (!showReadFill.value) return null;
+  const paint = buttonPaint.value;
+  return {
+    clipPath: `inset(0 ${100 - progress.value}% 0 0)`,
+    ...(paint ? { background: paint.background, color: paint.ink } : {}),
+  };
+});
+const listenButtonStyle = computed(() => {
+  const paint = buttonPaint.value;
+  return paint ? { background: paint.listen, color: paint.listenInk } : {};
+});
 const setPageAccent = async (id) => {
   // null = Match Accent: the book follows the app again.
   const next = isAccentId(id) ? id : null;
+  const overCover = !!next && adaptive.value;
   const current = book.value;
   if (!current) return;
   const targets = accentBookOnly.value ? [current] : [current, ...books.value.filter((item) => item.id !== current.id)];
   try {
     for (const target of targets) {
-      if ((target.detailAccent || null) === next) continue;
-      await updateBook({ ...target, detailAccent: next });
+      if ((target.detailAccent || null) === next && !!target.accentOverCover === overCover) continue;
+      await updateBook({ ...target, detailAccent: next, accentOverCover: overCover });
     }
   } catch (error) {
     console.warn('[BookDetail] Could not save the accent:', error);
@@ -1297,7 +1368,14 @@ watch(
   font: inherit;
   font-size: 1.02rem;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.12s ease, background-color 0.15s ease;
+  transition: transform 0.12s ease;
+}
+
+/* The cover's colours are a moment away: nothing is shown in the app's accent
+   first, only to change. */
+.paint-pending .detail-actions,
+.paint-pending .chapter-ring {
+  opacity: 0;
 }
 
 .read-btn:active,
@@ -1306,6 +1384,24 @@ watch(
 }
 
 .read-btn {
+  background: var(--color-brand-primary);
+  color: var(--color-text-on-brand);
+}
+
+/* Lies exactly over the button, so both copies of the label line up. */
+.read-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.read-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  padding: inherit;
   background: var(--color-brand-primary);
   color: var(--color-text-on-brand);
 }
@@ -1334,6 +1430,11 @@ watch(
 
 :global(html[data-theme="dark"] .book-detail-page .listen-btn) {
   background: rgba(118, 118, 128, 0.32);
+}
+
+/* Adaptive Mode on a book without cover colours: a soft tint of its accent. */
+:global(html .book-detail-page .listen-btn.tinted) {
+  background: color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-background-app));
 }
 
 .quick-actions {

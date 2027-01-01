@@ -346,6 +346,13 @@ describe('mobile UX batch', () => {
     expect(existsSync(resolve(root, 'assets/icon-only.png'))).toBe(true)
     expect(existsSync(resolve(root, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'))).toBe(true)
     expect(existsSync(resolve(root, 'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'))).toBe(true)
+    // One icon for everyone: every launcher entry wears the purple one, and
+    // the entries older versions may have switched on are all still there.
+    const manifest = read('android/app/src/main/AndroidManifest.xml')
+    const icons = [...manifest.matchAll(/android:(?:icon|roundIcon)="([^"]+)"/g)].map((match) => match[1])
+    expect(new Set(icons)).toEqual(new Set(['@mipmap/ic_launcher', '@mipmap/ic_launcher_round']))
+    expect(manifest.match(/android:name="\.Launcher\w+"/g)).toHaveLength(11)
+    expect(read('components/mobile/ThemeSettingsMobile.vue')).not.toMatch(/App Icon|launcherIcon/)
   })
 
   test('audio settings page is removed from mobile settings', () => {

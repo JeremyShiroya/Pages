@@ -9,7 +9,6 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   themeMode: 'light',              // what the user chose: 'system' | 'light' | 'dark'
   accentColor: 'purple',           // the app's tint: see ACCENT_COLOR_OPTIONS
   highlightColor: 'accent',        // reading highlights: 'accent' (follow accentColor) or an accent id
-  launcherIcon: 'accent',          // home-screen launcher icon only: 'accent' or an accent id
   navAccent: 'accent',             // bottom navigation colour: 'accent' or an accent id
   modalAccent: 'accent',           // sheets and alerts about a book: 'accent' or an accent id
   progressAccent: 'accent',        // progress bars: 'accent' or an accent id
@@ -50,12 +49,14 @@ export const DEFAULT_PAGES_SETTINGS = Object.freeze({
   playlistCardBackground: 'blur',  // 'blur' | 'blank' — matches series default
   playlistCardLayout: 'fan',       // 'fan' | 'cover' — matches series default
   bookActionDisplay: 'minimal',    // 'minimal' puts actions in a More menu; 'visible' keeps the icon row
+  adaptiveMode: true,              // book page: buttons and chapter rings wear the cover's colours
   ratingSource: 'goodreads',       // 'goodreads' | 'storygraph' | 'personal' | 'none'
   personalRatingScale: 10,         // 5 | 10; values remain normalized to ten internally
   readerHighlight: true,           // highlight the section being read
   listenCoverBlur: true,           // blurred cover backdrop in Listen mode (cover visual only)
   listenVisual: 'orb',             // 'orb' (the narrator's orb) | 'cover' (book cover) in Listen mode
   listenOrbBackground: 'blur',     // orb mode backdrop: 'flat' (none) | 'soft' (light wash) | 'blur' (Full Bleed)
+  adaptiveIntroSeen: false,        // the one-time 'Adaptive Mode' introduction on a book's page
   listenOrbIntroSeen: false,       // the one-time 'Narrator Orb' introduction in Listen
   listenOrbRing: false,            // thin ring that pulses out around the orb as the narrator speaks
   listenOrbHalo: false,            // soft glow + drop shadow around the orb
@@ -236,9 +237,6 @@ export function normalizePagesSettings(value) {
     highlightColor: ACCENT_COLOR_OPTIONS.includes(source.highlightColor)
       ? source.highlightColor
       : DEFAULT_PAGES_SETTINGS.highlightColor,
-    launcherIcon: ACCENT_COLOR_OPTIONS.includes(source.launcherIcon)
-      ? source.launcherIcon
-      : DEFAULT_PAGES_SETTINGS.launcherIcon,
     bookDetailAccent: ACCENT_COLOR_OPTIONS.includes(source.bookDetailAccent)
       ? source.bookDetailAccent
       : DEFAULT_PAGES_SETTINGS.bookDetailAccent,
@@ -337,6 +335,7 @@ export function normalizePagesSettings(value) {
     bookActionDisplay: BOOK_ACTION_DISPLAY_OPTIONS.includes(source.bookActionDisplay)
       ? source.bookActionDisplay
       : DEFAULT_PAGES_SETTINGS.bookActionDisplay,
+    adaptiveMode: source.adaptiveMode !== false,
     ratingSource: RATING_SOURCE_OPTIONS.includes(source.ratingSource)
       ? source.ratingSource
       : DEFAULT_PAGES_SETTINGS.ratingSource,
@@ -357,6 +356,7 @@ export function normalizePagesSettings(value) {
       : DEFAULT_PAGES_SETTINGS.listenOrbBackground,
     listenOrbRing: source.listenOrbRing === true,
     listenOrbHalo: source.listenOrbHalo === true,
+    adaptiveIntroSeen: source.adaptiveIntroSeen === true,
     listenOrbIntroSeen: source.listenOrbIntroSeen === true,
     listenBackSeconds: Math.round(numberOrDefault(
       source.listenBackSeconds ?? source.listenSkipSeconds, DEFAULT_PAGES_SETTINGS.listenBackSeconds, 1, 60,
@@ -683,9 +683,3 @@ export const usePagesSettings = () => {
     setSetting,
   }
 }
-
-// The app icon in effect: its own choice, or the accent's when it follows it.
-export const effectiveLauncherIcon = (value) => (
-  ACCENT_COLOR_OPTIONS.includes(value?.launcherIcon) ? value.launcherIcon
-    : (ACCENT_COLOR_OPTIONS.includes(value?.accentColor) ? value.accentColor : 'purple')
-)
